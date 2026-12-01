@@ -28,6 +28,13 @@ describe("fastParse", () => {
     expect(await groups("supino 10x20kg")).toEqual(one);
   });
 
+  it("reads the name after the numbers, and a small first number with kg as reps", async () => {
+    expect(await groups("6x55kg crucifixo")).toEqual([{ exercise: "crucifixo", exercise_named: true, weight_kg: 55, reps: 6, sets: 1 }]);
+    expect(await groups("10 reps 20kg no supino")).toEqual([{ exercise: "supino", exercise_named: true, weight_kg: 20, reps: 10, sets: 1 }]);
+    expect(await groups("3x10 20kg supino")).toEqual([{ exercise: "supino", exercise_named: true, weight_kg: 20, reps: 10, sets: 3 }]);
+    expect(await groups("20kg x 10 reps")).toBeNull(); // "reps" is not a name
+  });
+
   it("reads the finish messages", async () => {
     for (const text of ["terminei", "Acabei o treino!", "fim do treino", "encerra"]) {
       expect((await fastParse(text, get))?.parsed.intent.type).toBe("finish_workout");

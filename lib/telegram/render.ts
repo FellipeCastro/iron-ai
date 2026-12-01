@@ -156,6 +156,9 @@ export const pickExercise = (query: string) => `Qual exercício é <b>“${esc(q
 export const unknownExercise = (query: string) =>
   `Não encontrei o exercício <b>“${esc(query)}”</b>. Tente o nome completo (ex.: <i>supino inclinado com halteres</i>) ou adicione-o em ${link(ROUTINE_URL, "Treinos")}.`;
 
+/** A question asked with buttons, once answered: it stays in the chat with the tapped option under it. */
+export const answeredPrompt = (prompt: string, label: string) => `${prompt}\n\n👉 <b>${esc(label)}</b>`;
+
 export const cancelled = () => "Ok, não registrei nada.";
 export const expiredAction = () => "Essa ação não está mais disponível.";
 
