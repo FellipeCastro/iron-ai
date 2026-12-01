@@ -8,13 +8,14 @@ import * as render from "@/lib/telegram/render";
 import { createExercise, createSession, createSet, createSubscribedUser, linkTelegram } from "./helpers/factories";
 import { openaiParse, openaiState, telegramCalls, telegramState, telegramTexts } from "./helpers/mocks";
 import { telegramCallbackUpdate, telegramTextUpdate } from "./helpers/requests";
+import { track } from "./helpers/in-flight";
 
 // O atalho sem modelo (FAST_PATH) fica desligado: todo texto passa pelo OpenAI simulado, e o que o
 // "modelo" devolve é controlado por `openaiState.parsed`.
 beforeEach(() => vi.stubEnv("FAST_PATH", "off"));
 
 type Update = ReturnType<typeof telegramTextUpdate>;
-const handle = (update: Update) => handleUpdate(update as never, { isLastAttempt: true, log: vi.fn(), report: vi.fn() });
+const handle = (update: Update) => track(handleUpdate(update as never, { isLastAttempt: true, log: vi.fn(), report: vi.fn() }));
 const today = () => new Date().toISOString().slice(0, 10);
 
 const logIntent = (exercise: string, weight: number, reps: number, sets: number) => ({

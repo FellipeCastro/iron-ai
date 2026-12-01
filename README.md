@@ -93,6 +93,65 @@ Telegram → POST /api/telegram/webhook   valida o secret, aplica os limites (60
 
 ## 🚀 Como Rodar Localmente
 
+### Pré-requisitos
+
+Além do **Node.js** (20 ou mais recente) e do **Git**, o ambiente local usa duas ferramentas de linha de comando que **não** vêm com o `npm install`: o **ngrok** (túnel público para os webhooks do Clerk e do Telegram) e o **Stripe CLI** (encaminha os webhooks do Stripe). Se o terminal mostrar `'ngrok' não é reconhecido como um comando interno...` ou o mesmo erro com `stripe`, a ferramenta não está instalada ou o terminal foi aberto antes da instalação.
+
+#### ngrok
+
+1. **Crie uma conta grátis** em [dashboard.ngrok.com/signup](https://dashboard.ngrok.com/signup).
+2. **Instale:**
+   ```bash
+   # Windows (Microsoft Store, versão sempre atualizada)
+   winget install ngrok -s msstore
+
+   # macOS
+   brew install ngrok
+
+   # Linux: veja https://ngrok.com/download
+   ```
+   Sem winget, baixe o `.zip` em [ngrok.com/download](https://ngrok.com/download), extraia o `ngrok.exe` numa pasta (ex.: `C:\tools\ngrok`) e adicione essa pasta ao `PATH` (Iniciar → "Editar as variáveis de ambiente do sistema" → Variáveis de Ambiente → `Path` → Novo).
+3. **Feche e abra o terminal de novo** para ele enxergar o novo `PATH`, e confira:
+   ```bash
+   ngrok version
+   ```
+4. **Conecte o ngrok à sua conta** com o authtoken de [dashboard.ngrok.com/get-started/your-authtoken](https://dashboard.ngrok.com/get-started/your-authtoken) (só precisa fazer uma vez):
+   ```bash
+   ngrok config add-authtoken <seu-authtoken>
+   ```
+5. **(Recomendado) Use o domínio fixo grátis.** Em [dashboard.ngrok.com/domains](https://dashboard.ngrok.com/domains) a conta grátis tem um domínio estático (ex.: `nome-aleatorio.ngrok-free.app`). Com ele a URL não muda entre execuções, então os webhooks do Clerk e do Telegram só precisam ser configurados uma vez:
+   ```bash
+   ngrok http 3000 --url=https://<seu-dominio>.ngrok-free.app
+   ```
+   Sem o domínio fixo, `ngrok http 3000` gera uma URL nova a cada execução.
+
+   Se aparecer erro de versão antiga do agente, rode `ngrok update`.
+
+#### Stripe CLI
+
+1. **Instale:**
+   ```bash
+   # Windows
+   winget install Stripe.StripeCli
+
+   # macOS
+   brew install stripe/stripe-cli/stripe
+
+   # Linux: veja https://docs.stripe.com/stripe-cli
+   ```
+   Sem winget, baixe o `stripe_X.X.X_windows_x86_64.zip` em [github.com/stripe/stripe-cli/releases/latest](https://github.com/stripe/stripe-cli/releases/latest), extraia o `stripe.exe` numa pasta (ex.: `C:\tools\stripe`) e adicione essa pasta ao `PATH`, como no ngrok.
+2. **Feche e abra o terminal de novo** e confira:
+   ```bash
+   stripe version
+   ```
+3. **Faça login** na conta Stripe onde estão os preços do Iron AI:
+   ```bash
+   stripe login
+   ```
+   O comando mostra um código de pareamento e abre o navegador. Confirme que o código é o mesmo e autorize. O login vale por 90 dias. Quando expirar, o `stripe listen` responde com 401 "Expired API Key" e basta rodar `stripe login` de novo.
+
+### Passo a passo
+
 1. **Clone o repositório:**
    ```bash
    git clone https://github.com/FellipeCastro/iron-ai.git
@@ -102,7 +161,7 @@ Telegram → POST /api/telegram/webhook   valida o secret, aplica os limites (60
 2. **Instale as dependências e autorize o CLI do Trigger.dev:**
    ```bash
    npm install
-   npx trigger.dev@4.8.1 login   # abre o navegador para autorizar o CLI
+   npx trigger.dev@latest login   # abre o navegador para autorizar o CLI
    ```
 
 3. **Configure as variáveis de ambiente.** Crie um arquivo `.env` na raiz:
@@ -158,26 +217,25 @@ Telegram → POST /api/telegram/webhook   valida o secret, aplica os limites (60
       npm run dev
 
       # Terminal 2 — worker do Trigger.dev (executa as tasks em ./trigger)
-      npx trigger.dev@4.8.1 dev
-      npm run trigger:dev
+      npx trigger.dev@latest dev
 
       # Terminal 3 — túnel público para os webhooks do Clerk e do Telegram
-      ngrok http 3000
+      ngrok http 3000 --url=https://<seu-dominio>.ngrok-free.app   # ou só `ngrok http 3000`
 
       # Terminal 4 — encaminha os webhooks do Stripe para o site local
-      stripe listen --forward-to localhost:3000/api/webhooks/stripe
       stripe listen --all-snapshot --forward-to localhost:3000/api/webhooks/stripe
    ```
 
-   A versão do CLI (`trigger.dev@4.8.1`) deve ser a mesma de `@trigger.dev/sdk` no `package.json`.
+   A versão do CLI (`trigger.dev@4.8.1`) deve ser a mesma de `@trigger.dev/sdk` no `package.json`. O ngrok e o Stripe CLI precisam estar instalados antes (veja [Pré-requisitos](#pré-requisitos)).
 
 6. **Aponte os webhooks para o ambiente local:**
-   - **Stripe:** o `stripe listen` imprime um segredo `whsec_...`. Coloque em `STRIPE_WEBHOOK_SECRET` e reinicie o `npm run dev`. Requer o [Stripe CLI](https://docs.stripe.com/stripe-cli) e `stripe login` (se der 401 "Expired API Key", faça login de novo).
+   - **Stripe:** o `stripe listen` imprime um segredo `whsec_...`. Coloque em `STRIPE_WEBHOOK_SECRET` e reinicie o `npm run dev`. Esse segredo é sempre o mesmo para a mesma conta e máquina, então só precisa ser copiado uma vez.
    - **Clerk:** no Clerk Dashboard → Webhooks, use `https://<url-do-ngrok>/api/webhooks/clerk` com os eventos `user.created`, `user.updated` e `user.deleted`.
    - **Telegram:** aponte o bot de **dev** para o túnel (repita sempre que a URL do ngrok mudar):
      ```bash
      npm run telegram:webhook -- https://<url-do-ngrok>
      ```
+     Com o domínio fixo do ngrok, isso e o webhook do Clerk só precisam ser feitos uma vez.
 
 ### Trigger.dev em produção
 No Trigger.dev Cloud (ambiente **prod**), cadastre as variáveis usadas pelas tasks: `DATABASE_URL`, `OPENAI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `NEXT_PUBLIC_SITE_URL`, as opcionais da OpenAI e `NEXT_PUBLIC_SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_ENVIRONMENT`. Em dev, o `trigger.dev dev` lê o `.env` local.

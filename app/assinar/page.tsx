@@ -7,7 +7,7 @@ import { PlanPicker } from "@/components/app/plan-picker";
 import { Logo } from "@/components/brand/logo";
 import { DASHBOARD_URL } from "@/lib/routes";
 import { userHasAccess } from "@/lib/services/access";
-import { ensureUser } from "@/lib/services/users";
+import { ensureUserOrLeave } from "@/lib/data/load";
 
 export const metadata: Metadata = { title: "Escolha seu plano", robots: { index: false, follow: false } };
 
@@ -38,7 +38,7 @@ export default function SubscribePage({ searchParams }: { searchParams: Promise<
 async function Plans({ searchParams }: { searchParams: Promise<{ plan?: string }> }) {
   const { userId, redirectToSignIn } = await auth();
   if (!userId) return redirectToSignIn();
-  const user = await ensureUser(userId);
+  const user = await ensureUserOrLeave(userId);
   if (await userHasAccess(user.id)) redirect(DASHBOARD_URL);
 
   // The pricing cards on the landing page preselect the plan the visitor clicked.

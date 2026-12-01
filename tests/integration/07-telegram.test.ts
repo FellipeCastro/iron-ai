@@ -11,11 +11,12 @@ import * as render from "@/lib/telegram/render";
 import { createUser, linkTelegram } from "./helpers/factories";
 import { signIn, telegramTexts, triggerMock } from "./helpers/mocks";
 import { telegramCallbackUpdate, telegramTextUpdate, telegramWebhookRequest } from "./helpers/requests";
+import { track } from "./helpers/in-flight";
 
 afterEach(() => vi.unstubAllEnvs());
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
-const handle = (update: ReturnType<typeof telegramTextUpdate>) => handleUpdate(update as never, { isLastAttempt: true, log: vi.fn(), report: vi.fn() });
+const handle = (update: ReturnType<typeof telegramTextUpdate>) => track(handleUpdate(update as never, { isLastAttempt: true, log: vi.fn(), report: vi.fn() }));
 const linksOf = (userId: string) => db.select().from(telegramLinks).where(eq(telegramLinks.userId, userId));
 const tokenFromUrl = (url: string) => new URL(url).searchParams.get("start")!;
 

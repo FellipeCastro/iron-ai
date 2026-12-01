@@ -1,5 +1,8 @@
 import { neon } from "@neondatabase/serverless";
 import { describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { db, runAsUser, sessions, stripeEvents } from "@/db";
+import { createSession, createUser } from "./helpers/factories";
 
 // F-03: a role `app_runtime` (runtime do app) pode ler/escrever dados, mas não altera schema nem ignora RLS.
 describe("role app_runtime", () => {
@@ -24,9 +27,9 @@ describe("role app_runtime", () => {
     usage_counters: "S",
     ai_usage_user: "S",
     ai_usage: "",
-    // Sem acesso para app_runtime de propósito. lib/limits.ts e lib/services/workout/ ainda os acessam via `db`
-    // (DATABASE_URL = owner hoje). Antes de trocar DATABASE_URL para app_runtime, estas operações precisam de uma
-    // conexão separada (owner/server role) — não afrouxe este grant para fazer o app funcionar.
+    // Sem acesso para app_runtime de propósito: lib/limits/ e o registro de séries do bot (lib/services/workout/)
+    // rodam fora de runAsUser, como owner. Não afrouxe este grant para fazer um caminho web funcionar: mantenha esse
+    // caminho fora de runAsUser.
     ai_reservations: "",
     applied_updates: "",
     // Idempotência de pagamentos: escritas só do servidor (webhook do Stripe, startCheckoutAction).
@@ -34,6 +37,8 @@ describe("role app_runtime", () => {
     idempotent_requests: "",
     checkout_slots: "",
     duplicate_cleanups: "",
+    // Contas apagadas: só o servidor (exclusão de conta, webhooks da Clerk) lê e grava.
+    deleted_clerk_users: "",
     exercises: "SIUD",
     routines: "SIUD",
     routine_days: "SIUD",
@@ -87,5 +92,80 @@ describe("role app_runtime", () => {
       select has_schema_privilege('app_runtime', 'public', 'CREATE') as create_public,
              has_schema_privilege('app_runtime', 'drizzle', 'USAGE') as use_drizzle`;
     expect(priv).toEqual({ create_public: false, use_drizzle: false });
+  });
+});
+
+// O app web roda as consultas do usuário logado dentro de runAsUser (db/client.ts): cada uma vira uma transação como
+// `app_runtime` com `app.user_id` definido, e as policies de 0009 passam a valer mesmo sem filtro por user_id.
+describe("runAsUser: o app web sob RLS", () => {
+  it("lê só as linhas do próprio usuário, mesmo numa consulta sem filtro", async () => {
+    const a = await createUser();
+    const b = await createUser();
+    await createSession(a.id);
+    await createSession(b.id);
+
+    const seen = await runAsUser(a.id, () => db.select().from(sessions));
+
+    expect(seen.map((s) => s.userId)).toEqual([a.id]);
+    // Fora de runAsUser, a conexão é a do servidor (owner) e vê tudo.
+    expect(await db.select().from(sessions)).toHaveLength(2);
+  });
+
+  it("não altera nem apaga linhas de outro usuário", async () => {
+    const a = await createUser();
+    const b = await createUser();
+    const other = await createSession(b.id);
+
+    const updated = await runAsUser(a.id, () => db.update(sessions).set({ endedAt: new Date() }).where(eq(sessions.id, other.id)).returning());
+    const deleted = await runAsUser(a.id, () => db.delete(sessions).where(eq(sessions.id, other.id)).returning());
+
+    expect(updated).toHaveLength(0);
+    expect(deleted).toHaveLength(0);
+    expect(await db.select().from(sessions).where(eq(sessions.id, other.id))).toHaveLength(1);
+  });
+
+  it("não grava uma linha em nome de outro usuário (WITH CHECK)", async () => {
+    const a = await createUser();
+    const b = await createUser();
+
+    await expect(runAsUser(a.id, () => db.insert(sessions).values({ userId: b.id, startedAt: new Date() }))).rejects.toThrow();
+    expect(await db.select().from(sessions)).toHaveLength(0);
+  });
+
+  it("db.batch também roda como o usuário, numa transação só", async () => {
+    const a = await createUser();
+    const b = await createUser();
+    await createSession(b.id);
+
+    const [inserted, all] = await runAsUser(a.id, () =>
+      db.batch([db.insert(sessions).values({ userId: a.id, startedAt: new Date() }).returning(), db.select().from(sessions)]),
+    );
+
+    expect(inserted).toHaveLength(1);
+    expect(all.map((s) => s.userId)).toEqual([a.id]);
+  });
+
+  it("tabelas só do servidor ficam fora de alcance", async () => {
+    const a = await createUser();
+
+    // O drizzle embrulha o erro do Postgres ("Failed query: ..."); o motivo fica em `cause`.
+    await expect(runAsUser(a.id, () => db.select().from(stripeEvents))).rejects.toMatchObject({
+      cause: expect.objectContaining({ message: expect.stringMatching(/permission denied/) }),
+    });
+  });
+
+  it("usuários diferentes em paralelo não se misturam", async () => {
+    const a = await createUser();
+    const b = await createUser();
+    await createSession(a.id);
+    await createSession(b.id);
+
+    const [seenA, seenB] = await Promise.all([
+      runAsUser(a.id, () => db.select().from(sessions)),
+      runAsUser(b.id, () => db.select().from(sessions)),
+    ]);
+
+    expect(seenA.map((s) => s.userId)).toEqual([a.id]);
+    expect(seenB.map((s) => s.userId)).toEqual([b.id]);
   });
 });

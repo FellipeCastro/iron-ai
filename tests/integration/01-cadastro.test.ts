@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db, sessions, subscriptions, telegramLinks, users } from "@/db";
 import { POST } from "@/app/api/webhooks/clerk/route";
-import { ensureUser } from "@/lib/services/users";
+import { DeletedAccountError, ensureUser } from "@/lib/services/users";
 import { clerkUserCreated, clerkUserDeleted, clerkUserUpdated } from "@/trigger/clerk-users";
 import { createExercise, createSession, createSet, createSubscription, createUser, linkTelegram } from "./helpers/factories";
 import { stripeMock, stripeState, triggerMock } from "./helpers/mocks";
@@ -79,7 +79,7 @@ describe("tarefas clerk-user-created/updated/deleted (rodam no banco real)", () 
     expect(await db.select().from(subscriptions).where(eq(subscriptions.userId, other.id))).toHaveLength(1);
   });
 
-  // BUG CONHECIDO (tests/BUGS.md #4): o exercício personalizado cascateia de users, mas set_entries.exercise_id não.
+  // Exercício personalizado já usado em séries: as FKs que apontam para ele cascateiam (migration 0006), então nada trava a exclusão.
   it("quando o usuário tem exercício personalizado já usado em séries, então user.deleted apaga tudo", async () => {
     const user = await createUser();
     const session = await createSession(user.id);
@@ -91,11 +91,52 @@ describe("tarefas clerk-user-created/updated/deleted (rodam no banco real)", () 
     expect(await db.query.users.findFirst({ where: eq(users.id, user.id) })).toBeUndefined();
   });
 
-  // BUG CONHECIDO (tests/BUGS.md #1): a tarefa só apaga o usuário, não cancela o cliente no Stripe.
+  // A exclusão vinda da Clerk também apaga o cliente no Stripe, o que cancela as assinaturas: ninguém segue sendo cobrado.
   it("quando user.deleted roda, então o cliente Stripe dele é cancelado", async () => {
     const user = await createUser({ stripeCustomerId: "cus_to_cancel" });
     await runTask(clerkUserDeleted, { clerkId: user.clerkId });
     expect(stripeMock.customers.del).toHaveBeenCalledWith("cus_to_cancel");
+  });
+});
+
+describe("conta apagada não volta (deleted_clerk_users)", () => {
+  it("quando user.created chega atrasado depois de user.deleted, então o usuário não é recriado", async () => {
+    const user = await createUser();
+    await runTask(clerkUserDeleted, { clerkId: user.clerkId });
+
+    expect(await runTask(clerkUserCreated, { clerkId: user.clerkId })).toEqual({ created: false, deleted: true });
+    expect(await db.query.users.findFirst({ where: eq(users.clerkId, user.clerkId) })).toBeUndefined();
+  });
+
+  it("quando user.updated chega atrasado depois de user.deleted, então o usuário não é recriado", async () => {
+    const user = await createUser();
+    await runTask(clerkUserDeleted, { clerkId: user.clerkId });
+
+    expect(await runTask(clerkUserUpdated, { clerkId: user.clerkId })).toEqual({ synced: false });
+    expect(await db.query.users.findFirst({ where: eq(users.clerkId, user.clerkId) })).toBeUndefined();
+  });
+
+  it("quando user.deleted chega antes de user.created, então o user.created atrasado também é ignorado", async () => {
+    expect(await runTask(clerkUserDeleted, { clerkId: "user_out_of_order" })).toEqual({ deleted: false });
+
+    await runTask(clerkUserCreated, { clerkId: "user_out_of_order" });
+    expect(await userCount()).toBe(0);
+  });
+
+  it("quando a conta foi apagada, então ensureUser recusa em vez de criar um usuário vazio", async () => {
+    const user = await createUser();
+    await runTask(clerkUserDeleted, { clerkId: user.clerkId });
+
+    await expect(ensureUser(user.clerkId)).rejects.toBeInstanceOf(DeletedAccountError);
+    expect(await userCount()).toBe(0);
+  });
+
+  it("quando outro usuário foi apagado, então criar um usuário novo continua funcionando", async () => {
+    const user = await createUser();
+    await runTask(clerkUserDeleted, { clerkId: user.clerkId });
+
+    expect(await runTask(clerkUserCreated, { clerkId: "user_fresh" })).toEqual({ created: true });
+    expect((await ensureUser("user_other")).clerkId).toBe("user_other");
   });
 });
 

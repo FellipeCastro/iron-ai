@@ -286,7 +286,9 @@ describe("startCheckoutAction com Idempotency-Key", () => {
       () => "ok",
       () => "failed",
     );
-    await vi.waitFor(async () => expect(await row()).toBeDefined());
+    // Prazo explícito: o padrão do vi.waitFor (1 s) é menor que as idas e voltas ao banco numa suíte lenta (falhava de forma intermitente).
+    const slow = { timeout: 15_000, interval: 100 };
+    await vi.waitFor(async () => expect(await row()).toBeDefined(), slow);
     const predecessorToken = (await row())!.claimToken;
     await db.update(idempotentRequests).set({ createdAt: new Date(Date.now() - 60_000) }).where(and(eq(idempotentRequests.userId, user.id), eq(idempotentRequests.key, key)));
 
@@ -295,7 +297,7 @@ describe("startCheckoutAction com Idempotency-Key", () => {
       await replacementGate.opened;
       return "replacement";
     });
-    await vi.waitFor(async () => expect((await row())!.claimToken).not.toBe(predecessorToken));
+    await vi.waitFor(async () => expect((await row())!.claimToken).not.toBe(predecessorToken), slow);
     const replacementToken = (await row())!.claimToken;
 
     // O antecessor falha agora: a limpeza dele não pode tocar na reivindicação do substituto.
@@ -407,6 +409,64 @@ describe("checkout: no máximo 1 Checkout Session pagável por usuário, com qua
     expect(result).toMatchObject({ ok: true, data: { url: expect.stringContaining("checkout.stripe.test") } });
     expect(await slotOf(user.id)).toMatchObject({ leaseToken: null, generation: 0 });
   });
+
+  /**
+   * Faz a próxima chamada a `checkout.sessions.create` parar até `release()`: "before" para antes de o pedido chegar
+   * ao Stripe (nada foi criado ainda); "after" para depois de o Stripe criar a Session, com a resposta ainda a caminho.
+   */
+  function stallNextCreate(when: "before" | "after") {
+    const real = stripeMock.checkout.sessions.create.getMockImplementation()!;
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let entered!: () => void;
+    const reached = new Promise<void>((resolve) => (entered = resolve));
+    stripeMock.checkout.sessions.create.mockImplementationOnce(async (...args: Parameters<typeof real>) => {
+      entered();
+      if (when === "before") {
+        await released;
+        return real(...args);
+      }
+      const session = await real(...args);
+      await released;
+      return session;
+    });
+    return { reached, release };
+  }
+
+  it.each([
+    ["antes de chegar ao Stripe", "before", "monthly", "annual"],
+    ["antes de chegar ao Stripe", "before", "monthly", "monthly"],
+    ["depois de o Stripe criar a Session", "after", "monthly", "annual"],
+    ["depois de o Stripe criar a Session", "after", "monthly", "monthly"],
+  ] as const)(
+    "quando o lease é tomado com o antecessor ainda criando (%s, %s → %s), então no fim só 1 Session fica pagável",
+    async (_label, when, firstPlan, secondPlan) => {
+      const user = await signedInUser();
+      const stall = stallNextCreate(when);
+
+      // A 1ª requisição segura o lease e fica parada dentro do `create` (Stripe lento).
+      const first = startCheckoutAction({ plan: firstPlan, idempotencyKey: randomUUID() });
+      await stall.reached;
+      // O lease passa do prazo: a 2ª requisição assume e conclui enquanto a 1ª continua viva.
+      await db.update(checkoutSlots).set({ leasedAt: new Date(Date.now() - 60_000) }).where(eq(checkoutSlots.userId, user.id));
+      const second = await startCheckoutAction({ plan: secondPlan, idempotencyKey: randomUUID() });
+      expect(second).toMatchObject({ ok: true, data: { url: expect.stringContaining("checkout.stripe.test") } });
+
+      stall.release();
+      const firstResult = await first;
+
+      // Nunca 2 Sessions pagáveis, e nenhuma requisição devolve uma URL que já não pode ser paga.
+      expect(openSessions()).toHaveLength(1);
+      const payable = openSessions()[0].url;
+      for (const result of [firstResult, second]) {
+        const url = urlOf(result);
+        if (url?.includes("checkout.stripe.test")) expect(url).toBe(payable);
+      }
+      expect(urlOf(second)).toBe(payable);
+      if (firstPlan === secondPlan) expect(urlOf(firstResult)).toBe(payable);
+      expect(await slotOf(user.id)).toMatchObject({ leaseToken: null, sessionId: openSessions()[0].id });
+    },
+  );
 
   /** Primeiro Checkout (mensal) aberto e gravado na reivindicação, mais uma Session anual aberta que sobrou de outra requisição. */
   async function reusableAndStaleSession() {

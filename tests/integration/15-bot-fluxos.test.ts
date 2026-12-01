@@ -1,5 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { aiUsage, aiUsageUser, db, exercises, messages, sessions, setEntries, telegramLinks, users } from "@/db";
 import { MAX_VOICE_SECONDS } from "@/lib/ai/transcribe";
 import { handleUpdate } from "@/lib/bot/handle-update";
@@ -10,30 +10,18 @@ import * as render from "@/lib/telegram/render";
 import { createExercise, createSession, createSet, createSubscribedUser, linkTelegram } from "./helpers/factories";
 import { openaiState, telegramCalls, telegramTexts } from "./helpers/mocks";
 import { telegramCallbackUpdate, telegramTextUpdate } from "./helpers/requests";
+import { track } from "./helpers/in-flight";
 
 // TESTES DE CARACTERIZAÇÃO do fluxo do bot (lib/bot/handle-update.ts) e do retorno de logSets.
 // Registram o que o código FAZ HOJE, mesmo quando parece estranho: servem de rede de segurança para a refatoração
-// em camadas. Não corrigem nada. Comportamentos suspeitos estão marcados com "CARACTERIZAÇÃO:" e listados em tests/BUGS.md.
+// em camadas. Não corrigem nada. Comportamentos suspeitos estão marcados com "CARACTERIZAÇÃO:".
 // O atalho sem modelo (FAST_PATH) fica desligado: todo texto passa pelo OpenAI simulado (`openaiState.parsed`).
 beforeEach(() => vi.stubEnv("FAST_PATH", "off"));
 
 type Update = ReturnType<typeof telegramTextUpdate> | ReturnType<typeof telegramCallbackUpdate>;
 const opts = { isLastAttempt: true, log: vi.fn(), report: vi.fn() };
 
-// Um teste que estoura o timeout não cancela o handleUpdate em andamento. Sem esperar por ele, o trabalho atrasado
-// chegaria ao Telegram simulado/banco depois do resetMocks()/truncateAll() do próximo teste. O afterEach roda antes
-// do beforeEach seguinte, então drena tudo aqui.
-const inFlight = new Set<Promise<unknown>>();
-const track = <T>(promise: Promise<T>): Promise<T> => {
-  inFlight.add(promise);
-  promise.finally(() => inFlight.delete(promise)).catch(() => {});
-  return promise;
-};
-afterEach(async () => {
-  await Promise.allSettled([...inFlight]);
-  inFlight.clear();
-});
-
+// `track`: o setup global espera estes handleUpdate terminarem antes do próximo teste (ver helpers/in-flight.ts).
 const handle = (update: Update) => track(handleUpdate(update as never, opts));
 const handleRaw = (update: unknown) => track(handleUpdate(update as never, opts));
 

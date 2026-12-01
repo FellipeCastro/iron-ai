@@ -161,6 +161,8 @@ export async function handleUpdate(update: TgUpdate, opts: HandleOptions): Promi
     }
     await setMessageRawText(update.update_id, text);
   }
+  // Suspect (probably unreachable: text-less, voice-less updates return above): this exits without finish(), so the
+  // `messages` row would stay "received".
   if (!text) return { status: "ignored", kind: "message", userId: link.userId };
 
   const ctx = await loadCtx(update.update_id, chat.id, link.user, link.chatState);

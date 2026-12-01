@@ -134,7 +134,7 @@ describe("actions protegidas por assinatura", () => {
     expect(gone).toBe(true);
   });
 
-  // BUG CONHECIDO (tests/BUGS.md #2): `hasAccess` só olha o status e ignora current_period_end.
+  // `hasAccess` exige current_period_end no futuro para active/trialing: um webhook perdido não deixa o acesso aberto.
   it("quando a assinatura está active mas current_period_end já passou, então o acesso é totalmente removido", async () => {
     const { result, gone } = await probe("active", { currentPeriodEnd: daysAgo(1) });
     expect(result).toEqual({ ok: false, error: BLOCKED });

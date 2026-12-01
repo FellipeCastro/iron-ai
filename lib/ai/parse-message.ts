@@ -79,7 +79,7 @@ const retryable = (err: unknown) =>
  * a daily ceiling is hit. A refusal or empty output becomes a low-confidence clarification.
  */
 export async function parseMessage(text: string, ctx: ParserContext, userId: string): Promise<ParseResult> {
-  // Reserved before the paid call, so a burst of calls cannot all pass the same check (see limits.ts).
+  // Reserved before the paid call, so a burst of calls cannot all pass the same check (see lib/limits/ai-budget.ts).
   const reservation = await reserveAiBudget(userId, parseEstimateUsd());
 
   let model = OPENAI_PARSER_MODEL;

@@ -183,6 +183,20 @@
       "when": 1795444952405,
       "tag": "0025_subscriptions_current_period_start",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796130636340,
+      "tag": "0026_deleted_clerk_users",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796133789280,
+      "tag": "0027_app_runtime_membership",
+      "breakpoints": true
     }
   ]
 }

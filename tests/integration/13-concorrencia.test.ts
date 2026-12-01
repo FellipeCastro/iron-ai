@@ -16,6 +16,7 @@ import { closeIdleSessions } from "@/trigger/tick";
 import { createExercise, createSession, createSet, createSubscribedUser, createSubscription, createUser, linkTelegram } from "./helpers/factories";
 import { openaiParse, openaiState, putSubscription, signIn, stripeMock, stripeState, telegramTexts, triggerMock } from "./helpers/mocks";
 import { telegramTextUpdate, telegramWebhookRequest } from "./helpers/requests";
+import { track } from "./helpers/in-flight";
 
 // Cada teste dispara 2 requisições iguais ao mesmo tempo e prova que só uma tem efeito.
 // A proteção está no banco (unique, UPDATE condicional, lock de linha), não no front.
@@ -25,7 +26,7 @@ const checkout = (plan: "monthly" | "annual") => startCheckoutAction({ plan, ide
 
 afterEach(() => vi.unstubAllEnvs());
 
-const handle = (update: ReturnType<typeof telegramTextUpdate>) => handleUpdate(update as never, { isLastAttempt: true, log: vi.fn(), report: vi.fn() });
+const handle = (update: ReturnType<typeof telegramTextUpdate>) => track(handleUpdate(update as never, { isLastAttempt: true, log: vi.fn(), report: vi.fn() }));
 
 describe("#6 vincular o mesmo chat a 2 usuários ao mesmo tempo", () => {
   it("quando 2 usuários usam tokens diferentes para o mesmo chat, então só 1 vincula, o outro recebe 'chat ocupado' e ninguém recebe erro", async () => {

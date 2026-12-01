@@ -1,6 +1,7 @@
 import { beforeEach, vi } from "vitest";
 import { assertTestDatabase } from "./env";
 import { truncateAll } from "./helpers/db";
+import { drainInFlight } from "./helpers/in-flight";
 import {
   clerkModule,
   FakeOpenAI,
@@ -35,6 +36,8 @@ assertTestDatabase(process.env.DATABASE_URL, process.env.TEST_DB_HOST);
 
 beforeEach(async () => {
   assertTestDatabase(process.env.DATABASE_URL, process.env.TEST_DB_HOST);
+  // Trabalho do bot que sobreviveu ao teste anterior (timeout) termina antes de limpar mocks e banco.
+  await drainInFlight();
   resetMocks();
   await truncateAll();
 });

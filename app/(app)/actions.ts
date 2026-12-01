@@ -1,14 +1,16 @@
 "use server";
 
+import { isClerkAPIResponseError } from "@clerk/nextjs/errors";
 import { clerkClient } from "@clerk/nextjs/server";
 import * as Sentry from "@sentry/nextjs";
 import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
+import { runAsUser } from "@/db";
 import { currentAppUser } from "@/lib/data/load";
 import { MAX_DURATION_MIN } from "@/lib/engine/duration";
 import { DAY_LETTERS, MAX_PLANNED_SETS, renameExerciseForUser, saveRoutine } from "@/lib/services/routine";
-import { BillingDeletionError, deleteAccount } from "@/lib/services/account";
+import { BillingDeletionError, deleteBilling, deleteUserData } from "@/lib/services/account";
 import { CheckoutInProgressError, createCheckoutUrl, createPortalUrl, usableCheckoutUrl } from "@/lib/services/billing";
 import { IdempotencyInProgressError, IdempotencyKeyReusedError, runOnce } from "@/lib/idempotency";
 import { userHasAccess } from "@/lib/services/access";
@@ -74,15 +76,13 @@ export async function saveRoutineAction(input: z.input<typeof RoutineInput>): Pr
     const renamed: RenamedExercises = {};
     try {
       for (const e of parsed.data.flatMap((d) => d.exercises)) {
-        if (e.name && !renamed[e.id]) renamed[e.id] = await renameExerciseForUser(user.id, e.id, e.name);
+        if (e.name && !renamed[e.id]) renamed[e.id] = await runAsUser(user.id, () => renameExerciseForUser(user.id, e.id, e.name!));
       }
-      await saveRoutine(
-        user.id,
-        parsed.data.map((d, i) => ({
-          title: d.title || `Treino ${DAY_LETTERS[i]}`,
-          exercises: d.exercises.map((e) => ({ exerciseId: renamed[e.id]?.id ?? e.id, plannedSets: e.plannedSets })),
-        })),
-      );
+      const days = parsed.data.map((d, i) => ({
+        title: d.title || `Treino ${DAY_LETTERS[i]}`,
+        exercises: d.exercises.map((e) => ({ exerciseId: renamed[e.id]?.id ?? e.id, plannedSets: e.plannedSets })),
+      }));
+      await runAsUser(user.id, () => saveRoutine(user.id, days));
     } catch (err) {
       Sentry.logger.warn("Routine save rejected", { user_id: user.id, error_type: err instanceof Error ? err.name : typeof err });
       return fail(err instanceof Error ? err.message : "Não foi possível salvar os treinos.");
@@ -107,7 +107,8 @@ export async function updateSessionDurationAction(input: z.input<typeof Duration
     if (!user) return fail(SUBSCRIPTION_REQUIRED);
     const parsed = DurationInput.safeParse(input);
     if (!parsed.success) return fail("Duração inválida. Use entre 1 e 600 minutos.");
-    if (!(await setSessionDuration(user.id, parsed.data.sessionId, parsed.data.minutes))) return fail("Treino não encontrado.");
+    const { sessionId, minutes } = parsed.data;
+    if (!(await runAsUser(user.id, () => setSessionDuration(user.id, sessionId, minutes)))) return fail("Treino não encontrado.");
     Sentry.logger.info("Session duration edited", { user_id: user.id, minutes: parsed.data.minutes, source: "web" });
     refresh();
     return { ok: true, data: undefined };
@@ -123,7 +124,7 @@ export async function updateSetAction(input: z.input<typeof SetEditInput>): Prom
     const parsed = SetEditInput.safeParse(input);
     if (!parsed.success) return fail("Valores inválidos. Carga até 1000 kg e de 1 a 100 repetições.");
     const { setId, weight, reps } = parsed.data;
-    if (!(await editSetById(user, setId, { weight, reps }))) return fail("Série não encontrada.");
+    if (!(await runAsUser(user.id, () => editSetById(user, setId, { weight, reps })))) return fail("Série não encontrada.");
     Sentry.logger.info("Set edited", { user_id: user.id, source: "web" });
     refresh();
     return { ok: true, data: undefined };
@@ -136,7 +137,8 @@ export async function deleteSetAction(input: { setId: string }): Promise<ActionR
     if (!user) return fail(SUBSCRIPTION_REQUIRED);
     const parsed = z.object({ setId: z.uuid() }).safeParse(input);
     if (!parsed.success) return fail("Série inválida.");
-    const result = await deleteSetById(user, parsed.data.setId);
+    const { setId } = parsed.data;
+    const result = await runAsUser(user.id, () => deleteSetById(user, setId));
     if (!result) return fail("Série não encontrada.");
     Sentry.logger.info("Set deleted", { user_id: user.id, source: "web" });
     refresh();
@@ -150,7 +152,8 @@ export async function deleteExerciseFromSessionAction(input: { sessionId: string
     if (!user) return fail(SUBSCRIPTION_REQUIRED);
     const parsed = z.object({ sessionId: z.uuid(), exerciseId: z.uuid() }).safeParse(input);
     if (!parsed.success) return fail("Exercício inválido.");
-    const result = await deleteExerciseFromSession(user, parsed.data.sessionId, parsed.data.exerciseId);
+    const { sessionId, exerciseId } = parsed.data;
+    const result = await runAsUser(user.id, () => deleteExerciseFromSession(user, sessionId, exerciseId));
     if (!result) return fail("Exercício não encontrado neste treino.");
     Sentry.logger.info("Exercise removed from session", { user_id: user.id, source: "web" });
     refresh();
@@ -167,7 +170,7 @@ export async function addSetAction(input: z.input<typeof SetAddInput>): Promise<
     const parsed = SetAddInput.safeParse(input);
     if (!parsed.success) return fail("Valores inválidos. Carga até 1000 kg e de 1 a 100 repetições.");
     const { sessionId, ...set } = parsed.data;
-    if (!(await addSetToSession(user, sessionId, set))) return fail("Treino ou exercício não encontrado.");
+    if (!(await runAsUser(user.id, () => addSetToSession(user, sessionId, set)))) return fail("Treino ou exercício não encontrado.");
     Sentry.logger.info("Set added", { user_id: user.id, source: "web" });
     refresh();
     return { ok: true, data: undefined };
@@ -180,7 +183,8 @@ export async function deleteSessionAction(input: { sessionId: string }): Promise
     if (!user) return fail(SUBSCRIPTION_REQUIRED);
     const parsed = z.object({ sessionId: z.uuid() }).safeParse(input);
     if (!parsed.success) return fail("Treino inválido.");
-    if (!(await deleteSessionById(user, parsed.data.sessionId))) return fail("Treino não encontrado.");
+    const { sessionId } = parsed.data;
+    if (!(await runAsUser(user.id, () => deleteSessionById(user, sessionId)))) return fail("Treino não encontrado.");
     Sentry.logger.info("Session deleted", { user_id: user.id, source: "web" });
     refresh();
     return { ok: true, data: undefined };
@@ -200,7 +204,8 @@ export async function saveSettingsAction(input: z.input<typeof SettingsInput>): 
     const parsed = SettingsInput.safeParse(input);
     if (!parsed.success) return fail("Preferências inválidas.");
     const { timezone, reminderTime, trainingDays, weightIncrementKg } = parsed.data;
-    await updateSettings(user.id, { timezone, reminderTime: reminderTime || null, trainingDays: [...new Set(trainingDays)].sort(), weightIncrementKg });
+    const settings = { timezone, reminderTime: reminderTime || null, trainingDays: [...new Set(trainingDays)].sort(), weightIncrementKg };
+    await runAsUser(user.id, async () => void (await updateSettings(user.id, settings)));
     // Answers "why didn't my reminder arrive?": the reminder setup in effect and when it changed.
     Sentry.logger.info("Settings saved", {
       user_id: user.id,
@@ -221,7 +226,7 @@ export async function createTelegramLinkAction(): Promise<ActionResult<{ url: st
     const user = await currentAppUser();
     const bot = process.env.TELEGRAM_BOT_USERNAME;
     if (!bot) return fail("Bot do Telegram não configurado.");
-    const token = await createLinkToken(user.id);
+    const token = await runAsUser(user.id, () => createLinkToken(user.id));
     return { ok: true, data: { url: `https://t.me/${bot.replace(/^@/, "")}?start=${token}` } };
   });
 }
@@ -229,7 +234,7 @@ export async function createTelegramLinkAction(): Promise<ActionResult<{ url: st
 export async function disconnectTelegramAction(): Promise<ActionResult> {
   return traced("disconnectTelegramAction", async () => {
     const user = await currentAppUser();
-    await unlinkTelegram(user.id);
+    await runAsUser(user.id, async () => void (await unlinkTelegram(user.id)));
     Sentry.logger.info("Telegram unlinked", { user_id: user.id });
     refresh();
     return { ok: true, data: undefined };
@@ -287,12 +292,16 @@ export async function openBillingPortalAction(): Promise<ActionResult<{ url: str
   });
 }
 
-/** Hard delete: every user table cascades from `users`; then the Clerk account goes too. */
+/**
+ * Hard delete, in the order that never leaves a login without data or a charge without an account:
+ * Stripe (stops billing) → Clerk (removes the login) → database (every user table cascades from `users`).
+ * Each step is idempotent, so a failure at any point can be retried from the start.
+ */
 export async function deleteAccountAction(): Promise<ActionResult> {
   return traced("deleteAccountAction", async () => {
     const user = await currentAppUser();
     try {
-      await deleteAccount(user);
+      await deleteBilling(user);
     } catch (err) {
       if (!(err instanceof BillingDeletionError)) throw err;
       // Nothing was deleted yet: the user can retry.
@@ -303,9 +312,18 @@ export async function deleteAccountAction(): Promise<ActionResult> {
       const clerk = await clerkClient();
       await clerk.users.deleteUser(user.clerkId);
     } catch (err) {
-      // The data is gone but the login remains: an orphaned Clerk account that needs attention.
-      Sentry.captureException(err, { tags: { action: "delete_account" } });
-      return fail("Seus dados foram apagados, mas não conseguimos remover o login. Tente de novo.");
+      // A 404 means a concurrent or earlier attempt already removed the login.
+      if (!(isClerkAPIResponseError(err) && err.status === 404)) {
+        // The login and the data are still there (billing is already stopped): the user can retry.
+        Sentry.captureException(err, { tags: { action: "delete_account" } });
+        return fail("Não conseguimos apagar sua conta agora. Tente de novo.");
+      }
+    }
+    try {
+      await deleteUserData(user);
+    } catch (err) {
+      // The login is gone, so the Clerk user.deleted webhook (clerk-user-deleted) finishes the deletion.
+      Sentry.captureException(err, { tags: { action: "delete_account_data" } });
     }
     Sentry.logger.info("Account deleted", { user_id: user.id });
     return { ok: true, data: undefined };

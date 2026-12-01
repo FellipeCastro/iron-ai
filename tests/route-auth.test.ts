@@ -185,7 +185,9 @@ describe("proteção de rotas", () => {
 
   for (const [rel, entry] of Object.entries(ENTRIES))
     describe(rel, () => {
-    it("rejeita requisição sem sessão, antes de tocar em dados", async () => {
+    // Primeiro teste de cada rota: inclui o import a frio da página, que já passou de 5 s. O prazo maior não
+    // afrouxa a checagem, só o tempo de carregar o módulo.
+    it("rejeita requisição sem sessão, antes de tocar em dados", { timeout: 20_000 }, async () => {
       await expect(entry.run()).rejects.toThrow(entry.denied);
       expect(h.reachedData).not.toHaveBeenCalled();
       expect(h.ensureUser).not.toHaveBeenCalled();

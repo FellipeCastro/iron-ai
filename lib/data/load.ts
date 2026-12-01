@@ -1,23 +1,34 @@
 import "server-only";
 import { auth } from "@clerk/nextjs/server";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { redirect } from "next/navigation";
 import { cache } from "react";
-import { db, routineDays, sessions, telegramLinks } from "@/db";
+import { db, routineDays, runAsUser, sessions, telegramLinks } from "@/db";
 import { caloriesOf, recordsByExercise } from "@/lib/engine/reports";
 import { localTime } from "@/lib/engine/reminders";
 import { dailyMessageLimit, messagesToday } from "@/lib/limits";
 import { findSubscription, hasAccess } from "@/lib/services/access";
 import { loadRoutine } from "@/lib/services/routine";
 import { planOf } from "@/lib/stripe";
-import { ensureUser } from "@/lib/services/users";
+import { DeletedAccountError, ensureUser } from "@/lib/services/users";
 import { loadLog, loadTargets, nextRoutineDay } from "@/lib/services/workout";
 import type { CloseReason, DayLetter, RoutineDay, SessionExercise, Settings, WorkoutSession } from "./types";
 
 /** The signed-in app user. Server Components and Server Actions only. */
 export const currentAppUser = cache(async () => {
   const { userId } = await auth.protect();
-  return ensureUser(userId);
+  return ensureUserOrLeave(userId);
 });
+
+/** ensureUser, sending a session that outlived its deleted account to the landing page instead of erroring. */
+export async function ensureUserOrLeave(clerkId: string) {
+  try {
+    return await ensureUser(clerkId);
+  } catch (err) {
+    if (err instanceof DeletedAccountError) redirect("/");
+    throw err;
+  }
+}
 
 /**
  * Everything the (app) pages derive their view models from, for the signed-in user. Memoized per request,
@@ -25,6 +36,11 @@ export const currentAppUser = cache(async () => {
  */
 export const loadUserData = cache(async () => {
   const user = await currentAppUser();
+  // Every read below runs as the user, under RLS (runAsUser).
+  return runAsUser(user.id, () => buildUserData(user));
+});
+
+async function buildUserData(user: Awaited<ReturnType<typeof currentAppUser>>) {
   const now = new Date();
   const timeZone = user.timezone;
 
@@ -136,4 +152,4 @@ export const loadUserData = cache(async () => {
     nextLetter: (next?.letter ?? "A") as DayLetter,
     settings,
   };
-});
+}

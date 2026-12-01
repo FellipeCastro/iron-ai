@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { runAsUser } from "@/db";
 import { isStagnant } from "@/lib/engine/stagnation";
 import { dateKey, estimate1rm, estimateCalories, formatDate } from "@/lib/format";
 import { CHECKOUT_URL } from "@/lib/routes";
@@ -200,5 +201,5 @@ export async function getSettings(): Promise<Settings> {
 
 export async function getCatalog(): Promise<ExerciseRef[]> {
   const user = await currentAppUser();
-  return (await loadCatalog(user.id)).map((e) => ({ id: e.id, name: e.name, muscleGroup: e.muscleGroup }));
+  return (await runAsUser(user.id, () => loadCatalog(user.id))).map((e) => ({ id: e.id, name: e.name, muscleGroup: e.muscleGroup }));
 }
