@@ -7,6 +7,12 @@ import { DeletedAccountError, ensureUser } from "@/lib/services/users";
 import { createExercise, createSession, createSet, createSubscription, createUser, linkTelegram } from "./helpers/factories";
 import { clerkMock, clerkState, sentryMock, signIn, stripeMock, stripeState } from "./helpers/mocks";
 
+/** Destino de um `redirect()` do Next (o erro tem digest "NEXT_REDIRECT;<tipo>;<url>;<status>;"), ou null. */
+const redirectTarget = (err: unknown) => {
+  const digest = (err as { digest?: unknown } | null)?.digest;
+  return typeof digest === "string" && digest.startsWith("NEXT_REDIRECT;") ? digest.split(";").slice(2, -2).join(";") : null;
+};
+
 const userExists = async (id: string) => Boolean(await db.query.users.findFirst({ where: eq(users.id, id) }));
 
 /**
@@ -161,8 +167,29 @@ describe("deleteAccountAction", () => {
 
     const results = await Promise.allSettled([deleteAccountAction(), deleteAccountAction()]);
 
-    expect(results.map((r) => r.status)).toEqual(["fulfilled", "fulfilled"]);
+    // Cada uma termina bem ou, se a outra já apagou a conta antes de ela carregar o usuário, vai para a página
+    // inicial (a sessão ficou sem conta). Nunca outro erro, e o usuário não é recriado.
+    for (const r of results) {
+      if (r.status === "fulfilled") expect(r.value).toEqual({ ok: true, data: undefined });
+      else expect(redirectTarget(r.reason)).toBe("/");
+    }
+    expect(results.some((r) => r.status === "fulfilled")).toBe(true);
     expect(await userExists(user.id)).toBe(false);
+    expect(await db.select().from(users).where(eq(users.clerkId, user.clerkId))).toHaveLength(0);
     expect(await rowsOf(user.id)).toEqual({ sessions: 0, subscriptions: 0, telegram: 0 });
+  });
+
+  it("quando a exclusão é repetida com a sessão antiga depois de concluída, então vai para a página inicial sem recriar o usuário", async () => {
+    const user = await populatedUser();
+    signIn(user.clerkId);
+    expect(await deleteAccountAction()).toEqual({ ok: true, data: undefined });
+
+    const again = await deleteAccountAction().then(
+      () => null,
+      (err: unknown) => err,
+    );
+
+    expect(redirectTarget(again)).toBe("/");
+    expect(await db.select().from(users).where(eq(users.clerkId, user.clerkId))).toHaveLength(0);
   });
 });
