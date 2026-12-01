@@ -10,7 +10,7 @@ import * as reports from "@/lib/services/reports";
 import { closeSession, correctSet, deleteSet, findOpenSession, loadLog, logSets, updateAlreadyLogged, type ClosedSession } from "@/lib/services/workout";
 import { confirmKeyboard, pickKeyboard } from "@/lib/telegram/keyboards";
 import * as render from "@/lib/telegram/render";
-import { newPendingId } from "@/lib/telegram/state";
+import { newPendingId, withPrompt } from "@/lib/telegram/state";
 
 // What the bot does with an Intent once the model has parsed the message: resolve exercise names (asking the user
 // when ambiguous), ask for confirmation when the parse was unsure about a write, then apply it and build the replies.
@@ -49,8 +49,9 @@ export async function execute(ctx: Ctx, intent: Intent, overrides: Record<string
     } else if (result.candidates.length) {
       const id = newPendingId();
       const candidates = result.candidates.map((c) => ({ id: c.id, name: c.name }));
-      await saveState(ctx, { pending: { kind: "pick", id, intent, overrides, slot, candidates, confidence } });
-      return [{ text: render.pickExercise(query), keyboard: pickKeyboard(id, candidates) }];
+      const out = { text: render.pickExercise(query), keyboard: pickKeyboard(id, candidates) };
+      await saveState(ctx, { pending: withPrompt({ kind: "pick" as const, id, intent, overrides, slot, candidates, confidence }, out) });
+      return [out];
     } else {
       return [{ text: render.unknownExercise(query) }];
     }
@@ -66,21 +67,21 @@ export async function execute(ctx: Ctx, intent: Intent, overrides: Record<string
       if (!fork) continue;
       const id = newPendingId();
       const candidates = [fork.next, fork.current];
+      const out = {
+        text: render.askWhichExercise(fork.current.name, fork.next.name),
+        keyboard: pickKeyboard(id, [{ name: `${fork.next.name} · 1ª série` }, { name: `${fork.current.name} · série extra` }]),
+      };
       // Only explicit choices are kept: groups resolved automatically must be re-checked for their own fork.
-      await saveState(ctx, { pending: { kind: "pick", id, intent, overrides, slot, candidates, confidence } });
-      return [
-        {
-          text: render.askWhichExercise(fork.current.name, fork.next.name),
-          keyboard: pickKeyboard(id, [{ name: `${fork.next.name} · 1ª série` }, { name: `${fork.current.name} · série extra` }]),
-        },
-      ];
+      await saveState(ctx, { pending: withPrompt({ kind: "pick" as const, id, intent, overrides, slot, candidates, confidence }, out) });
+      return [out];
     }
   }
 
   if (isWrite(intent) && !confirmed && confidence < CONFIRM_BELOW) {
     const id = newPendingId();
-    await saveState(ctx, { pending: { kind: "confirm", id, intent, overrides: resolved } });
-    return [{ text: await confirmText(ctx, intent, resolved), keyboard: confirmKeyboard(id, intent.type === "delete_set" ? "Apagar" : "Confirmar") }];
+    const out = { text: await confirmText(ctx, intent, resolved), keyboard: confirmKeyboard(id, intent.type === "delete_set" ? "Apagar" : "Confirmar") };
+    await saveState(ctx, { pending: withPrompt({ kind: "confirm" as const, id, intent, overrides: resolved }, out) });
+    return [out];
   }
 
   return apply(ctx, intent, resolved);

@@ -9,7 +9,7 @@ import { setReminderTime, setTrainingDays } from "@/lib/services/users";
 import { setSessionDuration } from "@/lib/services/workout";
 import { confirmKeyboard } from "@/lib/telegram/keyboards";
 import * as render from "@/lib/telegram/render";
-import { newPendingId, type Pending, type RoutineDraft } from "@/lib/telegram/state";
+import { newPendingId, withPrompt, type Pending, type RoutineDraft } from "@/lib/telegram/state";
 
 // Steps of the conversation that wait for typed text or a draft: the routine draft, the onboarding questions
 // (weekdays, then training time) and the corrected workout duration. Each one stores its pending step in the chat state.
@@ -58,8 +58,9 @@ export async function proposeRoutine(ctx: Ctx, intent: Extract<Intent, { type: "
     }),
   }));
   const id = newPendingId();
-  await saveState(ctx, { pending: { kind: "routine", id, days } });
-  return [{ text: render.routineDraft(days), keyboard: confirmKeyboard(id, "Salvar treinos") }];
+  const out = { text: render.routineDraft(days), keyboard: confirmKeyboard(id, "Salvar treinos") };
+  await saveState(ctx, { pending: withPrompt({ kind: "routine" as const, id, days }, out) });
+  return [out];
 }
 
 export async function saveRoutineDraft(ctx: Ctx, days: RoutineDraft): Promise<Out[]> {

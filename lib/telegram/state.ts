@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { muscleGroup } from "@/db/schema";
 import { ParsedMessage } from "@/lib/ai/schemas";
+import type { InlineKeyboard } from "./client";
 
 // Conversation state kept in telegram_links.chat_state between messages. Each pending step carries a
 // short id that its buttons echo back, so taps on old keyboards are ignored.
@@ -19,11 +20,18 @@ export const RoutineDraft = z.array(
 );
 export type RoutineDraft = z.infer<typeof RoutineDraft>;
 
+// A step asked with buttons keeps its question and the buttons' labels, so the tapped one can be shown under the
+// question once answered: the question stays in the chat instead of being replaced by the reply.
+const Asked = {
+  prompt: z.string().optional(),
+  buttons: z.array(z.object({ data: z.string(), label: z.string() })).optional(),
+};
+
 // `at` (epoch ms) is stamped when the step is saved; a step without it or past its TTL is dropped on read, so an
 // unanswered question can never swallow a message sent hours or days later.
 const Pending = z.discriminatedUnion("kind", [
   // Low-confidence parse waiting for "Registrar" / "Cancelar".
-  z.object({ kind: z.literal("confirm"), id: z.string(), at: z.number().optional(), intent: Intent, overrides: z.record(z.string(), z.string()) }),
+  z.object({ kind: z.literal("confirm"), id: z.string(), at: z.number().optional(), intent: Intent, overrides: z.record(z.string(), z.string()), ...Asked }),
   // An exercise name matched several catalog entries; `slot` says which part of the intent it fills.
   z.object({
     kind: z.literal("pick"),
@@ -34,15 +42,16 @@ const Pending = z.discriminatedUnion("kind", [
     slot: z.string(),
     candidates: z.array(Ref),
     confidence: z.number(),
+    ...Asked,
   }),
   // Routine parsed from chat, waiting for "Salvar rotina".
-  z.object({ kind: z.literal("routine"), id: z.string(), at: z.number().optional(), days: RoutineDraft }),
+  z.object({ kind: z.literal("routine"), id: z.string(), at: z.number().optional(), days: RoutineDraft, ...Asked }),
   // Onboarding step 2: waiting for the training weekdays as text ("segunda, quarta e sexta").
   z.object({ kind: z.literal("days"), id: z.string(), at: z.number().optional() }),
   // Onboarding step 3: waiting for the training time as text ("18:30"), or "sem lembrete".
   z.object({ kind: z.literal("time"), id: z.string(), at: z.number().optional() }),
   // Session just closed: "Confirmar" keeps the duration, "Editar" waits for the real one as text.
-  z.object({ kind: z.literal("duration"), id: z.string(), at: z.number().optional(), sessionId: z.string(), minutes: z.number() }),
+  z.object({ kind: z.literal("duration"), id: z.string(), at: z.number().optional(), sessionId: z.string(), minutes: z.number(), ...Asked }),
   z.object({ kind: z.literal("duration_edit"), id: z.string(), at: z.number().optional(), sessionId: z.string() }),
 ]);
 export type Pending = z.infer<typeof Pending>;
@@ -79,6 +88,20 @@ export function readChatState(raw: unknown, now = Date.now()): ChatState {
   // Steps saved before `at` existed are treated as expired: they are the ones that got stuck.
   const live = pending && pending.at !== undefined && now - pending.at <= PENDING_TTL_MS[pending.kind] ? pending : null;
   return { pending: live, dayOverride: override };
+}
+
+/** Attaches the question and its buttons to a step, so the tapped answer can be shown under the question later. */
+export const withPrompt = <P extends object>(pending: P, out: { text: string; keyboard?: InlineKeyboard }) => ({
+  ...pending,
+  prompt: out.text,
+  buttons: (out.keyboard ?? []).flat().flatMap((b) => ("callback_data" in b ? [{ data: b.callback_data, label: b.text }] : [])),
+});
+
+/** The question and tapped button's label, when the tap answers the step that is waiting and that step kept its question. */
+export function tappedButton(pending: Pending | null, data: string | undefined): { prompt: string; label: string } | null {
+  if (!pending || !("prompt" in pending) || !pending.prompt || !data) return null;
+  const button = pending.buttons?.find((b) => b.data === data);
+  return button ? { prompt: pending.prompt, label: button.label } : null;
 }
 
 export const newPendingId = () => Math.random().toString(36).slice(2, 8);

@@ -5,6 +5,7 @@ import { deliver, type Out } from "@/lib/bot/deliver";
 import { execute } from "@/lib/bot/intents";
 import { handleAwaitedText } from "@/lib/bot/onboarding";
 import { fastParse, fastPathMode, sameIntent } from "@/lib/ai/fast-parse";
+import { applyWrittenName, numbersGrounded } from "@/lib/ai/grounding";
 import { parseMessage, type ParseResult } from "@/lib/ai/parse-message";
 import { MAX_VOICE_SECONDS, transcribeVoice, voiceTooLong } from "@/lib/ai/transcribe";
 import type { Intent } from "@/lib/ai/schemas";
@@ -14,8 +15,9 @@ import { loadRoutine } from "@/lib/services/routine";
 import { claimMessage, findMessage, finishMessage, setMessageRawText, setMessageUser } from "@/lib/services/messages";
 import { consumeLinkToken, findByChat } from "@/lib/services/users";
 import { updateAlreadyLogged } from "@/lib/services/workout";
-import { answerCallbackQuery, sendMessage, sendTyping, type TgUpdate } from "@/lib/telegram/client";
+import { answerCallbackQuery, clearKeyboard, sendMessage, sendTyping, type TgUpdate } from "@/lib/telegram/client";
 import * as render from "@/lib/telegram/render";
+import { tappedButton } from "@/lib/telegram/state";
 
 export { CONFIRM_BELOW } from "@/lib/bot/intents";
 
@@ -74,7 +76,7 @@ export async function handleUpdate(update: TgUpdate, opts: HandleOptions): Promi
     if (existing && existing.status !== "received") {
       const replies = (existing.replies as Out[] | null) ?? [];
       if (existing.repliesSent < replies.length) {
-        await deliver(update.update_id, existing.userId, chat.id, replies, existing.repliesSent, callback?.message?.message_id);
+        await deliver(update.update_id, existing.userId, chat.id, replies, existing.repliesSent);
       }
       return { status: "duplicate", userId: link?.userId };
     }
@@ -99,10 +101,17 @@ export async function handleUpdate(update: TgUpdate, opts: HandleOptions): Promi
       return { status: "ignored", kind: "callback", userId: link.userId };
     }
     const ctx = await loadCtx(update.update_id, chat.id, link.user, link.chatState);
+    // Read before handling: the tap clears (or replaces) the step it answers.
+    const tapped = tappedButton(ctx.state.pending, callback.data);
+    const messageId = callback.message?.message_id;
     const outs = await handleCallback(ctx, callback.data);
-    await finish("processed", undefined, outs);
+    // The question stays in the chat with the chosen option under it; the reply comes as a new message.
+    const replies: Out[] = tapped && messageId ? [{ text: render.answeredPrompt(tapped.prompt, tapped.label), edit: messageId }, ...outs] : outs;
+    await finish("processed", undefined, replies);
     await answerCallbackQuery(callback.id).catch(() => undefined);
-    await deliver(update.update_id, ctx.user.id, chat.id, outs, 0, callback.message?.message_id);
+    // An expired or unrecognized keyboard (or one saved before questions were kept) just loses its buttons.
+    if (!tapped && messageId) await clearKeyboard(chat.id, messageId).catch(() => undefined);
+    await deliver(update.update_id, ctx.user.id, chat.id, replies);
     return { status: "processed", kind: "callback", userId: link.userId };
   }
 
@@ -216,6 +225,14 @@ export async function handleUpdate(update: TgUpdate, opts: HandleOptions): Promi
     }
   }
   if (parsed.budgetAlert) opts.log("warn", "OpenAI spend crossed the alert threshold", { model: parsed.model });
+
+  // The model's answer is checked against the message itself: a number the user never wrote is not logged (the
+  // user is asked to resend), and an exercise written in the message beats one inferred from the conversation.
+  if (!numbersGrounded(parsed.parsed, text)) {
+    opts.log("warn", "Parser returned numbers absent from the message", { user_id: link.userId, model: parsed.model, intent: parsed.parsed.intent.type });
+    parsed = { ...parsed, parsed: { intent: { type: "clarify", reason: "ambiguous" }, confidence: parsed.parsed.confidence } };
+  }
+  if (parsed.parsed.intent.type === "log_sets") parsed = { ...parsed, parsed: applyWrittenName(parsed.parsed, text, await pool(ctx)) };
 
   const outs = await execute(ctx, parsed.parsed.intent, {}, parsed.parsed.confidence, false);
   const status = parsed.parsed.intent.type === "clarify" ? "clarify" : "processed";

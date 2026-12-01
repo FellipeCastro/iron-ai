@@ -62,6 +62,11 @@ export function editMessageText(chatId: number, messageId: number, text: string,
   });
 }
 
+/** Removes the buttons of a message, keeping its text. */
+export function clearKeyboard(chatId: number, messageId: number) {
+  return callTelegram<TgMessage | true>("editMessageReplyMarkup", { chat_id: chatId, message_id: messageId, reply_markup: { inline_keyboard: [] } });
+}
+
 export function answerCallbackQuery(callbackQueryId: string, text?: string) {
   return callTelegram<true>("answerCallbackQuery", { callback_query_id: callbackQueryId, ...(text ? { text } : {}) });
 }

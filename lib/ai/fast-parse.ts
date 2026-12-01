@@ -35,30 +35,43 @@ const NAME = "([a-z]+(?: [a-z]+){0,3})";
 const NUM = "(\\d+(?:[.,]\\d+)?)";
 const KG = "(?:kgs?|kilos?|quilos?)";
 
-type Shape = { re: RegExp; read: (m: RegExpMatchArray) => { sets: number; reps: number; weight: string } };
-const SHAPES: Shape[] = [
-  // "supino 3x10 20kg", "supino 3x10 com 20kg": sets x reps load
-  { re: new RegExp(`^${NAME} (\\d{1,2}) ?x ?(\\d{1,3}) (?:com )?${NUM} ?${KG}$`), read: (m) => ({ sets: +m[2], reps: +m[3], weight: m[4] }) },
-  // "supino 10 reps 20kg", "supino 10 repeticoes com 20kg": one set
-  { re: new RegExp(`^${NAME} (\\d{1,3}) (?:reps?|repeticoes) (?:com |de )?${NUM} ?${KG}$`), read: (m) => ({ sets: 1, reps: +m[2], weight: m[3] }) },
-  // "supino 20kg x 10", "supino 20kg 10 reps": load first, one set
-  { re: new RegExp(`^${NAME} ${NUM} ?${KG} (?:x |por )?(\\d{1,3})(?: reps?| repeticoes)?$`), read: (m) => ({ sets: 1, reps: +m[3], weight: m[2] }) },
-  // "supino 10x20kg": reps x load, one set
-  { re: new RegExp(`^${NAME} (\\d{1,3}) ?x ?${NUM} ?${KG}$`), read: (m) => ({ sets: 1, reps: +m[2], weight: m[3] }) },
+type Shape = { re: RegExp; name: (m: RegExpMatchArray) => string; read: (m: RegExpMatchArray) => { sets: number; reps: number; weight: string } };
+type Body = { body: string; read: (n: string[]) => { sets: number; reps: number; weight: string } };
+// The numbers part of a message, without the name. Each body is accepted with the name before or after it.
+const BODIES: Body[] = [
+  // "3x10 20kg", "3x10 com 20kg": sets x reps load
+  { body: `(\\d{1,2}) ?x ?(\\d{1,3}) (?:com )?${NUM} ?${KG}`, read: (n) => ({ sets: +n[0], reps: +n[1], weight: n[2] }) },
+  // "10 reps 20kg", "10 repeticoes com 20kg": one set
+  { body: `(\\d{1,3}) (?:reps?|repeticoes) (?:com |de )?${NUM} ?${KG}`, read: (n) => ({ sets: 1, reps: +n[0], weight: n[1] }) },
+  // "20kg x 10", "20kg 10 reps": load first, one set
+  { body: `${NUM} ?${KG} (?:x |por )?(\\d{1,3})(?: reps?| repeticoes)?`, read: (n) => ({ sets: 1, reps: +n[1], weight: n[0] }) },
+  // "10x20kg", "6x55kg": reps x load, one set
+  { body: `(\\d{1,3}) ?x ?${NUM} ?${KG}`, read: (n) => ({ sets: 1, reps: +n[0], weight: n[1] }) },
 ];
+const SHAPES: Shape[] = BODIES.flatMap(({ body, read }) => [
+  // "supino 10x20kg": the name is the first capture
+  { re: new RegExp(`^${NAME} ${body}$`), name: (m: RegExpMatchArray) => m[1], read: (m: RegExpMatchArray) => read(m.slice(2)) },
+  // "10x20kg supino", "10x20kg no supino": the name is the last capture
+  {
+    re: new RegExp(`^${body} (?:(?:no|na|de) )?${NAME}$`),
+    name: (m: RegExpMatchArray) => m[m.length - 1],
+    read: (m: RegExpMatchArray) => read(m.slice(1, -1)),
+  },
+]);
 
 // Words that mean the message is a correction or leans on conversation context: leave those to the model.
-const NOT_A_NAME = /\b(errei|erro|corrig\w*|apag\w*|remov\w*|delet\w*|troc\w*|foi|era|nao|mais|uma|outra|agora|fiz|fez|ultima|ultimo)\b/;
+const NOT_A_NAME = /\b(errei|erro|corrig\w*|apag\w*|remov\w*|delet\w*|troc\w*|foi|era|nao|mais|uma|outra|agora|fiz|fez|ultima|ultimo|reps?|repeticoes|series?|kgs?|kilos?|quilos?)\b/;
 
 /** Returns the intent when the message is one of the shortcut shapes, null when the model must read it. */
 export async function fastParse(text: string, getPool: () => Promise<MatchCandidate[]>): Promise<FastParse | null> {
   const t = clean(text);
   if (FINISH.test(t)) return { parsed: { intent: { type: "finish_workout" }, confidence: 1 } };
 
-  for (const { re, read } of SHAPES) {
-    const m = t.match(re);
+  for (const shape of SHAPES) {
+    const m = t.match(shape.re);
     if (!m) continue;
-    const name = m[1];
+    const name = shape.name(m);
+    const { read } = shape;
     if (NOT_A_NAME.test(name)) return null;
     const { sets, reps, weight } = read(m);
     const parsed = validateIntent({

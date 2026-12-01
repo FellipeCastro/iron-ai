@@ -130,7 +130,8 @@ describe("bot — onboarding da rotina pelo chat", () => {
     const owned = await db.select().from(exercises).where(eq(exercises.ownerUserId, user.id));
     expect(owned.map((e) => [e.name, e.muscleGroup])).toEqual([["Rosca marciana", "biceps"]]);
     expect((await chatStateOf(user.id)).pending).toMatchObject({ kind: "days" });
-    expect(telegramCalls.map((c) => c.method)).toEqual(["answerCallbackQuery", "editMessageText", "sendMessage"]);
+    // Passo salvo sem a pergunta (formato antigo): o teclado só perde os botões; as respostas vêm em mensagens novas.
+    expect(telegramCalls.map((c) => c.method)).toEqual(["answerCallbackQuery", "editMessageReplyMarkup", "sendMessage", "sendMessage"]);
   });
 
   it("quando toca em 'Cancelar' no rascunho, então nada é salvo", async () => {
@@ -220,7 +221,7 @@ describe("bot — exercício ambíguo (botões de escolha)", () => {
     expect((await chatStateOf(user.id)).pending).toMatchObject({ kind: "pick", slot: "g0" });
   });
 
-  it("quando toca no exercício escolhido, então grava as séries nele e edita a mensagem dos botões", async () => {
+  it("quando toca no exercício escolhido, então grava as séries nele, mantém a pergunta com a escolha e responde em mensagem nova", async () => {
     const { user, inclinado } = await ambiguous();
     await handle(text("supino 80x8 2 séries"));
     const choice = buttonLabeled("Supino inclinado");
@@ -235,8 +236,13 @@ describe("bot — exercício ambíguo (botões de escolha)", () => {
       [inclinado.id, 2, 80, 8, false],
     ]);
     const item = (setPosition: number) => ({ name: "Supino inclinado", setPosition, weight: 80, reps: 8, isExtra: false, record: null, target: null });
-    expect(telegramTexts()).toEqual([render.setsLogged({ items: [item(1), item(2)], opened: null, upNext: null })]);
-    expect(telegramCalls.map((c) => c.method)).toEqual(["answerCallbackQuery", "editMessageText"]);
+    expect(telegramTexts()).toEqual([
+      render.answeredPrompt(render.pickExercise("supino"), "Supino inclinado"),
+      render.setsLogged({ items: [item(1), item(2)], opened: null, upNext: null }),
+    ]);
+    expect(telegramCalls.map((c) => c.method)).toEqual(["answerCallbackQuery", "editMessageText", "sendMessage"]);
+    // A pergunta editada perde os botões.
+    expect(telegramCalls[1].body.reply_markup).toBeUndefined();
     expect((await chatStateOf(user.id)).pending).toBeNull();
   });
 
@@ -390,6 +396,39 @@ describe("bot — 'primeira série do próximo exercício ou série extra?'", ()
     const sets = await validSets(user.id);
     expect(sets.find((s) => s.exerciseId === crucifixo.id)).toMatchObject({ setPosition: 1, weight: 20, reps: 11, isExtra: false });
     expect(sets).toHaveLength(2);
+  });
+
+  it("quando a mensagem traz o nome do próximo exercício, então não pergunta, mesmo que o modelo o tenha inferido do atual", async () => {
+    const { user, crucifixo } = await afterFirstExercise();
+    await handle(tap(buttonLabeled("Cancelar").callback_data));
+    openaiState.parsed = logIntent("Supino reto", 55, 6, 1, false);
+
+    await handle(text("6x55kg crucifixo"));
+
+    expect(telegramTexts().at(-1)).not.toBe(render.askWhichExercise("Supino reto", "Crucifixo"));
+    const sets = await validSets(user.id);
+    expect(sets.filter((s) => s.exerciseId === crucifixo.id).map((s) => [s.setPosition, s.weight, s.reps, s.isExtra])).toEqual([[1, 55, 6, false]]);
+  });
+
+  it("quando o modelo devolve um número que não está na mensagem, então não grava nada e pede para reenviar", async () => {
+    const { user } = await afterFirstExercise();
+    await handle(tap(buttonLabeled("Cancelar").callback_data));
+    openaiState.parsed = {
+      intent: {
+        type: "log_sets",
+        groups: [
+          { exercise: "crucifixo", exercise_named: true, weight_kg: 55, reps: 6, sets: 1 },
+          { exercise: "Supino reto", exercise_named: false, weight_kg: 60, reps: 55, sets: 1 },
+        ],
+      },
+      confidence: 0.42,
+    };
+
+    const result = await handle(text("6x55kg crucifixo"));
+
+    expect(result).toMatchObject({ status: "clarify", intent: "clarify" });
+    expect(telegramTexts().at(-1)).toBe(render.clarify("ambiguous"));
+    expect(await validSets(user.id)).toHaveLength(1);
   });
 
   it("quando escolhe 'série extra', então grava mais uma série do exercício atual, marcada como extra", async () => {
