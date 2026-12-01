@@ -1,14 +1,45 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, isNull } from "drizzle-orm";
-import { db, linkTokens, telegramLinks, users } from "@/db/client";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { db, deletedClerkUsers, linkTokens, telegramLinks, users } from "@/db/client";
 import { isUniqueViolation } from "@/lib/db-errors";
 
-/** The app user for a Clerk id, created on the fly if the Clerk webhook has not arrived yet. */
+/** The Clerk account was deleted (lib/services/account.ts): its user must not be recreated. */
+export class DeletedAccountError extends Error {
+  constructor(clerkId: string) {
+    super(`Clerk user ${clerkId} was deleted`);
+  }
+}
+
+/**
+ * Creates the user row for a Clerk id unless the account was deleted, in one statement so a deletion committed
+ * meanwhile is always seen. `touch` bumps `updated_at` when the row already exists (user.updated).
+ * Returns the id when a row was inserted (or touched), null when it already existed or the account was deleted.
+ */
+export async function insertUserUnlessDeleted(clerkId: string, { touch = false } = {}) {
+  const res = await db.execute(sql`
+    insert into ${users} (clerk_id)
+    select ${clerkId} where not exists (select 1 from ${deletedClerkUsers} where clerk_id = ${clerkId})
+    on conflict (clerk_id) do ${touch ? sql`update set updated_at = now()` : sql`nothing`}
+    returning id`);
+  const row = res.rows[0] as { id: string } | undefined;
+  return row?.id ?? null;
+}
+
+export async function isClerkUserDeleted(clerkId: string) {
+  return Boolean(await db.query.deletedClerkUsers.findFirst({ where: eq(deletedClerkUsers.clerkId, clerkId) }));
+}
+
+/**
+ * The app user for a Clerk id, created on the fly if the Clerk webhook has not arrived yet.
+ * Throws DeletedAccountError for a deleted account (a session that outlived the deletion).
+ */
 export async function ensureUser(clerkId: string) {
   const existing = await db.query.users.findFirst({ where: eq(users.clerkId, clerkId) });
   if (existing) return existing;
-  await db.insert(users).values({ clerkId }).onConflictDoNothing({ target: users.clerkId });
-  return (await db.query.users.findFirst({ where: eq(users.clerkId, clerkId) }))!;
+  await insertUserUnlessDeleted(clerkId);
+  const created = await db.query.users.findFirst({ where: eq(users.clerkId, clerkId) });
+  if (!created) throw new DeletedAccountError(clerkId);
+  return created;
 }
 
 /** Linked user for a Telegram chat. */

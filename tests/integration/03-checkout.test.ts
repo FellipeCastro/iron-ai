@@ -144,7 +144,7 @@ describe("startCheckoutAction", () => {
     expect(await customerOf(user.id)).toBe([...stripeState.customers.keys()][0]);
   });
 
-  // BUG CONHECIDO (tests/BUGS.md #3): a Checkout Session é criada sem idempotency key.
+  // A Checkout Session é criada com idempotency key: o clique duplo abre uma só.
   it("quando o usuário clica 2 vezes ao mesmo tempo, então só 1 Checkout Session é criada", async () => {
     const user = await createUser();
     signIn(user.clerkId);

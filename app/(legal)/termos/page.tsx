@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description: "As regras de uso do Iron AI: conta, assinatura e cobrança, Telegram, limites, IA, conteúdo e responsabilidades.",
 };
 
-// The "60 mensagens" and "1.000 mensagens" below mirror the defaults of dailyMessageLimit / monthlyMessageLimit (lib/limits.ts); not imported because that module loads the database client.
+// The "60 mensagens" and "1.000 mensagens" below mirror the defaults of dailyMessageLimit / monthlyMessageLimit (lib/limits/messages.ts); not imported because that module loads the database client.
 
 const brl = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 

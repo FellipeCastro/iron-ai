@@ -27,7 +27,7 @@ const AUDIO_TOKENS_PER_SECOND = 10;
  * UserBudgetExceededError when a daily ceiling is hit, before any paid request is made.
  */
 export async function transcribeVoice(voice: TgVoice, userId: string): Promise<string> {
-  // Reserved before the paid call (see limits.ts). Audio is billed per input token, so the estimate follows the duration.
+  // Reserved before the paid call (see lib/limits/ai-budget.ts). Audio is billed per input token, so the estimate follows the duration.
   const estimate = Math.max(0.0001, Math.ceil(((voice.duration * AUDIO_TOKENS_PER_SECOND * priceOf(OPENAI_TRANSCRIBE_MODEL).input) / 1_000_000) * 1e4) / 1e4);
   const reservation = await reserveAiBudget(userId, estimate);
   let result;

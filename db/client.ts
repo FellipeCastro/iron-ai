@@ -1,4 +1,5 @@
-import { neon } from "@neondatabase/serverless";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { neon, type NeonQueryFunction, type NeonQueryPromise } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
 import * as schema from "./schema";
 
@@ -8,9 +9,79 @@ if (!process.env.DATABASE_URL) {
   throw new Error("DATABASE_URL is not set");
 }
 
-// DATABASE_URL é o owner hoje: ignora o RLS e nada define `app.user_id`. Cada consulta precisa filtrar por usuário.
 // HTTP driver: one round-trip per query, no pooling needed on serverless.
 // No interactive transactions — use `db.batch([...])` for atomic multi-statement writes.
-export const db = drizzle({ client: neon(process.env.DATABASE_URL), schema });
+const base = neon(process.env.DATABASE_URL);
+
+/**
+ * The owner connection, which bypasses RLS. For the server side: Trigger.dev tasks, webhooks, billing, limits and
+ * scripts. The user isolation of these paths comes from their own `where user_id` filters.
+ */
+export const serviceDb = drizzle({ client: base, schema });
+
+type QueryOptions = { arrayMode?: boolean; fullResults?: boolean };
+type Send = (queries: ScopedQuery[], options?: QueryOptions) => Promise<unknown[]>;
+
+/**
+ * A query of a user-scoped client. It is never sent on its own: awaiting it sends a transaction that first assumes
+ * the user, and `db.batch` hands it to the client's `transaction`, which does the same for the whole batch.
+ */
+class ScopedQuery implements PromiseLike<unknown> {
+  constructor(
+    readonly text: string,
+    readonly params: unknown[] | undefined,
+    readonly options: QueryOptions | undefined,
+    private readonly send: Send,
+  ) {}
+
+  then<A = unknown, B = never>(onFulfilled?: ((value: unknown) => A | PromiseLike<A>) | null, onRejected?: ((reason: unknown) => B | PromiseLike<B>) | null) {
+    return this.send([this], this.options).then((results) => results[0]).then(onFulfilled, onRejected);
+  }
+}
+
+/**
+ * A Neon client whose every statement runs as `app_runtime` acting for `userId`, so the RLS policies (drizzle/0009)
+ * apply. neon-http has no session: the role and `app.user_id` are set with SET LOCAL / set_config(..., true) at the
+ * start of each transaction, and end with it. The owner can assume the role (drizzle/0027).
+ */
+function userScopedClient(userId: string) {
+  const send: Send = async (queries, options) => {
+    const results = await base.transaction(
+      [
+        base.query("select set_config('app.user_id', $1, true)", [userId]),
+        base.query("set local role app_runtime"),
+        // Per-query options (arrayMode, fullResults) are kept: drizzle mixes both modes inside one batch.
+        ...queries.map((q) => base.query(q.text, q.params ?? [], q.options) as NeonQueryPromise<false, false>),
+      ],
+      { arrayMode: options?.arrayMode ?? true, fullResults: options?.fullResults ?? true },
+    );
+    return results.slice(2);
+  };
+  const query = (text: string, params?: unknown[], options?: QueryOptions) => new ScopedQuery(text, params, options, send);
+  // drizzle's neon-http session only calls `query` (or the client itself) and `transaction`.
+  return Object.assign(query, { query, transaction: (queries: ScopedQuery[], options?: QueryOptions) => send(queries, options) });
+}
+
+const userDbs = new AsyncLocalStorage<typeof serviceDb>();
+
+/**
+ * Runs `fn` with `db` acting as the given user: every query `fn` makes through `db` (directly or in the services it
+ * calls) runs as `app_runtime`, and RLS lets it see and change only that user's rows. For the web paths of a signed-in
+ * user. Server-only tables (checkout, idempotency, AI budget...) are not reachable from inside it: keep those flows
+ * outside, or use `serviceDb`.
+ */
+export function runAsUser<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+  const scoped = drizzle({ client: userScopedClient(userId) as unknown as NeonQueryFunction<false, false>, schema });
+  return userDbs.run(scoped, fn);
+}
+
+/** The database: the user-scoped one inside runAsUser, the owner one (serviceDb) everywhere else. */
+export const db: typeof serviceDb = new Proxy(serviceDb, {
+  get(owner, prop) {
+    const current = userDbs.getStore() ?? owner;
+    const value = Reflect.get(current, prop, current);
+    return typeof value === "function" ? value.bind(current) : value;
+  },
+});
 
 export * from "./schema";

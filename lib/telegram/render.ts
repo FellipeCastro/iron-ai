@@ -263,6 +263,8 @@ export function muscleGroupReportText(rows: ReturnType<typeof muscleGroupReport>
   const lines = [`<b>Calorias por grupo · últimos ${days} dias</b>`, ""];
   for (const r of list) {
     const diff = r.previousCalories ? Math.round(((r.calories - r.previousCalories) / r.previousCalories) * 100) : null;
+    // Inconsistent on purpose until decided: a drop prints the number's own hyphen ("-12%"), while the exercise
+    // summary above uses the minus sign ("−").
     lines.push(
       `• <b>${groupLabel(r.group)}</b>: ${plural(r.sets, "série", "séries")}, ${formatKcal(r.calories)}${diff === null ? "" : ` (${diff >= 0 ? "+" : ""}${diff}%)`}`,
     );

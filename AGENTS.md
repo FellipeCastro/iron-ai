@@ -32,7 +32,7 @@ O Iron **organiza, não aconselha**. A LLM só **interpreta** a mensagem do usu�
 - O log de séries é **imutável**: correção anula a série antiga e grava outra; as metas são recalculadas do histórico. Não use `UPDATE`/`DELETE` em séries.
 - Progressão 6→12 (`REP_MIN`/`REP_MAX` em `lib/engine/progression.ts`). Se mudar, atualize README e testes.
 - Sessões paradas há 90 min são fechadas pela task `tick`. Lembretes só vão para quem tem assinatura ativa e nenhuma sessão aberta.
-- Cada chamada à OpenAI é registrada em `ai_usage` e `ai_usage_user`; respeite os tetos de gasto e limites de mensagens (`lib/limits.ts`).
+- Cada chamada à OpenAI é registrada em `ai_usage` e `ai_usage_user`; respeite os tetos de gasto e limites de mensagens (`lib/limits/`).
 - Sentry sem PII: não registre texto de mensagens, e-mails nem nomes.
 - Pagamentos são idempotentes: webhook do Stripe grava o `event.id` em `stripe_events` antes de agir; chamadas ao Stripe que mudam estado levam `idempotencyKey` derivada de ids internos ou do evento (nunca e-mail/CPF); o checkout aceita Idempotency-Key do cliente (`lib/idempotency.ts`).
 - Mudou `db/schema.ts`: rode `npm run db:generate` e comite a migração (o CI roda `db:check`).

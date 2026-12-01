@@ -5,7 +5,7 @@ import { siteUrl } from "@/lib/env";
 import { DASHBOARD_URL, SETTINGS_URL } from "@/lib/routes";
 import { userHasAccess } from "@/lib/services/access";
 import { syncSubscription } from "@/lib/services/billing";
-import { ensureUser } from "@/lib/services/users";
+import { ensureUserOrLeave } from "@/lib/data/load";
 import { stripe } from "@/lib/stripe";
 
 // Where Stripe sends the customer after paying. The webhook usually lands a moment later, so the
@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   const { userId, redirectToSignIn } = await auth();
   if (!userId) return redirectToSignIn();
 
-  const user = await ensureUser(userId);
+  const user = await ensureUserOrLeave(userId);
   const sessionId = req.nextUrl.searchParams.get("session_id");
   if (sessionId?.startsWith("cs_")) {
     try {

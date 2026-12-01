@@ -69,6 +69,13 @@ export const users = pgTable("users", {
     .$onUpdate(() => new Date()),
 }).enableRLS();
 
+// Clerk ids whose account was deleted (lib/services/account.ts). A late user.created/updated webhook, or a stale
+// session reaching ensureUser, must not bring the user back as an empty row. Clerk never reuses ids: rows are kept.
+export const deletedClerkUsers = pgTable("deleted_clerk_users", {
+  clerkId: text("clerk_id").primaryKey(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }).notNull().defaultNow(),
+}).enableRLS();
+
 // Local copy of the user's Stripe subscription, rewritten from Stripe on every subscription event.
 // One row per user: a new subscription replaces a finished one (see syncSubscription).
 export const subscriptions = pgTable("subscriptions", {
@@ -444,7 +451,7 @@ export const aiUsageUser = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.date] })],
 ).enableRLS();
 
-// A held slice of the daily OpenAI ceilings (see lib/limits.ts). Persisted so a release that failed can be retried
+// A held slice of the daily OpenAI ceilings (see lib/limits/ai-budget.ts). Persisted so a release that failed can be retried
 // later: closedAt is set exactly once, by whichever of release/settle claims it first, so the hold is given back
 // at most once. Server-only (no app_runtime access).
 // userId is deliberately NOT a foreign key: deleting a user must not cascade away an open hold, or the amount it
