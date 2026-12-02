@@ -8,7 +8,7 @@ import { loadRoutine, saveRoutine } from "@/lib/services/routine";
 import { logSets } from "@/lib/services/workout";
 import * as render from "@/lib/telegram/render";
 import { createExercise, createSession, createSet, createSubscribedUser, linkTelegram } from "./helpers/factories";
-import { openaiState, telegramCalls, telegramTexts } from "./helpers/mocks";
+import { openaiParse, openaiState, telegramCalls, telegramTexts } from "./helpers/mocks";
 import { telegramCallbackUpdate, telegramTextUpdate } from "./helpers/requests";
 import { track } from "./helpers/in-flight";
 
@@ -71,7 +71,7 @@ async function withRoutine(userId: string, days: { title: string; exercises: [{ 
 }
 
 const logIntent = (exercise: string, weight: number | null, reps: number, sets: number, named = true) => ({
-  intent: { type: "log_sets", groups: [{ exercise, exercise_named: named, weight_kg: weight, reps, sets }] },
+  intent: { type: "log_sets", groups: [{ exercise, exercise_named: named, weight_kg: weight, reps, sets, set_number: null }] },
   confidence: 1,
 });
 const reportIntent = (scope: string, extra: Record<string, unknown> = {}) => ({
@@ -273,7 +273,7 @@ describe("bot — exercício ambíguo (botões de escolha)", () => {
 
 describe("bot — confirmação quando o modelo não tem certeza", () => {
   const lowConfidence = (intent: unknown) => (openaiState.parsed = { intent, confidence: 0.5 });
-  const logOne = { type: "log_sets", groups: [{ exercise: "supino", exercise_named: true, weight_kg: 80, reps: 8, sets: 1 }] };
+  const logOne = { type: "log_sets", groups: [{ exercise: "supino", exercise_named: true, weight_kg: 80, reps: 8, sets: 1, set_number: null }] };
 
   it("quando a confiança é < 0,7 numa escrita, então pergunta antes de gravar", async () => {
     const user = await linkedUser();
@@ -417,8 +417,8 @@ describe("bot — 'primeira série do próximo exercício ou série extra?'", ()
       intent: {
         type: "log_sets",
         groups: [
-          { exercise: "crucifixo", exercise_named: true, weight_kg: 55, reps: 6, sets: 1 },
-          { exercise: "Supino reto", exercise_named: false, weight_kg: 60, reps: 55, sets: 1 },
+          { exercise: "crucifixo", exercise_named: true, weight_kg: 55, reps: 6, sets: 1, set_number: null },
+          { exercise: "Supino reto", exercise_named: false, weight_kg: 60, reps: 55, sets: 1, set_number: null },
         ],
       },
       confidence: 0.42,
@@ -734,7 +734,12 @@ describe("bot — corrigir e apagar séries", () => {
 
     await handle(text("a 2ª foi 85"));
 
-    expect(telegramTexts()).toEqual([render.corrected({ name: "Supino reto", setPosition: 2, from: { weight: 80, reps: 8 }, to: { weight: 85, reps: 8 } })]);
+    expect(telegramTexts()).toEqual([
+      render.corrected({ name: "Supino reto", setPosition: 2, from: { weight: 80, reps: 8 }, to: { weight: 85, reps: 8 } }, [
+        { setPosition: 1, weight: 80, reps: 8, isExtra: false },
+        { setPosition: 2, weight: 85, reps: 8, isExtra: false },
+      ]),
+    ]);
     const all = await db.select().from(setEntries);
     expect(all).toHaveLength(3);
     expect(all.find((s) => s.id === old.id)!.voidedAt).not.toBeNull();
@@ -748,7 +753,7 @@ describe("bot — corrigir e apagar séries", () => {
 
     await handle(text("apaga a última"));
 
-    expect(telegramTexts()).toEqual([render.deleted({ name: "Supino reto", setPosition: 2, weight: 80, reps: 8 })]);
+    expect(telegramTexts()).toEqual([render.deleted({ name: "Supino reto", setPosition: 2, weight: 80, reps: 8 }, [{ setPosition: 1, weight: 80, reps: 8, isExtra: false }])]);
     expect((await validSets(user.id)).map((s) => s.setPosition)).toEqual([1]);
   });
 
@@ -771,6 +776,173 @@ describe("bot — corrigir e apagar séries", () => {
 
     expect(telegramTexts()).toEqual([render.nothingToCorrect()]);
     expect((await validSets(user.id)).map((s) => s.weight)).toEqual([80, 80]);
+  });
+
+  it("quando a correção não muda nada, então não grava e diz que já estava assim", async () => {
+    const { user } = await twoSets();
+    correct(2, 80, 8);
+
+    await handle(text("a 2ª foi 8 com 80"));
+
+    expect(telegramTexts()).toEqual([
+      render.alreadyThat({ name: "Supino reto", setPosition: 2, weight: 80, reps: 8 }, [
+        { setPosition: 1, weight: 80, reps: 8, isExtra: false },
+        { setPosition: 2, weight: 80, reps: 8, isExtra: false },
+      ]),
+    ]);
+    expect(await db.select().from(setEntries)).toHaveLength(2);
+    expect(await validSets(user.id)).toHaveLength(2);
+  });
+});
+
+// A conversa que motivou estes fluxos: puxada com 3 séries planejadas, o usuário corrigindo e o bot somando séries.
+describe("bot — o usuário reafirma ou corrige um exercício já registrado", () => {
+  const S = (setPosition: number, weight: number, reps: number, isExtra = false) => ({ setPosition, weight, reps, isExtra });
+  async function puxada(sets: [number, number][]) {
+    const user = await linkedUser();
+    const ex = await createExercise({ name: "Puxada frontal na polia", aliases: ["puxada", "puxada alta"] });
+    await withRoutine(user.id, [{ title: "Costas", exercises: [[ex, 3]] }]);
+    const routine = await loadRoutine(user.id);
+    const session = await createSession(user.id, { open: true, startedAt: new Date(), dayId: routine!.days[0].id });
+    for (const [i, [weight, reps]] of sets.entries()) {
+      await createSet(session.id, ex.id, { setPosition: i + 1, weight, reps, isExtra: i >= 3, createdAt: new Date(Date.now() - (sets.length - i) * 60_000) });
+    }
+    return { user, ex, session };
+  }
+  const shape = async (userId: string) => (await validSets(userId)).map((s) => [s.setPosition, s.weight, s.reps, s.isExtra]);
+  const replace = (groups: { weight_kg: number | null; reps: number; sets: number }[], exercise: string | null = "puxada") =>
+    (openaiState.parsed = { intent: { type: "replace_sets", exercise, groups }, confidence: 0.95 });
+  const numbered = (setNumber: number, weight: number, reps: number) =>
+    (openaiState.parsed = {
+      intent: { type: "log_sets", groups: [{ exercise: "Puxada frontal na polia", exercise_named: false, weight_kg: weight, reps, sets: 1, set_number: setNumber }] },
+      confidence: 0.95,
+    });
+
+  it("'na vdd a primeira foi 12x40, a segunda 12x50': o exercício fica exatamente assim (a duplicada sai)", async () => {
+    const { user } = await puxada([[40, 12], [40, 12], [50, 12]]);
+    replace([{ weight_kg: 40, reps: 12, sets: 1 }, { weight_kg: 50, reps: 12, sets: 1 }], null);
+
+    await handle(text("Na vdd essa é a segunda série\nA primeira foi 12 40kg\nA segunda 12 50kg"));
+
+    expect(await shape(user.id)).toEqual([[1, 40, 12, false], [2, 50, 12, false]]);
+    expect(telegramTexts()).toEqual([render.rewritten("Puxada frontal na polia", [S(1, 40, 12), S(2, 50, 12)])]);
+  });
+
+  it("'corrigir, foram 3 séries de 12 com 50' depois de 7 registradas: sobram 3, nenhuma extra", async () => {
+    const { user } = await puxada([[40, 12], [50, 12], [50, 12], [50, 12], [50, 12], [50, 12], [50, 12]]);
+    replace([{ weight_kg: 50, reps: 12, sets: 3 }]);
+
+    await handle(text("Corrigir na vdd foi Puxada alta 12repeticoes 50kg 3series"));
+
+    expect(await shape(user.id)).toEqual([[1, 50, 12, false], [2, 50, 12, false], [3, 50, 12, false]]);
+    expect(telegramTexts()).toEqual([render.rewritten("Puxada frontal na polia", [S(1, 50, 12), S(2, 50, 12), S(3, 50, 12)])]);
+  });
+
+  it("reafirmar o que já está registrado não grava nada", async () => {
+    const { user } = await puxada([[50, 12], [50, 12]]);
+    replace([{ weight_kg: 50, reps: 12, sets: 2 }]);
+
+    await handle(text("foram 2 de 12 com 50"));
+
+    expect(await db.select().from(setEntries)).toHaveLength(2);
+    expect(telegramTexts()).toEqual([render.rewriteUnchanged("Puxada frontal na polia", [S(1, 50, 12), S(2, 50, 12)])]);
+    expect(await shape(user.id)).toHaveLength(2);
+  });
+
+  it("uma reafirmação reenviada (retry do mesmo update) não reaplica nada", async () => {
+    const { user } = await puxada([[40, 12], [50, 12], [50, 12], [50, 12]]);
+    replace([{ weight_kg: 50, reps: 12, sets: 3 }]);
+    const update = text("foram 3 de 12 com 50");
+
+    await handle(update);
+    const rows = (await db.select().from(setEntries)).length;
+    await handle(update);
+
+    expect((await db.select().from(setEntries)).length).toBe(rows);
+    expect(await shape(user.id)).toEqual([[1, 50, 12, false], [2, 50, 12, false], [3, 50, 12, false]]);
+  });
+
+  it("'3serie 12reps com 50kg' com a 3ª já registrada igual: não duplica", async () => {
+    const { user } = await puxada([[40, 12], [50, 12], [50, 12]]);
+    numbered(3, 50, 12);
+
+    await handle(text("3serie 12reps com 50kg"));
+
+    expect(await shape(user.id)).toEqual([[1, 40, 12, false], [2, 50, 12, false], [3, 50, 12, false]]);
+    expect(telegramTexts()).toEqual([
+      render.alreadyThat({ name: "Puxada frontal na polia", setPosition: 3, weight: 50, reps: 12 }, [S(1, 40, 12), S(2, 50, 12), S(3, 50, 12)]),
+    ]);
+  });
+
+  it("'3serie 12reps com 55kg' com a 3ª registrada diferente: corrige a 3ª", async () => {
+    const { user } = await puxada([[40, 12], [50, 12], [50, 12]]);
+    numbered(3, 55, 12);
+
+    await handle(text("3serie 12reps com 55kg"));
+
+    expect(await shape(user.id)).toEqual([[1, 40, 12, false], [2, 50, 12, false], [3, 55, 12, false]]);
+    expect(telegramTexts()[0]).toContain("corrigida");
+  });
+
+  it("'3serie' quando só há 2 registradas: registra normalmente como 3ª", async () => {
+    const { user } = await puxada([[40, 12], [50, 12]]);
+    numbered(3, 50, 12);
+
+    await handle(text("3serie 12reps com 50kg"));
+
+    expect(await shape(user.id)).toEqual([[1, 40, 12, false], [2, 50, 12, false], [3, 50, 12, false]]);
+  });
+
+  it("'puxada 12 reps 50kg 3 séries' com o exercício já começado: pergunta 'a mais ou total?'", async () => {
+    const { user } = await puxada([[40, 12], [50, 12], [50, 12]]);
+    openaiState.parsed = logIntent("puxada", 50, 12, 3);
+
+    await handle(text("Puxada alta 12repeticoes 50kg 3series"));
+
+    expect(telegramTexts()).toEqual([render.askAddOrTotal("Puxada frontal na polia", 3, 3)]);
+    expect(lastKeyboard().map((b) => b.text)).toEqual([render.addMoreLabel(3, 3), render.totalLabel(3), "✖️ Cancelar"]);
+    expect(await shape(user.id)).toHaveLength(3);
+
+    // "São 3 no total": a 1ª passa a 12x50 e nada é somado.
+    await handle(tap(buttonLabeled("no total").callback_data));
+    expect(await shape(user.id)).toEqual([[1, 50, 12, false], [2, 50, 12, false], [3, 50, 12, false]]);
+    expect((await chatStateOf(user.id)).pending).toBeNull();
+  });
+
+  it("'a mais' na mesma pergunta: soma as 3 como extras", async () => {
+    const { user } = await puxada([[40, 12], [50, 12], [50, 12]]);
+    openaiState.parsed = logIntent("puxada", 50, 12, 3);
+    await handle(text("Puxada alta 12repeticoes 50kg 3series"));
+
+    await handle(tap(buttonLabeled("Mais 3").callback_data));
+
+    expect((await shape(user.id)).map((s) => s[0])).toEqual([1, 2, 3, 4, 5, 6]);
+    expect((await shape(user.id)).slice(3).every((s) => s[3] === true)).toBe(true);
+  });
+
+  it("o parser recebe as últimas mensagens do usuário e as respostas do bot", async () => {
+    await puxada([[40, 12]]);
+    openaiState.parsed = logIntent("puxada", 50, 12, 1);
+    await handle(text("12reps 50kg"));
+    openaiState.parsed = { intent: { type: "clarify", reason: "ambiguous" }, confidence: 1 };
+    openaiParse.mockClear();
+
+    await handle(text("É a terceira série"));
+
+    const input = JSON.stringify((openaiParse.mock.calls[0][0] as { input: unknown }).input);
+    expect(input).toContain("Recent conversation");
+    expect(input).toContain("user: 12reps 50kg");
+    expect(input).toContain("Puxada frontal na polia — 2ª série: 12 reps × 50 kg");
+  });
+
+  it("um replace_sets com carga que o usuário nunca disse é recusado", async () => {
+    const { user } = await puxada([[40, 12], [50, 12]]);
+    replace([{ weight_kg: 70, reps: 12, sets: 2 }]);
+
+    await handle(text("é a segunda série"));
+
+    expect(telegramTexts()).toEqual([render.clarify("ambiguous")]);
+    expect(await shape(user.id)).toEqual([[1, 40, 12, false], [2, 50, 12, false]]);
   });
 });
 

@@ -238,7 +238,7 @@ Além do **Node.js** (20 ou mais recente) e do **Git**, o ambiente local usa dua
      Com o domínio fixo do ngrok, isso e o webhook do Clerk só precisam ser feitos uma vez.
 
 ### Trigger.dev em produção
-No Trigger.dev Cloud (ambiente **prod**), cadastre as variáveis usadas pelas tasks: `DATABASE_URL`, `OPENAI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `NEXT_PUBLIC_SITE_URL`, as opcionais da OpenAI e `NEXT_PUBLIC_SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_ENVIRONMENT`. Em dev, o `trigger.dev dev` lê o `.env` local.
+No Trigger.dev Cloud (ambiente **prod**), cadastre as variáveis usadas pelas tasks: `DATABASE_URL`, `OPENAI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `STRIPE_SECRET_KEY` (chave `live`, usada pela task `stripe-event`), `NEXT_PUBLIC_SITE_URL`, as opcionais da OpenAI e `NEXT_PUBLIC_SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_ENVIRONMENT`. Em dev, o `trigger.dev dev` lê o `.env` local.
 
 ### Stripe
 Crie no produto do Iron AI um preço recorrente mensal de R$ 14,90 e um anual de R$ 139,90 (em teste e em `live`) e copie os IDs `price_...` para `STRIPE_PRICE_MONTHLY` e `STRIPE_PRICE_ANNUAL`. Os valores em `lib/pricing.ts` precisam bater com os do Stripe (o teste `tests/stripe-prices.test.ts` confere quando `STRIPE_SECRET_KEY` está definida). Ative o Customer Portal no Dashboard. Em dev, teste com o cartão `4242 4242 4242 4242`.

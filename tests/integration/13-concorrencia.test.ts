@@ -185,7 +185,7 @@ describe("#1 corrigir a mesma série ao mesmo tempo", () => {
 
 describe("#2 retry do mesmo update do Telegram não duplica séries", () => {
   type Update = ReturnType<typeof telegramTextUpdate>;
-  const logIntent = { intent: { type: "log_sets", groups: [{ exercise: "supino", exercise_named: true, weight_kg: 80, reps: 8, sets: 3 }] }, confidence: 1 };
+  const logIntent = { intent: { type: "log_sets", groups: [{ exercise: "supino", exercise_named: true, weight_kg: 80, reps: 8, sets: 3, set_number: null }] }, confidence: 1 };
   const setsOf = (userId: string) =>
     db.select({ set: setEntries }).from(setEntries).innerJoin(sessions, eq(sessions.id, setEntries.sessionId)).where(eq(sessions.userId, userId));
 
@@ -254,11 +254,13 @@ describe("#2 retry do mesmo update do Telegram não duplica séries", () => {
 
   it("quando updates diferentes registram séries, então cada um grava as suas (a chave é por update)", async () => {
     const user = await setup();
+    // Uma série por mensagem: "3 séries" repetido para um exercício já começado faz o bot perguntar "a mais ou total?".
+    openaiState.parsed = { intent: { type: "log_sets", groups: [{ ...logIntent.intent.groups[0], sets: 1 }] }, confidence: 1 };
 
-    await handle(telegramTextUpdate(10, "supino 80x8 3 séries"));
-    await handle(telegramTextUpdate(10, "supino 80x8 3 séries"));
+    await handle(telegramTextUpdate(10, "supino 80x8"));
+    await handle(telegramTextUpdate(10, "supino 80x8"));
 
-    expect(await setsOf(user.id)).toHaveLength(6);
+    expect(await setsOf(user.id)).toHaveLength(2);
   });
 });
 
@@ -266,7 +268,7 @@ describe("#4 orçamento de IA reservado antes da chamada", () => {
   const today = () => new Date().toISOString().slice(0, 10);
   const globalRow = async () => (await db.select().from(aiUsage).where(eq(aiUsage.date, today())))[0];
   const userRow = async (userId: string) => (await db.select().from(aiUsageUser).where(eq(aiUsageUser.userId, userId)))[0];
-  const logIntent = { intent: { type: "log_sets", groups: [{ exercise: "supino", exercise_named: true, weight_kg: 80, reps: 8, sets: 1 }] }, confidence: 1 };
+  const logIntent = { intent: { type: "log_sets", groups: [{ exercise: "supino", exercise_named: true, weight_kg: 80, reps: 8, sets: 1, set_number: null }] }, confidence: 1 };
 
   async function linkedUser(chatId: number) {
     const { user } = await createSubscribedUser("active");

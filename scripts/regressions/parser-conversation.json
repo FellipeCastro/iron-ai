@@ -1,0 +1,435 @@
+[
+  {
+    "note": "Usuário reescreve a puxada inteira depois de o bot registrar uma 3ª série extra.",
+    "text": "Na vdd essa é a segunda série\nA primeira foi 12 40kg\nA segunda 12 50kg",
+    "context": {
+      "onboarding": false,
+      "routine": [
+        {
+          "letter": "A",
+          "title": "Costas",
+          "exercises": [
+            "Puxada frontal na polia",
+            "Remada baixa"
+          ]
+        }
+      ],
+      "today": {
+        "letter": "A",
+        "title": "Costas",
+        "exercises": [
+          {
+            "name": "Puxada frontal na polia",
+            "target": null
+          },
+          {
+            "name": "Remada baixa",
+            "target": null
+          }
+        ]
+      },
+      "sessionSets": [
+        {
+          "exercise": "Puxada frontal na polia",
+          "position": 1,
+          "weight": 40,
+          "reps": 12
+        },
+        {
+          "exercise": "Puxada frontal na polia",
+          "position": 2,
+          "weight": 40,
+          "reps": 12
+        },
+        {
+          "exercise": "Puxada frontal na polia",
+          "position": 3,
+          "weight": 50,
+          "reps": 12
+        }
+      ],
+      "history": [
+        {
+          "user": "12reps 50kg",
+          "bot": "✅ Puxada frontal na polia — 3ª série: 12 reps × 50 kg (extra)"
+        }
+      ]
+    },
+    "expected": {
+      "type": "replace_sets",
+      "exercise": "Puxada frontal na polia",
+      "groups": [
+        {
+          "weight_kg": 40,
+          "reps": 12,
+          "sets": 1
+        },
+        {
+          "weight_kg": 50,
+          "reps": 12,
+          "sets": 1
+        }
+      ]
+    },
+    "reviewed": true
+  },
+  {
+    "note": "Diz o número da série: o bot confere contra o log em vez de somar uma 4ª. exercise_named não importa aqui: com set_number o bot não pergunta qual exercício.",
+    "text": "3serie 12reps com 50kg",
+    "context": {
+      "onboarding": false,
+      "routine": [
+        {
+          "letter": "A",
+          "title": "Costas",
+          "exercises": [
+            "Puxada frontal na polia",
+            "Remada baixa"
+          ]
+        }
+      ],
+      "today": null,
+      "sessionSets": [
+        {
+          "exercise": "Puxada frontal na polia",
+          "position": 1,
+          "weight": 40,
+          "reps": 12
+        },
+        {
+          "exercise": "Puxada frontal na polia",
+          "position": 2,
+          "weight": 50,
+          "reps": 12
+        }
+      ],
+      "history": [
+        {
+          "user": "Na vdd essa é a segunda série / A primeira foi 12 40kg / A segunda 12 50kg",
+          "bot": "✏️ Séries de Puxada frontal na polia atualizadas: 1ª série: 12 reps × 40 kg 2ª série: 12 reps × 50 kg"
+        }
+      ]
+    },
+    "expected": {
+      "type": "log_sets",
+      "groups": [
+        {
+          "exercise": "Puxada frontal na polia",
+          "exercise_named": false,
+          "weight_kg": 50,
+          "reps": 12,
+          "sets": 1,
+          "set_number": 3
+        }
+      ]
+    },
+    "reviewed": true,
+    "alternatives": [
+      {
+        "type": "log_sets",
+        "groups": [
+          {
+            "exercise": "Puxada frontal na polia",
+            "exercise_named": true,
+            "weight_kg": 50,
+            "reps": 12,
+            "sets": 1,
+            "set_number": 3
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "note": "Discorda da numeração que o bot acabou de dar: é correção, não falta de reps.",
+    "text": "É a terceira série",
+    "context": {
+      "onboarding": false,
+      "routine": [
+        {
+          "letter": "A",
+          "title": "Costas",
+          "exercises": [
+            "Puxada frontal na polia",
+            "Remada baixa"
+          ]
+        }
+      ],
+      "today": null,
+      "sessionSets": [
+        {
+          "exercise": "Puxada frontal na polia",
+          "position": 1,
+          "weight": 40,
+          "reps": 12
+        },
+        {
+          "exercise": "Puxada frontal na polia",
+          "position": 2,
+          "weight": 50,
+          "reps": 12
+        },
+        {
+          "exercise": "Puxada frontal na polia",
+          "position": 3,
+          "weight": 50,
+          "reps": 12
+        },
+        {
+          "exercise": "Puxada frontal na polia",
+          "position": 4,
+          "weight": 50,
+          "reps": 12
+        }
+      ],
+      "history": [
+        {
+          "user": "3serie 12reps com 50kg",
+          "bot": "✅ Puxada frontal na polia — 4ª série: 12 reps × 50 kg (extra)"
+        }
+      ]
+    },
+    "expected": {
+      "type": "replace_sets",
+      "exercise": "Puxada frontal na polia",
+      "groups": [
+        {
+          "weight_kg": 40,
+          "reps": 12,
+          "sets": 1
+        },
+        {
+          "weight_kg": 50,
+          "reps": 12,
+          "sets": 2
+        }
+      ]
+    },
+    "alternatives": [
+      {
+        "type": "delete_set",
+        "exercise": "Puxada frontal na polia",
+        "set_number": 4
+      },
+      {
+        "type": "delete_set",
+        "exercise": null,
+        "set_number": 4
+      },
+      {
+        "type": "delete_set",
+        "exercise": null,
+        "set_number": null
+      },
+      {
+        "type": "delete_set",
+        "exercise": "Puxada frontal na polia",
+        "set_number": null
+      }
+    ],
+    "reviewed": true
+  },
+  {
+    "note": "'3 séries' de um exercício já começado continua log_sets: o bot pergunta se é a mais ou o total. replace_sets também vale: o bot acabou de mostrar as 3 séries e o usuário as repete.",
+    "text": "Puxada alta 12repeticoes 50kg 3series",
+    "context": {
+      "onboarding": false,
+      "routine": [
+        {
+          "letter": "A",
+          "title": "Costas",
+          "exercises": [
+            "Puxada frontal na polia",
+            "Remada baixa"
+          ]
+        }
+      ],
+      "today": null,
+      "sessionSets": [
+        {
+          "exercise": "Puxada frontal na polia",
+          "position": 1,
+          "weight": 40,
+          "reps": 12
+        },
+        {
+          "exercise": "Puxada frontal na polia",
+          "position": 2,
+          "weight": 50,
+          "reps": 12
+        },
+        {
+          "exercise": "Puxada frontal na polia",
+          "position": 3,
+          "weight": 50,
+          "reps": 12
+        }
+      ],
+      "history": [
+        {
+          "user": "É a terceira série",
+          "bot": "✏️ Séries de Puxada frontal na polia atualizadas: 1ª série: 12 reps × 40 kg 2ª série: 12 reps × 50 kg 3ª série: 12 reps × 50 kg"
+        }
+      ]
+    },
+    "expected": {
+      "type": "log_sets",
+      "groups": [
+        {
+          "exercise": "Puxada frontal na polia",
+          "exercise_named": true,
+          "weight_kg": 50,
+          "reps": 12,
+          "sets": 3,
+          "set_number": null
+        }
+      ]
+    },
+    "alternatives": [
+      {
+        "type": "replace_sets",
+        "exercise": "Puxada frontal na polia",
+        "groups": [
+          {
+            "weight_kg": 50,
+            "reps": 12,
+            "sets": 3
+          }
+        ]
+      }
+    ],
+    "reviewed": true
+  },
+  {
+    "note": "Correção explícita com o total: replace_sets, nunca um ajuste de uma série só.",
+    "text": "Corrigir na vdd foi Puxada alta 12repeticoes 50kg 3series",
+    "context": {
+      "onboarding": false,
+      "routine": [
+        {
+          "letter": "A",
+          "title": "Costas",
+          "exercises": [
+            "Puxada frontal na polia",
+            "Remada baixa"
+          ]
+        }
+      ],
+      "today": null,
+      "sessionSets": [
+        {
+          "exercise": "Puxada frontal na polia",
+          "position": 1,
+          "weight": 40,
+          "reps": 12
+        },
+        {
+          "exercise": "Puxada frontal na polia",
+          "position": 2,
+          "weight": 50,
+          "reps": 12
+        },
+        {
+          "exercise": "Puxada frontal na polia",
+          "position": 3,
+          "weight": 50,
+          "reps": 12
+        },
+        {
+          "exercise": "Puxada frontal na polia",
+          "position": 4,
+          "weight": 50,
+          "reps": 12
+        },
+        {
+          "exercise": "Puxada frontal na polia",
+          "position": 5,
+          "weight": 50,
+          "reps": 12
+        },
+        {
+          "exercise": "Puxada frontal na polia",
+          "position": 6,
+          "weight": 50,
+          "reps": 12
+        }
+      ],
+      "history": [
+        {
+          "user": "Puxada alta 12repeticoes 50kg 3series",
+          "bot": "✅ Puxada frontal na polia — 4ª série: 12 reps × 50 kg (extra) ✅ Puxada frontal na polia — 5ª série: 12 reps × 50 kg (extra) ✅ Puxada frontal na polia — 6ª série: 12 reps × 50 kg (extra)"
+        }
+      ]
+    },
+    "expected": {
+      "type": "replace_sets",
+      "exercise": "Puxada frontal na polia",
+      "groups": [
+        {
+          "weight_kg": 50,
+          "reps": 12,
+          "sets": 3
+        }
+      ]
+    },
+    "reviewed": true
+  },
+  {
+    "note": "Novo exercício depois da conversa: o histórico não pode puxar a puxada.",
+    "text": "Remada baixa 50kg 12rep",
+    "context": {
+      "onboarding": false,
+      "routine": [
+        {
+          "letter": "A",
+          "title": "Costas",
+          "exercises": [
+            "Puxada frontal na polia",
+            "Remada baixa"
+          ]
+        }
+      ],
+      "today": null,
+      "sessionSets": [
+        {
+          "exercise": "Puxada frontal na polia",
+          "position": 1,
+          "weight": 50,
+          "reps": 12
+        },
+        {
+          "exercise": "Puxada frontal na polia",
+          "position": 2,
+          "weight": 50,
+          "reps": 12
+        },
+        {
+          "exercise": "Puxada frontal na polia",
+          "position": 3,
+          "weight": 50,
+          "reps": 12
+        }
+      ],
+      "history": [
+        {
+          "user": "Corrigir na vdd foi Puxada alta 12repeticoes 50kg 3series",
+          "bot": "✏️ Séries de Puxada frontal na polia atualizadas: 1ª série: 12 reps × 50 kg 2ª série: 12 reps × 50 kg 3ª série: 12 reps × 50 kg"
+        }
+      ]
+    },
+    "expected": {
+      "type": "log_sets",
+      "groups": [
+        {
+          "exercise": "Remada baixa",
+          "exercise_named": true,
+          "weight_kg": 50,
+          "reps": 12,
+          "sets": 1,
+          "set_number": null
+        }
+      ]
+    },
+    "reviewed": true
+  }
+]

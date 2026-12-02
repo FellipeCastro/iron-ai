@@ -6,23 +6,26 @@ import { aiCostUsd } from "../lib/ai/pricing";
 import { ParsedMessage, validateIntent } from "../lib/ai/schemas";
 import type { MatchCandidate } from "../lib/engine/match";
 import { catalog } from "../db/seed/exercises";
-import { GOLDEN_PATH, sameValue, type GoldenCase } from "./golden-shared";
+import { GOLDEN_PATH, matchesCase, sameValue, type GoldenCase } from "./golden-shared";
 
 // Scores a model against the reviewed golden cases (see export-golden). Calls the real OpenAI API.
-// Usage: npm run ai:eval -- [model] [--fast]
-//   model  defaults to OPENAI_PARSER_MODEL
-//   --fast also reports how many cases the deterministic shortcut answers and whether it is right
+// Usage: npm run ai:eval -- [model] [--fast] [--cases=<file>]
+//   model    defaults to OPENAI_PARSER_MODEL
+//   --fast   also reports how many cases the deterministic shortcut answers and whether it is right
+//   --cases  another case file instead of the golden set, e.g. --cases=scripts/regressions/parser-conversation.json
+//            (versioned conversation regressions; the golden set itself is not committed)
 
 const args = process.argv.slice(2);
 const withFast = args.includes("--fast");
+const casesPath = args.find((a) => a.startsWith("--cases="))?.slice("--cases=".length) ?? GOLDEN_PATH;
 const model = args.find((a) => !a.startsWith("--")) ?? OPENAI_PARSER_MODEL;
 
 const pool: MatchCandidate[] = catalog.map((c, i) => ({ id: String(i), name: c.name, aliases: c.aliases, priority: 0 }));
 
 async function main() {
-  const all: GoldenCase[] = JSON.parse(await readFile(GOLDEN_PATH, "utf8"));
+  const all: GoldenCase[] = JSON.parse(await readFile(casesPath, "utf8"));
   const cases = all.filter((c) => c.reviewed);
-  if (cases.length === 0) throw new Error(`No reviewed cases in ${GOLDEN_PATH}. Run npm run ai:export-golden and review them first.`);
+  if (cases.length === 0) throw new Error(`No reviewed cases in ${casesPath}. Run npm run ai:export-golden and review them first.`);
   console.log(`${model}: ${cases.length} reviewed case(s)${all.length > cases.length ? ` (${all.length - cases.length} unreviewed skipped)` : ""}\n`);
 
   let correct = 0;
@@ -33,7 +36,7 @@ async function main() {
       const { parsed, usage } = await requestParse(model, c.text, c.context);
       cost += aiCostUsd(model, usage);
       const got = parsed ? validateIntent(ParsedMessage.parse(parsed)).intent : null;
-      if (got && sameValue(got, c.expected)) correct++;
+      if (got && matchesCase(got, c)) correct++;
       else wrong.push(`"${c.text}"\n    expected ${JSON.stringify(c.expected)}\n    got      ${JSON.stringify(got)}`);
     } catch (err) {
       wrong.push(`"${c.text}"\n    error: ${err instanceof Error ? err.message : err}`);

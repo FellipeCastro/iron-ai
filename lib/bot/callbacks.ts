@@ -35,6 +35,11 @@ export async function handleCallback(ctx: Ctx, data: string | undefined): Promis
     // Picking the exercise is the confirmation the parser was missing.
     return completePending(ctx, pending.id, () => execute(ctx, pending.intent, overrides, Math.max(pending.confidence, CONFIRM_BELOW), false));
   }
+  if (cb.action === "pick" && pending.kind === "choice" && pending.options[cb.index]) {
+    const option = pending.options[cb.index];
+    // The tap settles what the message meant: it counts as confirmed.
+    return completePending(ctx, pending.id, () => execute(ctx, option.intent, option.overrides, 1, true));
+  }
   if (cb.action !== "pick" && pending.kind === "confirm") {
     return completePending(ctx, pending.id, () => execute(ctx, pending.intent, pending.overrides, 1, true));
   }

@@ -52,6 +52,22 @@ function normalizeNeonHost(host: string): string {
 }
 
 /**
+ * O CI e as execuções locais usam branches diferentes do Neon: duas suítes no mesmo banco se atropelam (uma faz
+ * TRUNCATE/drop schema no meio da outra). Fora do CI, se `.env.test` declarar `CI_TEST_DB_HOST` (o host da branch do
+ * CI), a suíte local se recusa a rodar contra ele.
+ */
+export function assertNotCiDatabase(env: Record<string, string | undefined>, isCi = Boolean(process.env.CI)) {
+  if (isCi || !env.CI_TEST_DB_HOST || !env.DATABASE_URL) return;
+  const host = normalizeNeonHost(new URL(env.DATABASE_URL).hostname);
+  if (host === normalizeNeonHost(env.CI_TEST_DB_HOST)) {
+    throw new Error(
+      `[testes] DATABASE_URL aponta para a branch do Neon usada pelo CI (${env.CI_TEST_DB_HOST}). ` +
+        "Use a branch local de testes em .env.test: rodar aqui apagaria o banco no meio de uma execução do CI.",
+    );
+  }
+}
+
+/**
  * Trava de segurança: a suíte faz TRUNCATE no banco. Só segue se o host de DATABASE_URL for exatamente
  * o host declarado em TEST_DB_HOST **e** não for o host de nenhum banco de dev/produção (`.env` etc.).
  */

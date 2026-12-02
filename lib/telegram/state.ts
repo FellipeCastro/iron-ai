@@ -44,6 +44,14 @@ const Pending = z.discriminatedUnion("kind", [
     confidence: z.number(),
     ...Asked,
   }),
+  // Two readings of the same message ("3 séries": more sets or the total?); each button runs its own intent.
+  z.object({
+    kind: z.literal("choice"),
+    id: z.string(),
+    at: z.number().optional(),
+    options: z.array(z.object({ intent: Intent, overrides: z.record(z.string(), z.string()) })),
+    ...Asked,
+  }),
   // Routine parsed from chat, waiting for "Salvar rotina".
   z.object({ kind: z.literal("routine"), id: z.string(), at: z.number().optional(), days: RoutineDraft, ...Asked }),
   // Onboarding step 2: waiting for the training weekdays as text ("segunda, quarta e sexta").
@@ -67,6 +75,7 @@ const HOUR = 3_600_000;
 const PENDING_TTL_MS: Record<Pending["kind"], number> = {
   confirm: HOUR,
   pick: HOUR,
+  choice: HOUR,
   duration: 3 * HOUR,
   duration_edit: 3 * HOUR,
   routine: 24 * HOUR,
@@ -81,7 +90,9 @@ export const stampPending = (state: ChatState, now = Date.now()): ChatState =>
   state.pending ? { ...state, pending: { ...state.pending, at: now } } : state;
 
 export function readChatState(raw: unknown, now = Date.now()): ChatState {
-  const parsed = ChatState.safeParse(raw);
+  let parsed = ChatState.safeParse(raw);
+  // A step saved in an older shape (e.g. before a field was added to the intent) is dropped, not the whole state.
+  if (!parsed.success && raw && typeof raw === "object") parsed = ChatState.safeParse({ ...raw, pending: null });
   if (!parsed.success) return { pending: null };
   const { pending, dayOverride } = parsed.data;
   const override = dayOverride && now - dayOverride.at <= DAY_OVERRIDE_TTL_MS ? dayOverride : null;

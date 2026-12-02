@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { assertTestDatabase } from "./integration/env";
+import { assertNotCiDatabase, assertTestDatabase } from "./integration/env";
 
 const TEST_HOST = "ep-test.neon.tech";
 const DEV_HOST = "ep-dev.neon.tech";
@@ -72,5 +72,23 @@ describe("assertTestDatabase", () => {
 
   it("recusa quando DATABASE_URL difere de TEST_DB_HOST", () => {
     expect(() => assertTestDatabase(url(DEV_HOST), TEST_HOST, dir)).toThrow(/não é o TEST_DB_HOST/);
+  });
+});
+
+describe("assertNotCiDatabase", () => {
+  const CI_HOST = "ep-ci-pooler.neon.tech";
+
+  it("recusa, fora do CI, a branch declarada como do CI (pooled ou direta)", () => {
+    expect(() => assertNotCiDatabase({ DATABASE_URL: url(CI_HOST), CI_TEST_DB_HOST: CI_HOST }, false)).toThrow(/usada pelo CI/);
+    expect(() => assertNotCiDatabase({ DATABASE_URL: url("ep-ci.neon.tech"), CI_TEST_DB_HOST: CI_HOST }, false)).toThrow(/usada pelo CI/);
+  });
+
+  it("aceita uma branch local diferente da do CI", () => {
+    expect(() => assertNotCiDatabase({ DATABASE_URL: url(TEST_HOST), CI_TEST_DB_HOST: CI_HOST }, false)).not.toThrow();
+  });
+
+  it("aceita no próprio CI e quando CI_TEST_DB_HOST não está declarado", () => {
+    expect(() => assertNotCiDatabase({ DATABASE_URL: url(CI_HOST), CI_TEST_DB_HOST: CI_HOST }, true)).not.toThrow();
+    expect(() => assertNotCiDatabase({ DATABASE_URL: url(CI_HOST) }, false)).not.toThrow();
   });
 });

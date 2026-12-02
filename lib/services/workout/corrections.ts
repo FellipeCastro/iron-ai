@@ -30,6 +30,9 @@ export async function correctSet(user: User, selector: SetSelector, change: { we
 
 export async function applyCorrection(user: User, old: LogRow, change: { weight: number | null; reps: number | null }) {
   const to = { weight: change.weight ?? old.weight, reps: change.reps ?? old.reps };
+  const item = { name: old.exerciseName, sessionId: old.sessionId, exerciseId: old.exerciseId, setPosition: old.setPosition, from: { weight: old.weight, reps: old.reps }, to };
+  // Nothing to change: no write, and the caller says so instead of announcing a correction.
+  if (to.weight === old.weight && to.reps === old.reps) return { item, target: null, unchanged: true };
 
   // One statement: the replacement is inserted from the row this very statement voided. If another correction or a
   // delete got there first, the row is no longer valid, nothing is voided and nothing is inserted (the unique
@@ -49,10 +52,7 @@ export async function applyCorrection(user: User, old: LogRow, change: { weight:
   const log = await loadLog(user.id, { exerciseIds: [old.exerciseId] });
   const targets = await recomputeTargets(user.id, user.weightIncrementKg, log, [old.exerciseId]);
   const t = old.isExtra ? undefined : targets.get(old.exerciseId)?.get(old.setPosition);
-  return {
-    item: { name: old.exerciseName, setPosition: old.setPosition, from: { weight: old.weight, reps: old.reps }, to },
-    target: t ? { weight: t.weight, reps: t.reps } : null,
-  };
+  return { item, target: t ? { weight: t.weight, reps: t.reps } : null, unchanged: false };
 }
 
 /**
@@ -95,4 +95,12 @@ export async function applyDelete(user: User, old: LogRow) {
   return deletedItem(old);
 }
 
-const deletedItem = (old: LogRow) => ({ replay: false as const, name: old.exerciseName, setPosition: old.setPosition, weight: old.weight, reps: old.reps });
+const deletedItem = (old: LogRow) => ({
+  replay: false as const,
+  name: old.exerciseName,
+  sessionId: old.sessionId,
+  exerciseId: old.exerciseId,
+  setPosition: old.setPosition,
+  weight: old.weight,
+  reps: old.reps,
+});

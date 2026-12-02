@@ -18,6 +18,11 @@ const SetGroup = z.object({
   weight_kg: z.number().nullable().describe("Load in kg. Per-side loads stay as written. null when not said (same load / bodyweight)."),
   reps: z.number().int().describe("Repetitions per set."),
   sets: z.number().int().describe("How many sets with this exact load and reps. '3x10' = 3 sets of 10 reps. Default 1."),
+  set_number: z
+    .number()
+    .int()
+    .nullable()
+    .describe("Which set of the exercise this is, only when the user says it ('3ª série', '3serie', 'terceira série'). null otherwise, and always null when sets > 1."),
 });
 
 const LogSets = z.object({
@@ -39,7 +44,21 @@ const DeleteSet = z.object({
   set_number: z.number().int().nullable(),
 });
 
-const FinishWorkout = z.object({ type: z.literal("finish_workout") });
+const ReplaceSets = z.object({
+  type: z.literal("replace_sets"),
+  exercise: exerciseName.nullable().describe("Exercise whose sets are being restated; null = the exercise in progress (the last one logged)."),
+  groups: z
+    .array(
+      z.object({
+        weight_kg: z.number().nullable().describe("Load in kg; null = keep the load already logged at that position."),
+        reps: z.number().int().describe("Repetitions per set."),
+        sets: z.number().int().describe("How many consecutive sets with this load and reps. Default 1."),
+      }),
+    )
+    .describe("The COMPLETE final list of this exercise's sets in this workout, 1st set first. Logged sets left out of the list are removed."),
+});
+
+const FinishWorkout =z.object({ type: z.literal("finish_workout") });
 
 const AskReport = z.object({
   type: z.literal("ask_report"),
@@ -82,16 +101,19 @@ const Clarify = z.object({
 });
 
 export const ParsedMessage = z.object({
-  intent: z.discriminatedUnion("type", [LogSets, CorrectSet, DeleteSet, FinishWorkout, AskReport, ChooseDay, SetupRoutine, Clarify]),
+  intent: z.discriminatedUnion("type", [LogSets, CorrectSet, DeleteSet, ReplaceSets, FinishWorkout, AskReport, ChooseDay, SetupRoutine, Clarify]),
   confidence: z.number().describe("0 to 1: how sure you are that the intent and every number are exactly what the user meant."),
 });
 
 export type ParsedMessage = z.infer<typeof ParsedMessage>;
 export type Intent = ParsedMessage["intent"];
 export type LogSetsIntent = z.infer<typeof LogSets>;
+export type ReplaceSetsIntent = z.infer<typeof ReplaceSets>;
 export type SetupRoutineIntent = z.infer<typeof SetupRoutine>;
 
 export const MAX_SETS_PER_GROUP = 10;
+/** Most sets one exercise can be restated with (replace_sets). */
+export const MAX_SETS_PER_EXERCISE = 15;
 const MAX_WEIGHT_KG = 1000;
 const MAX_REPS = 100;
 
@@ -110,6 +132,15 @@ export function validateIntent(parsed: ParsedMessage): ParsedMessage {
       if (intent.groups.some((g) => !validWeight(g.weight_kg) || !validReps(g.reps) || g.sets < 1 || g.sets > MAX_SETS_PER_GROUP)) {
         return clarify("ambiguous");
       }
+      // A position only makes sense for a single set; an absurd one is dropped rather than refused.
+      for (const g of intent.groups) {
+        if (g.set_number !== null && (g.sets !== 1 || g.set_number < 1 || g.set_number > MAX_SETS_PER_EXERCISE)) g.set_number = null;
+      }
+      break;
+    case "replace_sets":
+      if (intent.groups.length === 0) return clarify("missing_reps");
+      if (intent.groups.some((g) => !validWeight(g.weight_kg) || !validReps(g.reps) || g.sets < 1)) return clarify("ambiguous");
+      if (intent.groups.reduce((n, g) => n + g.sets, 0) > MAX_SETS_PER_EXERCISE) return clarify("ambiguous");
       break;
     case "correct_set":
       if (!validWeight(intent.weight_kg) || !validReps(intent.reps) || (intent.weight_kg === null && intent.reps === null)) {

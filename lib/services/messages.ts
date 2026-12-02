@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, ne } from "drizzle-orm";
 import { db, messages } from "@/db/client";
 
 // The `messages` row of a Telegram update: one per `update_id`. It is both the log of what the bot did with the
@@ -28,3 +28,24 @@ export const setRepliesSent = (updateId: number, count: number) => db.update(mes
 export const setMessageUser = (updateId: number, userId: string) => db.update(messages).set({ userId }).where(eq(messages.updateId, updateId));
 
 export const setMessageRawText = (updateId: number, rawText: string) => db.update(messages).set({ rawText }).where(eq(messages.updateId, updateId));
+
+/**
+ * The user's latest handled updates since `since`, oldest → newest, excluding the one being handled: what they wrote
+ * and the replies the bot decided. Fed to the parser so a message can refer to the previous ones ("essa é a terceira").
+ */
+export async function recentExchanges(userId: string, currentUpdateId: number, since: Date, limit: number) {
+  const rows = await db
+    .select({ rawText: messages.rawText, replies: messages.replies })
+    .from(messages)
+    .where(
+      and(
+        eq(messages.userId, userId),
+        ne(messages.updateId, currentUpdateId),
+        gt(messages.createdAt, since),
+        inArray(messages.status, ["processed", "clarify"]),
+      ),
+    )
+    .orderBy(desc(messages.createdAt))
+    .limit(limit);
+  return rows.reverse();
+}

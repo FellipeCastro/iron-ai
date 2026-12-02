@@ -5,8 +5,9 @@ import { deliver, type Out } from "@/lib/bot/deliver";
 import { execute } from "@/lib/bot/intents";
 import { handleAwaitedText } from "@/lib/bot/onboarding";
 import { fastParse, fastPathMode, sameIntent } from "@/lib/ai/fast-parse";
-import { applyWrittenName, numbersGrounded } from "@/lib/ai/grounding";
+import { applyWrittenName, groundSetNumbers, numbersGrounded } from "@/lib/ai/grounding";
 import { parseMessage, type ParseResult } from "@/lib/ai/parse-message";
+import type { ParserContext } from "@/lib/ai/prompts";
 import { MAX_VOICE_SECONDS, transcribeVoice, voiceTooLong } from "@/lib/ai/transcribe";
 import type { Intent } from "@/lib/ai/schemas";
 import { BudgetExceededError, UserBudgetExceededError } from "@/lib/limits";
@@ -208,12 +209,14 @@ export async function handleUpdate(update: TgUpdate, opts: HandleOptions): Promi
   const fast = mode === "off" ? null : await fastParse(text, () => pool(ctx));
   let fastPath: HandleResult["fastPath"];
   let parsed: ParseResult;
+  let parserCtx: ParserContext | null = null;
   if (fast && mode === "on") {
     parsed = { parsed: fast.parsed, model: FAST_PATH_MODEL, fallback: false, usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 }, budgetAlert: false };
     fastPath = "served";
   } else {
     try {
-      parsed = await parseMessage(text, await parserContext(ctx), link.userId);
+      parserCtx = await parserContext(ctx);
+      parsed = await parseMessage(text, parserCtx, link.userId);
     } catch (err) {
       return failedModelCall(err, "Parser failed on last attempt", { userId: link.userId, chatId: chat.id, opts, finish });
     }
@@ -228,11 +231,18 @@ export async function handleUpdate(update: TgUpdate, opts: HandleOptions): Promi
 
   // The model's answer is checked against the message itself: a number the user never wrote is not logged (the
   // user is asked to resend), and an exercise written in the message beats one inferred from the conversation.
-  if (!numbersGrounded(parsed.parsed, text)) {
+  const earlier = parserCtx && {
+    userTexts: (parserCtx.history ?? []).map((h) => h.user),
+    logged: parserCtx.sessionSets.flatMap((s) => [s.weight, s.reps]),
+    loggedCount: parserCtx.sessionSets.length,
+  };
+  if (!numbersGrounded(parsed.parsed, text, earlier ?? undefined)) {
     opts.log("warn", "Parser returned numbers absent from the message", { user_id: link.userId, model: parsed.model, intent: parsed.parsed.intent.type });
     parsed = { ...parsed, parsed: { intent: { type: "clarify", reason: "ambiguous" }, confidence: parsed.parsed.confidence } };
   }
-  if (parsed.parsed.intent.type === "log_sets") parsed = { ...parsed, parsed: applyWrittenName(parsed.parsed, text, await pool(ctx)) };
+  if (parsed.parsed.intent.type === "log_sets") {
+    parsed = { ...parsed, parsed: groundSetNumbers(applyWrittenName(parsed.parsed, text, await pool(ctx)), text) };
+  }
 
   const outs = await execute(ctx, parsed.parsed.intent, {}, parsed.parsed.confidence, false);
   const status = parsed.parsed.intent.type === "clarify" ? "clarify" : "processed";

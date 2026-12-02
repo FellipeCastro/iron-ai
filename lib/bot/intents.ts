@@ -1,4 +1,4 @@
-import type { Intent } from "@/lib/ai/schemas";
+import type { Intent, LogSetsIntent, ReplaceSetsIntent } from "@/lib/ai/schemas";
 import { chosenLetter, pool, saveState, type Ctx } from "@/lib/bot/context";
 import type { Out } from "@/lib/bot/deliver";
 import { durationPrompt } from "@/lib/bot/duration";
@@ -7,7 +7,19 @@ import { matchExercise } from "@/lib/engine/match";
 import { findDayByQuery, remainingSets } from "@/lib/engine/session";
 import { loadDay } from "@/lib/services/routine";
 import * as reports from "@/lib/services/reports";
-import { closeSession, correctSet, deleteSet, findOpenSession, loadLog, logSets, updateAlreadyLogged, type ClosedSession } from "@/lib/services/workout";
+import {
+  applyCorrection,
+  closeSession,
+  correctSet,
+  deleteSet,
+  exerciseSets,
+  findOpenSession,
+  loadLog,
+  logSets,
+  rewriteExerciseSets,
+  updateAlreadyLogged,
+  type ClosedSession,
+} from "@/lib/services/workout";
 import { confirmKeyboard, pickKeyboard } from "@/lib/telegram/keyboards";
 import * as render from "@/lib/telegram/render";
 import { newPendingId, withPrompt } from "@/lib/telegram/state";
@@ -18,7 +30,8 @@ import { newPendingId, withPrompt } from "@/lib/telegram/state";
 /** Writes parsed with less confidence than this ask for confirmation first. */
 export const CONFIRM_BELOW = 0.7;
 
-const isWrite = (intent: Intent) => intent.type === "log_sets" || intent.type === "correct_set" || intent.type === "delete_set";
+const isWrite = (intent: Intent) =>
+  intent.type === "log_sets" || intent.type === "correct_set" || intent.type === "delete_set" || intent.type === "replace_sets";
 
 /** Exercise names in the intent that must be mapped to catalog ids, keyed by slot. */
 function slots(intent: Intent): [string, string][] {
@@ -27,6 +40,7 @@ function slots(intent: Intent): [string, string][] {
       return intent.groups.map((g, i) => [`g${i}`, g.exercise]);
     case "correct_set":
     case "delete_set":
+    case "replace_sets":
       return intent.exercise ? [["x", intent.exercise]] : [];
     case "ask_report":
       return intent.scope === "exercise" && intent.exercise ? [["x", intent.exercise]] : [];
@@ -62,7 +76,8 @@ export async function execute(ctx: Ctx, intent: Intent, overrides: Record<string
   if (intent.type === "log_sets") {
     for (const [i, g] of intent.groups.entries()) {
       const slot = `g${i}`;
-      if (g.exercise_named || slot in overrides) continue;
+      // A set number ("3ª série") already says which exercise it continues: settleNumberedSets handles it.
+      if (g.exercise_named || g.set_number !== null || slot in overrides) continue;
       const fork = await exerciseFork(ctx, resolved[slot]);
       if (!fork) continue;
       const id = newPendingId();
@@ -75,6 +90,13 @@ export async function execute(ctx: Ctx, intent: Intent, overrides: Record<string
       await saveState(ctx, { pending: withPrompt({ kind: "pick" as const, id, intent, overrides, slot, candidates, confidence }, out) });
       return [out];
     }
+  }
+
+  // "3 séries" for an exercise that already has sets in this workout: three more, or three in total? Asking is cheap;
+  // guessing wrong duplicates the whole exercise. The answer replaces the missing confirmation.
+  if (intent.type === "log_sets" && !confirmed) {
+    const choice = await addOrTotal(ctx, intent, resolved);
+    if (choice) return [choice];
   }
 
   if (isWrite(intent) && !confirmed && confidence < CONFIRM_BELOW) {
@@ -104,6 +126,32 @@ async function exerciseFork(ctx: Ctx, exerciseId: string | undefined) {
   return next ? { current: { id: exerciseId, name: last.exerciseName }, next: { id: next.exerciseId, name: next.name } } : null;
 }
 
+/** The "more or total?" question, when the single group of a log repeats an exercise already started in this workout. */
+async function addOrTotal(ctx: Ctx, intent: LogSetsIntent, ids: Record<string, string>): Promise<Out | null> {
+  const [g] = intent.groups;
+  if (intent.groups.length !== 1 || g.sets < 2 || !ids.g0) return null;
+  // A retried update that already wrote its sets is answered by apply(), not asked again.
+  if (await updateAlreadyLogged(ctx.updateId, ctx.user.id)) return null;
+  const open = await findOpenSession(ctx.user.id);
+  if (!open) return null;
+  const done = await exerciseSets(ctx.user.id, open.id, ids.g0);
+  if (done.length === 0) return null;
+
+  const name = (await pool(ctx)).find((c) => c.id === ids.g0)?.name ?? g.exercise;
+  const id = newPendingId();
+  const total: Intent = { type: "replace_sets", exercise: name, groups: [{ weight_kg: g.weight_kg, reps: g.reps, sets: g.sets }] };
+  const out = {
+    text: render.askAddOrTotal(name, g.sets, done.length),
+    keyboard: pickKeyboard(id, [{ name: render.addMoreLabel(g.sets, done.length) }, { name: render.totalLabel(g.sets) }]),
+  };
+  const options = [
+    { intent, overrides: ids },
+    { intent: total, overrides: { x: ids.g0 } },
+  ];
+  await saveState(ctx, { pending: withPrompt({ kind: "choice" as const, id, options }, out) });
+  return out;
+}
+
 async function confirmText(ctx: Ctx, intent: Intent, ids: Record<string, string>) {
   const names = new Map((await pool(ctx)).map((c) => [c.id, c.name]));
   if (intent.type === "log_sets") {
@@ -115,6 +163,9 @@ async function confirmText(ctx: Ctx, intent: Intent, ids: Record<string, string>
     return render.confirmCorrection(ids.x ? (names.get(ids.x) ?? null) : null, intent.set_number, { weight: intent.weight_kg, reps: intent.reps });
   }
   if (intent.type === "delete_set") return render.confirmDelete(ids.x ? (names.get(ids.x) ?? null) : null, intent.set_number);
+  if (intent.type === "replace_sets") {
+    return render.confirmRewrite(ids.x ? (names.get(ids.x) ?? intent.exercise) : intent.exercise, intent.groups.map((g) => ({ weight: g.weight_kg, reps: g.reps, sets: g.sets })));
+  }
   return "";
 }
 
@@ -123,15 +174,17 @@ async function apply(ctx: Ctx, intent: Intent, ids: Record<string, string>): Pro
     case "log_sets": {
       // A retry of an update that already wrote its sets (the first run failed before replying) must not log them again.
       if (await updateAlreadyLogged(ctx.updateId, ctx.user.id)) return [{ text: render.alreadyLogged() }];
+      // "3ª série 12x50" when the 3rd set is already logged: confirmed or corrected in place, never added again.
+      const { outs, rest } = await settleNumberedSets(ctx, intent, ids);
+      if (rest.length === 0) return outs;
       const result = await logSets(
         ctx.user,
         ctx.routine,
-        intent.groups.map((g, i) => ({ exerciseId: ids[`g${i}`], weight: g.weight_kg, reps: g.reps, count: g.sets })),
+        rest.map((i) => ({ exerciseId: ids[`g${i}`], weight: intent.groups[i].weight_kg, reps: intent.groups[i].reps, count: intent.groups[i].sets })),
         new Date(),
         chosenLetter(ctx),
         ctx.updateId,
       );
-      const outs: Out[] = [];
       if (result.closedBefore) outs.push(summaryOut(result.closedBefore, "inactive"));
       // A concurrent duplicate of this update already wrote the sets: nothing new to announce or complete.
       if (result.replay) return [...outs, { text: render.alreadyLogged() }];
@@ -150,15 +203,19 @@ async function apply(ctx: Ctx, intent: Intent, ids: Record<string, string>): Pro
         { exerciseId: ids.x ?? null, setNumber: intent.set_number },
         { weight: intent.weight_kg, reps: intent.reps },
       );
-      return [{ text: result ? render.corrected(result.item) : render.nothingToCorrect() }];
+      if (!result) return [{ text: render.nothingToCorrect() }];
+      return [{ text: await correctionText(ctx, result) }];
     }
     case "delete_set": {
       // Same replay guard as log_sets: a retried "apaga a última" must not void the set before the one already removed.
       if (await updateAlreadyLogged(ctx.updateId, ctx.user.id)) return [{ text: render.alreadyApplied() }];
       const result = await deleteSet(ctx.user, { exerciseId: ids.x ?? null, setNumber: intent.set_number }, ctx.updateId);
       if (result?.replay) return [{ text: render.alreadyApplied() }];
-      return [{ text: result ? render.deleted(result) : render.nothingToCorrect() }];
+      if (!result) return [{ text: render.nothingToCorrect() }];
+      return [{ text: render.deleted(result, await exerciseSets(ctx.user.id, result.sessionId, result.exerciseId)) }];
     }
+    case "replace_sets":
+      return replaceSets(ctx, intent, ids);
     case "finish_workout":
       return finishWorkout(ctx);
     case "choose_day":
@@ -171,6 +228,57 @@ async function apply(ctx: Ctx, intent: Intent, ids: Record<string, string>): Pro
       if (!ctx.routine && (intent.reason === "greeting" || intent.reason === "help")) return [{ text: render.onboardingPrompt() }];
       return [{ text: render.clarify(intent.reason) }];
   }
+}
+
+type Correction = NonNullable<Awaited<ReturnType<typeof applyCorrection>>>;
+
+/** A correction's reply, with the exercise's sets as they now stand (or "nothing changed"). */
+async function correctionText(ctx: Ctx, { item, unchanged }: Correction) {
+  const sets = await exerciseSets(ctx.user.id, item.sessionId, item.exerciseId);
+  if (unchanged) return render.alreadyThat({ name: item.name, setPosition: item.setPosition, weight: item.to.weight, reps: item.to.reps }, sets);
+  return render.corrected(item, sets);
+}
+
+/**
+ * Groups of a log that name their set position ("3ª série 12x50") and whose position is already taken in the open
+ * workout: the same numbers are acknowledged, different ones correct that set. `rest` = indexes still to log.
+ */
+async function settleNumberedSets(ctx: Ctx, intent: LogSetsIntent, ids: Record<string, string>) {
+  const outs: Out[] = [];
+  const all = intent.groups.map((_, i) => i);
+  if (intent.groups.every((g) => g.set_number === null)) return { outs, rest: all };
+  const open = await findOpenSession(ctx.user.id);
+  if (!open) return { outs, rest: all };
+  const log = await loadLog(ctx.user.id, { sessionId: open.id });
+
+  const rest: number[] = [];
+  for (const [i, g] of intent.groups.entries()) {
+    const existing = g.set_number === null ? undefined : log.find((s) => s.exerciseId === ids[`g${i}`] && s.setPosition === g.set_number);
+    if (!existing) {
+      rest.push(i);
+      continue;
+    }
+    const result = await applyCorrection(ctx.user, existing, { weight: g.weight_kg, reps: g.reps });
+    outs.push({ text: result ? await correctionText(ctx, result) : render.nothingToCorrect() });
+  }
+  return { outs, rest };
+}
+
+/** The user restated an exercise's sets: make the log match, or log them when there is no recent workout. */
+async function replaceSets(ctx: Ctx, intent: ReplaceSetsIntent, ids: Record<string, string>): Promise<Out[]> {
+  if (await updateAlreadyLogged(ctx.updateId, ctx.user.id)) return [{ text: render.alreadyApplied() }];
+  const desired = intent.groups.flatMap((g) => Array.from({ length: g.sets }, () => ({ weight: g.weight_kg, reps: g.reps })));
+  const result = await rewriteExerciseSets(ctx.user, ids.x ?? null, desired, ctx.updateId);
+  if (!result) {
+    if (!ids.x) return [{ text: render.nothingToCorrect() }];
+    const log: LogSetsIntent = {
+      type: "log_sets",
+      groups: intent.groups.map((g) => ({ exercise: intent.exercise ?? "", exercise_named: true, weight_kg: g.weight_kg, reps: g.reps, sets: g.sets, set_number: null })),
+    };
+    return apply(ctx, log, Object.fromEntries(log.groups.map((_, i) => [`g${i}`, ids.x])));
+  }
+  if (result.replay) return [{ text: render.alreadyApplied() }];
+  return [{ text: result.changed ? render.rewritten(result.name, result.sets) : render.rewriteUnchanged(result.name, result.sets) }];
 }
 
 async function reportText(ctx: Ctx, intent: Extract<Intent, { type: "ask_report" }>, ids: Record<string, string>) {
