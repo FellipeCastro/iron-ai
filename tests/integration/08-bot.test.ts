@@ -19,7 +19,7 @@ const handle = (update: Update) => track(handleUpdate(update as never, { isLastA
 const today = () => new Date().toISOString().slice(0, 10);
 
 const logIntent = (exercise: string, weight: number, reps: number, sets: number) => ({
-  intent: { type: "log_sets", groups: [{ exercise, exercise_named: true, weight_kg: weight, reps, sets }] },
+  intent: { type: "log_sets", groups: [{ exercise, exercise_named: true, weight_kg: weight, reps, sets, set_number: null }] },
   confidence: 1,
 });
 

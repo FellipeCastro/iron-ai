@@ -162,11 +162,48 @@ export const answeredPrompt = (prompt: string, label: string) => `${prompt}\n\n�
 export const cancelled = () => "Ok, não registrei nada.";
 export const expiredAction = () => "Essa ação não está mais disponível.";
 
-export const corrected = (it: { name: string; setPosition: number; from: { weight: number; reps: number }; to: { weight: number; reps: number } }) =>
-  `✏️ <b>${esc(it.name)}</b> — ${ordinal(it.setPosition)} corrigida: ${load(it.from.weight, it.from.reps)} → <b>${load(it.to.weight, it.to.reps)}</b>`;
+/** One exercise's sets in the workout, after a change: so the user sees the log as it now stands. */
+export type ExerciseSetLine = { setPosition: number; weight: number; reps: number; isExtra: boolean };
+const stateLines = (sets: ExerciseSetLine[]) =>
+  sets.length ? sets.map((s) => `  ${ordinal(s.setPosition)}: ${load(s.weight, s.reps)}${s.isExtra ? " <i>(extra)</i>" : ""}`) : ["  (nenhuma série)"];
+const withState = (text: string, name: string, sets?: ExerciseSetLine[]) =>
+  sets ? [text, "", `📋 <b>${esc(name)}</b> neste treino:`, ...stateLines(sets)].join("\n") : text;
 
-export const deleted = (it: { name: string; setPosition: number; weight: number; reps: number }) =>
-  `🗑️ Removida: <b>${esc(it.name)}</b> — ${ordinal(it.setPosition)}: ${load(it.weight, it.reps)}`;
+export const corrected = (
+  it: { name: string; setPosition: number; from: { weight: number; reps: number }; to: { weight: number; reps: number } },
+  sets?: ExerciseSetLine[],
+) =>
+  withState(
+    `✏️ <b>${esc(it.name)}</b> — ${ordinal(it.setPosition)} corrigida: ${load(it.from.weight, it.from.reps)} → <b>${load(it.to.weight, it.to.reps)}</b>`,
+    it.name,
+    sets,
+  );
+
+/** A correction (or a numbered set) that matches what is already logged: nothing was written. */
+export const alreadyThat = (it: { name: string; setPosition: number; weight: number; reps: number }, sets?: ExerciseSetLine[]) =>
+  withState(`👍 <b>${esc(it.name)}</b> — a ${ordinal(it.setPosition)} já estava registrada com ${load(it.weight, it.reps)}. Nada mudou.`, it.name, sets);
+
+export const deleted = (it: { name: string; setPosition: number; weight: number; reps: number }, sets?: ExerciseSetLine[]) =>
+  withState(`🗑️ Removida: <b>${esc(it.name)}</b> — ${ordinal(it.setPosition)}: ${load(it.weight, it.reps)}`, it.name, sets);
+
+/** replace_sets applied: the exercise's sets now are exactly these. */
+export const rewritten = (name: string, sets: ExerciseSetLine[]) => [`✏️ Séries de <b>${esc(name)}</b> atualizadas:`, ...stateLines(sets)].join("\n");
+
+export const rewriteUnchanged = (name: string, sets: ExerciseSetLine[]) =>
+  [`👍 <b>${esc(name)}</b> já estava assim, nada mudou:`, ...stateLines(sets)].join("\n");
+
+export function confirmRewrite(name: string | null, sets: { weight: number | null; reps: number; sets: number }[]) {
+  const lines = [`Vou deixar ${name ? `<b>${esc(name)}</b>` : "o exercício"} assim neste treino, confere?`, ""];
+  let position = 1;
+  for (const g of sets) for (let n = 0; n < g.sets; n++) lines.push(`  ${ordinal(position++)}: ${load(g.weight ?? 0, g.reps)}`);
+  return lines.join("\n");
+}
+
+/** "3 séries" for an exercise that already has sets: more of them, or the total? */
+export const askAddOrTotal = (name: string, count: number, done: number) =>
+  `Você já tem ${plural(done, "série", "séries")} de <b>${esc(name)}</b> neste treino. Essas ${count} séries são <b>a mais</b> ou o <b>total</b> do exercício?`;
+export const addMoreLabel = (count: number, done: number) => `➕ Mais ${count} (fica com ${done + count})`;
+export const totalLabel = (count: number) => `✅ São ${count} no total`;
 
 export const nothingToCorrect = () => "Não achei nenhuma série recente para alterar.";
 

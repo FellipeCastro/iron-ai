@@ -18,6 +18,8 @@ export {
 
 export { logSets, updateAlreadyLogged, type SetInput } from "./logging";
 
-export { correctSet, deleteSet, type SetSelector } from "./corrections";
+export { applyCorrection, correctSet, deleteSet, type SetSelector } from "./corrections";
+
+export { exerciseSets, rewriteExerciseSets, type ExerciseSet } from "./rewrite";
 
 export { addSetToSession, deleteExerciseFromSession, deleteSessionById, deleteSetById, editSetById } from "./site-edits";

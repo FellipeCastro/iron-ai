@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyWrittenName, numbersGrounded, numbersIn, writtenName } from "@/lib/ai/grounding";
+import { applyWrittenName, groundSetNumbers, numbersGrounded, numbersIn, writtenName } from "@/lib/ai/grounding";
 import type { ParsedMessage } from "@/lib/ai/schemas";
 import type { MatchCandidate } from "@/lib/engine/match";
 
@@ -9,7 +9,7 @@ const pool: MatchCandidate[] = [
   { id: "rosca", name: "Rosca direta", aliases: ["rosca"], priority: 0 },
 ];
 
-type Group = { exercise: string; exercise_named: boolean; weight_kg: number | null; reps: number; sets: number };
+type Group = { exercise: string; exercise_named: boolean; weight_kg: number | null; reps: number; sets: number; set_number: number | null };
 const log = (...groups: Group[]): ParsedMessage => ({ intent: { type: "log_sets", groups }, confidence: 0.9 });
 const g = (exercise: string, reps: number, weight_kg: number | null, extra: Partial<Group> = {}): Group => ({
   exercise,
@@ -17,6 +17,7 @@ const g = (exercise: string, reps: number, weight_kg: number | null, extra: Part
   weight_kg,
   reps,
   sets: 1,
+  set_number: null,
   ...extra,
 });
 
@@ -81,5 +82,38 @@ describe("applyWrittenName", () => {
     const nameless = log(g("Supino reto com barra", 9, null, { exercise_named: false }));
     expect(applyWrittenName(nameless, "mais uma de 9", pool)).toBe(nameless);
     expect(applyWrittenName(nameless, "9 no leg press", pool)).toBe(nameless);
+  });
+});
+
+describe("replace_sets e número da série", () => {
+  const replace = (groups: { weight_kg: number | null; reps: number; sets: number }[]): ParsedMessage => ({
+    intent: { type: "replace_sets", exercise: null, groups },
+    confidence: 0.9,
+  });
+  const earlier = { userTexts: ["A primeira foi 12 40kg"], logged: [50, 12], loggedCount: 3 };
+
+  it("aceita números desta mensagem, de mensagens anteriores do usuário ou já registrados", () => {
+    expect(numbersGrounded(replace([{ weight_kg: 50, reps: 12, sets: 3 }]), "na vdd foi puxada 12 reps 50kg 3 series")).toBe(true);
+    expect(numbersGrounded(replace([{ weight_kg: 40, reps: 12, sets: 1 }, { weight_kg: 50, reps: 12, sets: 2 }]), "é a terceira série", earlier)).toBe(true);
+  });
+
+  it("recusa carga que o usuário nunca disse, e mais séries do que as ditas ou registradas", () => {
+    expect(numbersGrounded(replace([{ weight_kg: 60, reps: 12, sets: 1 }]), "é a terceira série", earlier)).toBe(false);
+    expect(numbersGrounded(replace([{ weight_kg: 50, reps: 12, sets: 5 }]), "é a terceira série", earlier)).toBe(false);
+  });
+
+  it("ordinais por extenso contam como números ditos", () => {
+    expect(numbersIn("é a terceira série")).toContain(3);
+  });
+
+  it("groundSetNumbers descarta posição que o usuário não disse e mantém a dita", () => {
+    const said = log(g("puxada", 12, 50, { set_number: 3 }));
+    expect(groundSetNumbers(said, "3serie 12reps com 50kg")).toEqual(said);
+    const invented = groundSetNumbers(log(g("puxada", 12, 50, { set_number: 4 })), "puxada 12reps com 50kg");
+    expect(invented.intent.type === "log_sets" && invented.intent.groups[0].set_number).toBeNull();
+  });
+
+  it("ordinais não viram nome de exercício", () => {
+    expect(writtenName("terceira serie 12 reps")).toBeNull();
   });
 });

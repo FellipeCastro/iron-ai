@@ -13,10 +13,34 @@ export type GoldenCase = {
   context: ParserContext;
   /** What the bot understood when the message arrived. Edit it to the correct intent, then set `reviewed`. */
   expected: ParsedMessage["intent"];
+  /** Other intents that are equally right for this message (e.g. delete the duplicate vs restate the exercise). */
+  alternatives?: ParsedMessage["intent"][];
+  /** Why the case exists, for regressions taken from a real conversation. Ignored by the eval. */
+  note?: string;
   reviewed: boolean;
 };
 
-export const EMPTY_CONTEXT: ParserContext = { routine: [], today: null, sessionSets: [], onboarding: false };
+type Intent = ParsedMessage["intent"];
+
+/**
+ * replace_sets has several right spellings: one group "3 × 12x50" or three single sets, and a null exercise that means
+ * the one in progress. Both sides are compared in one shape: single sets, named exercise.
+ */
+function canonical(intent: Intent, context: ParserContext): Intent {
+  if (intent.type !== "replace_sets") return intent;
+  return {
+    ...intent,
+    exercise: intent.exercise ?? context.sessionSets.at(-1)?.exercise ?? null,
+    groups: intent.groups.flatMap((g) => Array.from({ length: g.sets }, () => ({ ...g, sets: 1 }))),
+  };
+}
+
+/** The model's intent matches the expected one, or one of the accepted alternatives. */
+export function matchesCase(got: Intent, c: GoldenCase) {
+  return [c.expected, ...(c.alternatives ?? [])].some((want) => sameValue(canonical(got, c.context), canonical(want, c.context)));
+}
+
+export const EMPTY_CONTEXT: ParserContext = { routine: [], today: null, sessionSets: [], history: [], onboarding: false };
 
 /** Structural equality where exercise names compare as the matcher would read them (case, accents, spacing). */
 export function sameValue(a: unknown, b: unknown): boolean {

@@ -1,4 +1,8 @@
 import type { User } from "@/db/client";
+import type { ParserContext } from "@/lib/ai/prompts";
+import type { Out } from "@/lib/bot/deliver";
+import { INACTIVITY_MINUTES } from "@/lib/engine/session";
+import { recentExchanges } from "@/lib/services/messages";
 import { rankPool, type MatchCandidate } from "@/lib/engine/match";
 import * as reports from "@/lib/services/reports";
 import { loadCatalog, loadDay, loadRoutine, type Routine, type RoutineDayFull } from "@/lib/services/routine";
@@ -32,8 +36,33 @@ async function currentDay(ctx: Ctx): Promise<RoutineDayFull | null> {
   return nextRoutineDay(ctx.user.id, ctx.routine);
 }
 
-export async function parserContext(ctx: Ctx) {
-  const [day, open] = await Promise.all([currentDay(ctx), findOpenSession(ctx.user.id)]);
+/** How far back, and how many exchanges, the parser sees of the conversation. */
+const HISTORY_WINDOW_MS = INACTIVITY_MINUTES * 60_000;
+const HISTORY_LIMIT = 6;
+const CALLBACK_DATA = /^(?:ok|no|ed|p):/;
+
+/** Bot replies are HTML templates: the parser reads them as plain text. */
+const plainText = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, "")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+
+/** The recent exchanges of this chat, as the parser reads them. A button tap shows as such; its answer is in the reply. */
+async function conversation(ctx: Ctx) {
+  const rows = await recentExchanges(ctx.user.id, ctx.updateId, new Date(Date.now() - HISTORY_WINDOW_MS), HISTORY_LIMIT);
+  return rows.map((r) => ({
+    user: CALLBACK_DATA.test(r.rawText ?? "") ? "(tocou em um botão)" : (r.rawText ?? "").slice(0, 300),
+    bot: ((r.replies as Out[] | null) ?? [])
+      .map((o) => plainText(o.text))
+      .join("\n")
+      .slice(0, 600),
+  }));
+}
+
+export async function parserContext(ctx: Ctx): Promise<ParserContext> {
+  const [day, open, history] = await Promise.all([currentDay(ctx), findOpenSession(ctx.user.id), conversation(ctx)]);
   const view = await reports.planView(ctx.user.id, day);
   // Only the workout in progress counts as conversation: a finished one must not leak into a new message.
   const sessionSets = open ? await loadLog(ctx.user.id, { sessionId: open.id }) : [];
@@ -48,7 +77,8 @@ export async function parserContext(ctx: Ctx) {
         target: e.targets.map((t) => `${t.position}ª série ${t.weight}kg×${t.reps}`).join(", ") || null,
       })),
     },
-    sessionSets: sessionSets.slice(-8).map((s) => ({ exercise: s.exerciseName, position: s.setPosition, weight: s.weight, reps: s.reps })),
+    sessionSets: sessionSets.slice(-15).map((s) => ({ exercise: s.exerciseName, position: s.setPosition, weight: s.weight, reps: s.reps })),
+    history,
   };
 }
 

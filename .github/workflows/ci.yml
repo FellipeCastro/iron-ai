@@ -141,6 +141,6 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx trigger.dev@4.8.5 deploy
+      - run: npx trigger.dev@4.9.0 deploy
         env:
           TRIGGER_ACCESS_TOKEN: ${{ secrets.TRIGGER_ACCESS_TOKEN }}
