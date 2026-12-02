@@ -35,7 +35,8 @@ jobs:
           CLERK_SECRET_KEY: sk_test_placeholder
 
   integration:
-    # Banco compartilhado (branch de teste do Neon) e a suíte faz TRUNCATE: só uma execução por vez.
+    # Banco compartilhado entre execuções do CI (branch de teste do Neon só do CI; a execução local usa outra branch)
+    # e a suíte faz TRUNCATE: só uma execução por vez.
     # PRs de forks não recebem secrets, então o job é pulado nesse caso.
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
