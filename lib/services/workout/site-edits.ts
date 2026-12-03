@@ -108,6 +108,11 @@ export async function addSetToSession(user: User, sessionId: string, input: { ex
   return true;
 }
 
+/** Rebuilds the targets of exercises whose set positions were just removed from the plan (saveRoutine's `removedFrom`). */
+export async function rebuildTargets(user: User, exerciseIds: string[]) {
+  if (exerciseIds.length) await recomputeTargets(user.id, user.weightIncrementKg, await loadLog(user.id, { exerciseIds }), exerciseIds);
+}
+
 /** Deletes a whole session with its sets and rebuilds the targets of the exercises it touched. */
 export async function deleteSessionById(user: User, sessionId: string) {
   const session = await db.query.sessions.findFirst({ where: and(eq(sessions.id, sessionId), eq(sessions.userId, user.id)) });

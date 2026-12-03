@@ -37,6 +37,29 @@ export function nextTarget(target: Load | null, done: Load, incrementKg: number)
 
 export type LoggedSet = Load & { setPosition: number; isExtra: boolean };
 
+/** A set position the user deleted from an exercise's plan, at `at`. Listed in the order they were made. */
+export type PositionRemoval = { exerciseId: string; position: number; at: Date };
+
+/**
+ * Reads the log with the numbering of today's plan, for computing targets only. A set from a session started before
+ * a removal was numbered by the plan of that time: the removed position stops counting (treated as extra) and the
+ * positions after it move up by one. Later sessions already use the new numbering. The log itself is never rewritten:
+ * sets that need no change are returned as they are, the others as copies.
+ */
+export function renumberForRemovals<T extends LoggedSet & { exerciseId: string; sessionStartedAt: Date }>(log: T[], removals: PositionRemoval[]): T[] {
+  if (!removals.length) return log;
+  return log.map((set) => {
+    if (set.isExtra) return set;
+    let position = set.setPosition;
+    for (const r of removals) {
+      if (r.exerciseId !== set.exerciseId || r.at <= set.sessionStartedAt) continue;
+      if (position === r.position) return { ...set, isExtra: true };
+      if (position > r.position) position--;
+    }
+    return position === set.setPosition ? set : { ...set, setPosition: position };
+  });
+}
+
 /**
  * Rebuilds the targets of one exercise from its full valid log (chronological order), so a correction
  * anywhere in the history cascades into every later target. Extra sets never move targets.

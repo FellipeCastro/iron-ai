@@ -3,6 +3,7 @@
 import { isClerkAPIResponseError } from "@clerk/nextjs/errors";
 import { clerkClient } from "@clerk/nextjs/server";
 import * as Sentry from "@sentry/nextjs";
+import { tasks } from "@trigger.dev/sdk";
 import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
@@ -15,7 +16,9 @@ import { CheckoutInProgressError, createCheckoutUrl, createPortalUrl, usableChec
 import { IdempotencyInProgressError, IdempotencyKeyReusedError, runOnce } from "@/lib/idempotency";
 import { userHasAccess } from "@/lib/services/access";
 import { createLinkToken, unlinkTelegram, updateSettings } from "@/lib/services/users";
-import { addSetToSession, deleteExerciseFromSession, deleteSessionById, deleteSetById, editSetById, setSessionDuration } from "@/lib/services/workout";
+import { enqueue } from "@/lib/trace";
+import type { rebuildTargetsTask } from "@/trigger/rebuild-targets";
+import { addSetToSession, deleteExerciseFromSession, deleteSessionById, deleteSetById, editSetById, rebuildTargets, setSessionDuration } from "@/lib/services/workout";
 
 // Server Actions for the (app) pages. Each one resolves the signed-in user itself (they are reachable
 // by direct POST) and validates its input with Zod. Changes that alter what the bot does (routine, reminders,
@@ -56,6 +59,8 @@ const RoutineInput = z
             plannedSets: z.number().int().min(1).max(MAX_PLANNED_SETS),
             // Only sent when the user edited the name.
             name: z.string().trim().min(1).max(80).optional(),
+            // Sets deleted from this exercise in this edit, in order (see saveRoutine).
+            removedPositions: z.array(z.number().int().min(1).max(MAX_PLANNED_SETS)).max(MAX_PLANNED_SETS).optional(),
           }),
         )
         .max(20),
@@ -67,22 +72,52 @@ const RoutineInput = z
 /** Exercises renamed on save: old id -> the exercise the routine now points at. */
 export type RenamedExercises = Record<string, { id: string; name: string }>;
 
-export async function saveRoutineAction(input: z.input<typeof RoutineInput>): Promise<ActionResult<RenamedExercises>> {
+// The routine version the editor started from (0 = none). Optional so a page loaded before this existed still saves.
+const SaveOptions = z.object({ baseVersion: z.number().int().min(0).optional() }).optional();
+
+export async function saveRoutineAction(
+  input: z.input<typeof RoutineInput>,
+  options?: z.input<typeof SaveOptions>,
+): Promise<ActionResult<{ renamed: RenamedExercises; version: number }>> {
   return traced("saveRoutineAction", async () => {
     const user = await subscriber();
     if (!user) return fail(SUBSCRIPTION_REQUIRED);
     const parsed = RoutineInput.safeParse(input);
-    if (!parsed.success) return fail("Treinos inválidos. Confira os treinos e tente de novo.");
+    const parsedOptions = SaveOptions.safeParse(options);
+    if (!parsed.success || !parsedOptions.success) return fail("Treinos inválidos. Confira os treinos e tente de novo.");
     const renamed: RenamedExercises = {};
+    let removedCount = 0;
+    let version = 0;
     try {
       for (const e of parsed.data.flatMap((d) => d.exercises)) {
         if (e.name && !renamed[e.id]) renamed[e.id] = await runAsUser(user.id, () => renameExerciseForUser(user.id, e.id, e.name!));
       }
       const days = parsed.data.map((d, i) => ({
         title: d.title || `Treino ${DAY_LETTERS[i]}`,
-        exercises: d.exercises.map((e) => ({ exerciseId: renamed[e.id]?.id ?? e.id, plannedSets: e.plannedSets })),
+        exercises: d.exercises.map((e) => ({
+          exerciseId: renamed[e.id]?.id ?? e.id,
+          plannedSets: e.plannedSets,
+          // Set removals are discarded when the rename points the routine at another exercise (a fresh copy of a
+          // catalog one, or an existing custom exercise of that name, which may have its own history): the positions
+          // were numbered against the old exercise's plan, so they mean nothing for the destination, whose targets
+          // stay as its own history makes them. The old exercise's history is left untouched too.
+          ...(renamed[e.id] && renamed[e.id].id !== e.id ? {} : { removedPositions: e.removedPositions }),
+        })),
       }));
-      await runAsUser(user.id, () => saveRoutine(user.id, days));
+      const saved = await runAsUser(user.id, () => saveRoutine(user.id, days, { baseVersion: parsedOptions.data?.baseVersion }));
+      const { removedFrom } = saved;
+      version = saved.version;
+      removedCount = removedFrom.length;
+      // The removals are saved: a failed rebuild must not fail the save. A background task retries it, so the
+      // targets catch up without waiting for the user's next set of those exercises.
+      try {
+        await runAsUser(user.id, () => rebuildTargets(user, removedFrom));
+      } catch (err) {
+        Sentry.logger.warn("Target rebuild after set removal failed", { user_id: user.id, error_type: err instanceof Error ? err.name : typeof err });
+        await enqueue("rebuild-targets", ({ metadata }) =>
+          tasks.trigger<typeof rebuildTargetsTask>("rebuild-targets", { userId: user.id, exerciseIds: removedFrom }, { metadata, tags: [`user_${user.id}`] }),
+        ).catch((enqueueErr) => Sentry.captureException(enqueueErr, { tags: { action: "rebuild_targets_enqueue" } }));
+      }
     } catch (err) {
       Sentry.logger.warn("Routine save rejected", { user_id: user.id, error_type: err instanceof Error ? err.name : typeof err });
       return fail(err instanceof Error ? err.message : "Não foi possível salvar os treinos.");
@@ -92,10 +127,11 @@ export async function saveRoutineAction(input: z.input<typeof RoutineInput>): Pr
       day_count: parsed.data.length,
       exercise_count: parsed.data.reduce((sum, d) => sum + d.exercises.length, 0),
       renamed_count: Object.keys(renamed).length,
+      sets_removed_from: removedCount,
       source: "web",
     });
     refresh();
-    return { ok: true, data: renamed };
+    return { ok: true, data: { renamed, version } };
   });
 }
 

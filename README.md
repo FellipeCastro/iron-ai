@@ -217,7 +217,7 @@ Além do **Node.js** (20 ou mais recente) e do **Git**, o ambiente local usa dua
       npm run dev
 
       # Terminal 2 — worker do Trigger.dev (executa as tasks em ./trigger)
-      npx trigger.dev@latest dev
+      npx trigger.dev@4.9.0 dev
 
       # Terminal 3 — túnel público para os webhooks do Clerk e do Telegram
       ngrok http 3000 --url=https://<seu-dominio>.ngrok-free.app   # ou só `ngrok http 3000`
@@ -226,7 +226,7 @@ Além do **Node.js** (20 ou mais recente) e do **Git**, o ambiente local usa dua
       stripe listen --all-snapshot --forward-to localhost:3000/api/webhooks/stripe
    ```
 
-   A versão do CLI (`trigger.dev@4.8.1`) deve ser a mesma de `@trigger.dev/sdk` no `package.json`. O ngrok e o Stripe CLI precisam estar instalados antes (veja [Pré-requisitos](#pré-requisitos)).
+   A versão do CLI (`trigger.dev@4.9.0`) deve ser a mesma de `@trigger.dev/sdk` no `package.json`. O ngrok e o Stripe CLI precisam estar instalados antes (veja [Pré-requisitos](#pré-requisitos)).
 
 6. **Aponte os webhooks para o ambiente local:**
    - **Stripe:** o `stripe listen` imprime um segredo `whsec_...`. Coloque em `STRIPE_WEBHOOK_SECRET` e reinicie o `npm run dev`. Esse segredo é sempre o mesmo para a mesma conta e máquina, então só precisa ser copiado uma vez.

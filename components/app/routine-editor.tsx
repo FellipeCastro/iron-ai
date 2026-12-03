@@ -6,7 +6,18 @@ import { useMemo, useState, useTransition } from "react";
 import { saveRoutineAction } from "@/app/(app)/actions";
 import type { DayLetter, ExerciseRef, Routine, RoutineDay } from "@/lib/data/types";
 import { MUSCLE_LABEL, formatKg } from "@/lib/format";
-import { applyRenamed, clampSets, isDirty, nextFreeLetter, removeDayAndReletter, routineSavePayload, searchExcluding } from "@/lib/routine-editor";
+import {
+  applyRenamed,
+  isDirty,
+  newExercise,
+  nextFreeLetter,
+  removeDayAndReletter,
+  removeSetEverywhere,
+  resizeSets,
+  routineSavePayload,
+  searchExcluding,
+  withoutRemovals,
+} from "@/lib/routine-editor";
 import { DAY_LETTERS, MAX_PLANNED_SETS } from "@/lib/routine-rules";
 import { ExerciseSearch } from "./exercise-search";
 import { IconButton } from "./icon-button";
@@ -20,6 +31,8 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
   // A new user starts with an empty "A" to fill in.
   const [days, setDays] = useState<RoutineDay[]>(initial.days.length ? initial.days : [{ letter: "A", title: "Treino A", exercises: [] }]);
   const [saved, setSaved] = useState<RoutineDay[]>(initial.days);
+  // The routine version this draft was edited from: a save based on an older one is rejected (see saveRoutine).
+  const [version, setVersion] = useState(initial.version);
   const [selected, setSelected] = useState<DayLetter>(initial.nextLetter);
   const [query, setQuery] = useState("");
   const [toast, showToast] = useToast();
@@ -67,21 +80,26 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
   function replaceExercise(index: number, ref: ExerciseRef) {
     updateDay((d) => ({
       ...d,
-      exercises: d.exercises.map((e, i) => (i === index ? { ...ref, plannedSets: e.plannedSets, targets: [] } : e)),
+      exercises: d.exercises.map((e, i) => (i === index ? newExercise(ref, e.plannedSets) : e)),
     }));
   }
 
   function setSets(index: number, sets: number) {
     updateDay((d) => ({
       ...d,
-      exercises: d.exercises.map((e, i) => (i === index ? { ...e, plannedSets: clampSets(sets) } : e)),
+      exercises: d.exercises.map((e, i) => (i === index ? resizeSets(e, sets) : e)),
     }));
+  }
+
+  /** Deletes one set of an exercise, in every day that has it: the later sets move up with their targets, from the next workout on. */
+  function deleteSet(index: number, set: number) {
+    setDays((all) => removeSetEverywhere(all, day.letter, index, set));
   }
 
   function addExercise(ref: ExerciseRef) {
     updateDay((d) => ({
       ...d,
-      exercises: [{ ...ref, plannedSets: 3, targets: [] }, ...d.exercises],
+      exercises: [newExercise(ref), ...d.exercises],
     }));
     setQuery("");
   }
@@ -101,17 +119,21 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
 
   function save() {
     startTransition(async () => {
-      const result = await saveRoutineAction(routineSavePayload(days, saved));
+      // The editor is disabled while this runs (fieldset below), so `days` is still the draft when it returns.
+      const result = await saveRoutineAction(routineSavePayload(days, saved), { baseVersion: version });
       if (!result.ok) return showToast(result.error);
-      const next = applyRenamed(days, result.data);
+      const next = withoutRemovals(applyRenamed(days, result.data.renamed));
       setDays(next);
       setSaved(next);
+      setVersion(result.data.version);
       showToast("Treinos salvos");
     });
   }
 
   return (
     <>
+      {/* Locked while a save is pending: an edit made meanwhile would be overwritten by the saved draft. */}
+      <fieldset disabled={saving} className="contents">
       {/* Rotation */}
       <Card className="mt-10">
         <div className="flex flex-col gap-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
@@ -256,13 +278,26 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
                           </div>
                         </div>
 
-                        <div className="mt-3 flex flex-col items-start gap-2 sm:pl-9">
+                        <div className="mt-3 flex flex-col items-start gap-1 sm:pl-9">
                           {Array.from({ length: e.plannedSets }, (_, s) => {
-                            const t = e.targets[s];
+                            const t = e.targets.find((x) => x.position === s + 1);
                             return (
-                              <Badge key={s} tone={t ? "neutral" : "blue"}>
-                                {s + 1}ª série · {t ? `${t.reps} reps × ${formatKg(t.weight)}` : "meta a definir"}
-                              </Badge>
+                              <div key={s} className="flex items-center gap-1">
+                                <Badge tone={t ? "neutral" : "blue"}>
+                                  {s + 1}ª série · {t ? `${t.reps} reps × ${formatKg(t.weight)}` : "meta a definir"}
+                                </Badge>
+                                {e.plannedSets > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => deleteSet(i, s)}
+                                    aria-label={`Remover a ${s + 1}ª série de ${e.name}`}
+                                    title="Remover série"
+                                    className="flex size-7 items-center justify-center rounded-full text-[#be123c] hover:bg-[#f3f4f6]"
+                                  >
+                                    <TrashIcon className="size-3.5" />
+                                  </button>
+                                )}
+                              </div>
                             );
                           })}
                         </div>
@@ -279,13 +314,14 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
           As metas de cada série são atualizadas automaticamente: bateu a meta, +1 rep; chegou a 12, a carga sobe e as reps voltam para 6.
         </p>
       </Card>
+      </fieldset>
 
       {/* Save bar */}
       {dirty && (
         <div className="sticky bottom-24 z-20 lg:bottom-6 mt-6 flex flex-wrap items-center justify-between gap-4 rounded-full bg-[#1e1a24] py-3 pr-3 pl-6 text-white shadow-[0_10px_30px_rgba(0,0,0,0.25)]">
           <span className="text-[15px] font-medium">Você tem alterações não salvas</span>
           <div className="flex gap-2">
-            <button type="button" onClick={() => setDays(saved)} className="h-10 rounded-full px-5 text-[15px] font-medium hover:bg-white/10">
+            <button type="button" onClick={() => setDays(saved)} disabled={saving} className="h-10 rounded-full px-5 text-[15px] font-medium hover:bg-white/10 disabled:opacity-50">
               Descartar
             </button>
             <button type="button" onClick={save} disabled={saving} className={`${buttonPrimary} h-10! bg-white text-[#111]!`}>

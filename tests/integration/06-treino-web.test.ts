@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   addSetAction,
@@ -10,8 +10,9 @@ import {
   updateSessionDurationAction,
   updateSetAction,
 } from "@/app/(app)/actions";
-import { db, exercises, routines, sessions, setEntries, setTargets, users } from "@/db";
+import { db, exercises, routines, runAsUser, sessions, setEntries, setPositionRemovals, setTargets, users } from "@/db";
 import { loadCatalog } from "@/lib/services/routine";
+import { rebuildTargets } from "@/lib/services/workout";
 import { createExercise, createSession, createSet, createSubscribedUser } from "./helpers/factories";
 import { signIn } from "./helpers/mocks";
 
@@ -306,6 +307,62 @@ describe("saveRoutineAction", () => {
     const catalogB = (await loadCatalog(b.user.id)).map((e) => e.name);
     expect(catalogB).toContain("Supino reto");
     expect(catalogB).not.toContain("Supino do Zé");
+  });
+
+  it("quando apago a 2ª série, então a 3ª vira a 2ª com a meta dela, sem mexer nas séries já feitas, e os próximos treinos seguem a nova numeração", async () => {
+    const a = await subscriber();
+    const puxada = await createExercise();
+    const old = await createSession(a.user.id);
+    for (const [setPosition, reps] of [[1, 6], [2, 7], [3, 8]]) await createSet(old.id, puxada.id, { setPosition, weight: 50, reps });
+    a.login();
+    const before = (await allSets()).map((s) => [s.id, s.setPosition, s.isExtra, s.voidedAt]);
+
+    const result = await saveRoutineAction([{ title: "", exercises: [{ id: puxada.id, plannedSets: 2, removedPositions: [2] }] }]);
+
+    expect(result).toMatchObject({ ok: true });
+    const targets = async () =>
+      (await db.select().from(setTargets).where(and(eq(setTargets.userId, a.user.id), eq(setTargets.exerciseId, puxada.id))))
+        .map((t) => [t.setPosition, t.weight, t.reps])
+        .sort((x, y) => x[0] - y[0]);
+    expect(await targets()).toEqual([
+      [1, 50, 6],
+      [2, 50, 8],
+    ]);
+    expect((await allSets()).map((s) => [s.id, s.setPosition, s.isExtra, s.voidedAt])).toEqual(before);
+
+    // Treino depois da remoção: a 2ª série agora é a antiga 3ª; bater 8 reps sobe a meta para 9.
+    const next = await createSession(a.user.id, { startedAt: new Date(Date.now() + 60_000) });
+    await createSet(next.id, puxada.id, { setPosition: 2, weight: 50, reps: 8 });
+    await runAsUser(a.user.id, async () => rebuildTargets((await db.select().from(users).where(eq(users.id, a.user.id)))[0], [puxada.id]));
+    expect((await targets())[1]).toEqual([2, 50, 9]);
+  });
+
+  it("quando o mesmo salvamento é reenviado (ou parte de uma versão antiga), então é rejeitado e a remoção não é gravada duas vezes", async () => {
+    const a = await subscriber();
+    const puxada = await createExercise();
+    a.login();
+    const removals = () => db.select().from(setPositionRemovals).where(eq(setPositionRemovals.userId, a.user.id));
+    const edit = [{ title: "", exercises: [{ id: puxada.id, plannedSets: 2, removedPositions: [2] }] }];
+
+    expect(await saveRoutineAction(edit, { baseVersion: 0 })).toMatchObject({ ok: true, data: { version: 1 } });
+    expect(await saveRoutineAction(edit, { baseVersion: 0 })).toMatchObject({ ok: false });
+    expect(await removals()).toHaveLength(1);
+    expect((await routineRows(a.user.id)).map((r) => r.version)).toEqual([1]);
+
+    // Uma edição nova, a partir da versão salva, pode remover a 2ª série de novo.
+    const next = [{ title: "", exercises: [{ id: puxada.id, plannedSets: 1, removedPositions: [2] }] }];
+    expect(await saveRoutineAction(next, { baseVersion: 1 })).toMatchObject({ ok: true, data: { version: 2 } });
+    expect((await removals()).map((r) => r.position)).toEqual([2, 2]);
+  });
+
+  it("quando o exercício está em dois treinos com a mesma remoção, então ela é gravada uma vez só (vale para o exercício)", async () => {
+    const a = await subscriber();
+    const puxada = await createExercise();
+    a.login();
+    const occurrence = { id: puxada.id, plannedSets: 2, removedPositions: [2] };
+
+    expect(await saveRoutineAction([{ title: "", exercises: [occurrence] }, { title: "", exercises: [occurrence] }])).toMatchObject({ ok: true });
+    expect(await db.select().from(setPositionRemovals).where(eq(setPositionRemovals.userId, a.user.id))).toHaveLength(1);
   });
 });
 

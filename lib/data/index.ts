@@ -129,8 +129,8 @@ export async function getDashboard() {
 }
 
 export async function getRoutine(): Promise<Routine> {
-  const { routine, nextLetter } = await load();
-  return { days: routine, nextLetter };
+  const { routine, routineVersion, nextLetter } = await load();
+  return { days: routine, nextLetter, version: routineVersion };
 }
 
 export async function getHistory() {
