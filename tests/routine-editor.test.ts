@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type { RoutineDay } from "@/lib/data/types";
-import { applyRenamed, clampSets, isDirty, nextFreeLetter, removeDayAndReletter, removeSet, routineSavePayload, searchExcluding, withoutRemovals } from "@/lib/routine-editor";
+import {
+  applyRenamed,
+  clampSets,
+  isDirty,
+  newExercise,
+  nextFreeLetter,
+  removeDayAndReletter,
+  removeSet,
+  removeSetEverywhere,
+  resizeSets,
+  routineSavePayload,
+  searchExcluding,
+  withoutRemovals,
+} from "@/lib/routine-editor";
 
 const ex = (id: string, name: string, plannedSets = 3) => ({ id, name, muscleGroup: "peito" as const, plannedSets, targets: [] });
 const day = (letter: RoutineDay["letter"], title: string, exercises: RoutineDay["exercises"] = []): RoutineDay => ({ letter, title, exercises });
@@ -79,5 +92,40 @@ describe("routine editor rules", () => {
     const days = [day("A", "Pull", [once])];
     expect(routineSavePayload(days, days)[0].exercises[0]).toEqual({ id: "1", plannedSets: 2, removedPositions: [2] });
     expect(withoutRemovals(days)[0].exercises[0]).not.toHaveProperty("removedPositions");
+    expect(withoutRemovals(days)[0].exercises[0]).not.toHaveProperty("savedSets");
+  });
+
+  it("removing a slot added in this edit only changes the draft, a saved slot is still recorded", () => {
+    const targets = [6, 7, 8].map((reps, i) => ({ position: i + 1, weight: 50, reps }));
+    const grown = resizeSets({ ...ex("1", "Puxada"), targets }, 4);
+    const newSlot = removeSet(grown, 3);
+    expect(newSlot).toMatchObject({ plannedSets: 3, targets });
+    expect(newSlot).not.toHaveProperty("removedPositions");
+    expect(removeSet(grown, 1)).toMatchObject({ plannedSets: 3, savedSets: 2, removedPositions: [2] });
+    // A row added in this edit has no saved slots at all.
+    expect(removeSet(newExercise({ id: "2", name: "Remada", muscleGroup: "costas" }), 0)).not.toHaveProperty("removedPositions");
+    // -1 then +1: the slot taken off the end comes back as new.
+    expect(removeSet(resizeSets(resizeSets(ex("3", "Rosca"), 2), 3), 2)).not.toHaveProperty("removedPositions");
+    // Bookkeeping alone is not a change.
+    expect(isDirty([day("A", "Pull", [resizeSets(resizeSets(ex("3", "Rosca"), 4), 3)])], [day("A", "Pull", [ex("3", "Rosca")])])).toBe(false);
+  });
+
+  it("removeSetEverywhere renumbers every day with that exercise and shares one removal list, keeping each day's set count", () => {
+    const targets = [6, 7, 8].map((reps, i) => ({ position: i + 1, weight: 50, reps }));
+    const days = [day("A", "Pull", [{ ...ex("1", "Puxada"), targets }]), day("B", "Back", [ex("2", "Remada"), { ...ex("1", "Puxada", 4), targets }])];
+    const once = removeSetEverywhere(days, "A", 0, 1);
+    expect(once[0].exercises[0]).toMatchObject({ plannedSets: 2, removedPositions: [2] });
+    expect(once[1].exercises[1]).toMatchObject({
+      plannedSets: 4,
+      removedPositions: [2],
+      targets: [
+        { position: 1, reps: 6 },
+        { position: 2, reps: 8 },
+      ],
+    });
+    expect(once[1].exercises[0]).toBe(days[1].exercises[0]);
+    // A second removal, from the other day, extends the same list everywhere.
+    const twice = removeSetEverywhere(once, "B", 1, 1);
+    expect(twice.map((d) => d.exercises.find((e) => e.id === "1"))).toMatchObject([{ removedPositions: [2, 2] }, { plannedSets: 3, removedPositions: [2, 2] }]);
   });
 });

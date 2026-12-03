@@ -74,8 +74,24 @@ export async function loadDay(dayId: string) {
  */
 export type RoutineInput = { title: string; exercises: { exerciseId: string; plannedSets: number; removedPositions?: number[] }[] }[];
 
-/** Saves a new routine version. Exercise ids must be global catalog entries or the user's own. */
-export async function saveRoutine(userId: string, days: RoutineInput) {
+/** The routine changed since the version the save was edited from (or the same edit was already saved). */
+export class StaleRoutineError extends Error {
+  constructor() {
+    super("Seus treinos mudaram desde que você abriu a página. Recarregue para ver a versão atual.");
+    this.name = "StaleRoutineError";
+  }
+}
+
+/**
+ * Saves a new routine version. Exercise ids must be global catalog entries or the user's own.
+ *
+ * `baseVersion` (the site editor): the version the client edited, 0 when it had none. The save then writes exactly
+ * `baseVersion + 1`, so it is rejected (StaleRoutineError) when another save landed in between, and a retry of an edit
+ * that was already saved fails on the unique (user_id, version) instead of recording its removals twice. The version
+ * is the edit's identity: two different edits may both remove "the 2nd set". Without it (the bot's onboarding) the
+ * save goes on top of the latest version.
+ */
+export async function saveRoutine(userId: string, days: RoutineInput, opts: { baseVersion?: number } = {}) {
   if (days.length === 0 || days.length > DAY_LETTERS.length) throw new Error("A rotina precisa ter de 1 a 5 treinos.");
 
   const ids = [...new Set(days.flatMap((d) => d.exercises.map((e) => e.exerciseId)))];
@@ -93,6 +109,9 @@ export async function saveRoutine(userId: string, days: RoutineInput) {
     .where(eq(routines.userId, userId))
     .orderBy(desc(routines.version))
     .limit(1);
+  const { baseVersion } = opts;
+  if (baseVersion !== undefined && (last?.version ?? 0) !== baseVersion) throw new StaleRoutineError();
+  const version = (last?.version ?? 0) + 1;
   const routineId = crypto.randomUUID();
   const dayRows = days.map((d, i) => ({
     id: crypto.randomUUID(),
@@ -111,17 +130,29 @@ export async function saveRoutine(userId: string, days: RoutineInput) {
     })),
   );
 
-  const removalRows = days.flatMap((d) => d.exercises.flatMap((e) => (e.removedPositions ?? []).map((position) => ({ userId, exerciseId: e.exerciseId, position }))));
+  // Removals are exercise-wide: targets belong to the exercise, not to a day. The editor gives every occurrence of an
+  // exercise the same removal list (removeSetEverywhere), so it is recorded once, from the first occurrence that has
+  // one. Repeated positions in it are separate removals ("the 2nd set", twice) and are all kept, in order.
+  const removalsByExercise = new Map<string, number[]>();
+  for (const e of days.flatMap((d) => d.exercises)) {
+    if (e.removedPositions?.length && !removalsByExercise.has(e.exerciseId)) removalsByExercise.set(e.exerciseId, e.removedPositions);
+  }
+  const removalRows = [...removalsByExercise].flatMap(([exerciseId, positions]) => positions.map((position) => ({ userId, exerciseId, position })));
 
   // neon-http batches run as one transaction; the unique (user_id, version) guards concurrent saves, so a save that
   // loses that race records no removal either. Removals are inserted in order: their ids keep it.
-  await db.batch([
-    db.insert(routines).values({ id: routineId, userId, version: (last?.version ?? 0) + 1 }),
-    db.insert(routineDays).values(dayRows),
-    ...(exerciseRows.length ? [db.insert(routineExercises).values(exerciseRows)] : []),
-    ...(removalRows.length ? [db.insert(setPositionRemovals).values(removalRows)] : []),
-  ]);
-  return { routineId, removedFrom: [...new Set(removalRows.map((r) => r.exerciseId))] };
+  try {
+    await db.batch([
+      db.insert(routines).values({ id: routineId, userId, version }),
+      db.insert(routineDays).values(dayRows),
+      ...(exerciseRows.length ? [db.insert(routineExercises).values(exerciseRows)] : []),
+      ...(removalRows.length ? [db.insert(setPositionRemovals).values(removalRows)] : []),
+    ]);
+  } catch (err) {
+    if (baseVersion !== undefined && isUniqueViolation(err)) throw new StaleRoutineError();
+    throw err;
+  }
+  return { routineId, version, removedFrom: [...removalsByExercise.keys()] };
 }
 
 /** Global catalog plus the user's custom exercises. */

@@ -149,6 +149,7 @@ async function buildUserData(user: Awaited<ReturnType<typeof currentAppUser>>) {
     timeZone,
     sessions: workoutSessions,
     routine: routineDaysView,
+    routineVersion: routine?.version ?? 0,
     nextLetter: (next?.letter ?? "A") as DayLetter,
     settings,
   };

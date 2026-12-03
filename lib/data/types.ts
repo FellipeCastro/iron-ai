@@ -12,7 +12,8 @@ export type RoutineExercise = ExerciseRef & { plannedSets: number; targets: SetT
 
 export type RoutineDay = { letter: DayLetter; title: string; exercises: RoutineExercise[] };
 
-export type Routine = { days: RoutineDay[]; nextLetter: DayLetter };
+/** `version`: the saved routine version these days come from (0 = none yet). */
+export type Routine = { days: RoutineDay[]; nextLetter: DayLetter; version: number };
 
 export type LoggedSet = {
   id: string;
