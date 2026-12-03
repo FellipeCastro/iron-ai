@@ -15,7 +15,7 @@ import { CheckoutInProgressError, createCheckoutUrl, createPortalUrl, usableChec
 import { IdempotencyInProgressError, IdempotencyKeyReusedError, runOnce } from "@/lib/idempotency";
 import { userHasAccess } from "@/lib/services/access";
 import { createLinkToken, unlinkTelegram, updateSettings } from "@/lib/services/users";
-import { addSetToSession, deleteExerciseFromSession, deleteSessionById, deleteSetById, editSetById, setSessionDuration } from "@/lib/services/workout";
+import { addSetToSession, deleteExerciseFromSession, deleteSessionById, deleteSetById, editSetById, rebuildTargets, setSessionDuration } from "@/lib/services/workout";
 
 // Server Actions for the (app) pages. Each one resolves the signed-in user itself (they are reachable
 // by direct POST) and validates its input with Zod. Changes that alter what the bot does (routine, reminders,
@@ -56,6 +56,8 @@ const RoutineInput = z
             plannedSets: z.number().int().min(1).max(MAX_PLANNED_SETS),
             // Only sent when the user edited the name.
             name: z.string().trim().min(1).max(80).optional(),
+            // Sets deleted from this exercise in this edit, in order (see saveRoutine).
+            removedPositions: z.array(z.number().int().min(1).max(MAX_PLANNED_SETS)).max(MAX_PLANNED_SETS).optional(),
           }),
         )
         .max(20),
@@ -74,15 +76,29 @@ export async function saveRoutineAction(input: z.input<typeof RoutineInput>): Pr
     const parsed = RoutineInput.safeParse(input);
     if (!parsed.success) return fail("Treinos inválidos. Confira os treinos e tente de novo.");
     const renamed: RenamedExercises = {};
+    let removedCount = 0;
     try {
       for (const e of parsed.data.flatMap((d) => d.exercises)) {
         if (e.name && !renamed[e.id]) renamed[e.id] = await runAsUser(user.id, () => renameExerciseForUser(user.id, e.id, e.name!));
       }
       const days = parsed.data.map((d, i) => ({
         title: d.title || `Treino ${DAY_LETTERS[i]}`,
-        exercises: d.exercises.map((e) => ({ exerciseId: renamed[e.id]?.id ?? e.id, plannedSets: e.plannedSets })),
+        exercises: d.exercises.map((e) => ({
+          exerciseId: renamed[e.id]?.id ?? e.id,
+          plannedSets: e.plannedSets,
+          // A renamed exercise may now be a fresh copy with no history: nothing to renumber there.
+          ...(renamed[e.id] && renamed[e.id].id !== e.id ? {} : { removedPositions: e.removedPositions }),
+        })),
       }));
-      await runAsUser(user.id, () => saveRoutine(user.id, days));
+      const { removedFrom } = await runAsUser(user.id, () => saveRoutine(user.id, days));
+      removedCount = removedFrom.length;
+      // The removals are saved: a failed rebuild must not fail the save (a retry would remove the sets twice). The
+      // next rebuild of those exercises (any logged or edited set) applies them.
+      try {
+        await runAsUser(user.id, () => rebuildTargets(user, removedFrom));
+      } catch (err) {
+        Sentry.logger.warn("Target rebuild after set removal failed", { user_id: user.id, error_type: err instanceof Error ? err.name : typeof err });
+      }
     } catch (err) {
       Sentry.logger.warn("Routine save rejected", { user_id: user.id, error_type: err instanceof Error ? err.name : typeof err });
       return fail(err instanceof Error ? err.message : "Não foi possível salvar os treinos.");
@@ -92,6 +108,7 @@ export async function saveRoutineAction(input: z.input<typeof RoutineInput>): Pr
       day_count: parsed.data.length,
       exercise_count: parsed.data.reduce((sum, d) => sum + d.exercises.length, 0),
       renamed_count: Object.keys(renamed).length,
+      sets_removed_from: removedCount,
       source: "web",
     });
     refresh();

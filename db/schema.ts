@@ -2,6 +2,7 @@ import { relations, sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  check,
   date,
   index,
   integer,
@@ -362,6 +363,25 @@ export const setTargets = pgTable(
       .$onUpdate(() => new Date()),
   },
   (t) => [primaryKey({ columns: [t.userId, t.exerciseId, t.setPosition] })],
+).enableRLS();
+
+// A set the user deleted from an exercise's plan ("remove the 2nd set"). Sets are never rewritten: target rebuilds
+// read sessions started before `created_at` with the removed position dropped and the later ones moved up.
+// Append-only; `id` gives the order in which removals were made.
+export const setPositionRemovals = pgTable(
+  "set_position_removals",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    exerciseId: uuid("exercise_id")
+      .notNull()
+      .references(() => exercises.id, { onDelete: "cascade" }),
+    position: smallint("position").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("set_position_removals_user_exercise_idx").on(t.userId, t.exerciseId), check("set_position_removals_position_check", sql`${t.position} >= 1`)],
 ).enableRLS();
 
 // ---------- Telegram messages & operational ----------

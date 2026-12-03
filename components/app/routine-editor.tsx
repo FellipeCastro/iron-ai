@@ -6,7 +6,7 @@ import { useMemo, useState, useTransition } from "react";
 import { saveRoutineAction } from "@/app/(app)/actions";
 import type { DayLetter, ExerciseRef, Routine, RoutineDay } from "@/lib/data/types";
 import { MUSCLE_LABEL, formatKg } from "@/lib/format";
-import { applyRenamed, clampSets, isDirty, nextFreeLetter, removeDayAndReletter, routineSavePayload, searchExcluding } from "@/lib/routine-editor";
+import { applyRenamed, clampSets, isDirty, nextFreeLetter, removeDayAndReletter, removeSet, routineSavePayload, searchExcluding, withoutRemovals } from "@/lib/routine-editor";
 import { DAY_LETTERS, MAX_PLANNED_SETS } from "@/lib/routine-rules";
 import { ExerciseSearch } from "./exercise-search";
 import { IconButton } from "./icon-button";
@@ -78,6 +78,14 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
     }));
   }
 
+  /** Deletes one set of an exercise: the later sets move up with their targets, from the next workout on. */
+  function deleteSet(index: number, set: number) {
+    updateDay((d) => ({
+      ...d,
+      exercises: d.exercises.map((e, i) => (i === index ? removeSet(e, set) : e)),
+    }));
+  }
+
   function addExercise(ref: ExerciseRef) {
     updateDay((d) => ({
       ...d,
@@ -103,7 +111,7 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
     startTransition(async () => {
       const result = await saveRoutineAction(routineSavePayload(days, saved));
       if (!result.ok) return showToast(result.error);
-      const next = applyRenamed(days, result.data);
+      const next = withoutRemovals(applyRenamed(days, result.data));
       setDays(next);
       setSaved(next);
       showToast("Treinos salvos");
@@ -256,13 +264,26 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
                           </div>
                         </div>
 
-                        <div className="mt-3 flex flex-col items-start gap-2 sm:pl-9">
+                        <div className="mt-3 flex flex-col items-start gap-1 sm:pl-9">
                           {Array.from({ length: e.plannedSets }, (_, s) => {
-                            const t = e.targets[s];
+                            const t = e.targets.find((x) => x.position === s + 1);
                             return (
-                              <Badge key={s} tone={t ? "neutral" : "blue"}>
-                                {s + 1}ª série · {t ? `${t.reps} reps × ${formatKg(t.weight)}` : "meta a definir"}
-                              </Badge>
+                              <div key={s} className="flex items-center gap-1">
+                                <Badge tone={t ? "neutral" : "blue"}>
+                                  {s + 1}ª série · {t ? `${t.reps} reps × ${formatKg(t.weight)}` : "meta a definir"}
+                                </Badge>
+                                {e.plannedSets > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => deleteSet(i, s)}
+                                    aria-label={`Remover a ${s + 1}ª série de ${e.name}`}
+                                    title="Remover série"
+                                    className="flex size-7 items-center justify-center rounded-full text-[#be123c] hover:bg-[#f3f4f6]"
+                                  >
+                                    <TrashIcon className="size-3.5" />
+                                  </button>
+                                )}
+                              </div>
                             );
                           })}
                         </div>

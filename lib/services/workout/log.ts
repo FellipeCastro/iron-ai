@@ -1,11 +1,22 @@
 import { and, asc, eq, inArray, isNull, notInArray, sql, type SQL } from "drizzle-orm";
-import { db, exercises, sessions, setEntries, setTargets } from "@/db/client";
-import { computeTargets, type Load } from "@/lib/engine/progression";
+import { db, exercises, sessions, setEntries, setPositionRemovals, setTargets } from "@/db/client";
+import { computeTargets, renumberForRemovals, type Load, type PositionRemoval } from "@/lib/engine/progression";
 import type { ReportSet } from "@/lib/engine/reports";
 
 // Reading the valid set log and rebuilding targets from it. Used by every other module of the workout service.
 
-export type LogRow = ReportSet & { id: string; supersedesId: string | null };
+export type LogRow = ReportSet & { id: string; supersedesId: string | null; sessionStartedAt: Date };
+
+/** Set positions the user deleted from these exercises' plans, in the order they were made. */
+export async function loadRemovals(userId: string, exerciseIds: string[]): Promise<(PositionRemoval & { id: number })[]> {
+  if (!exerciseIds.length) return [];
+  const rows = await db
+    .select()
+    .from(setPositionRemovals)
+    .where(and(eq(setPositionRemovals.userId, userId), inArray(setPositionRemovals.exerciseId, exerciseIds)))
+    .orderBy(asc(setPositionRemovals.id));
+  return rows.map((r) => ({ id: r.id, exerciseId: r.exerciseId, position: r.position, at: r.createdAt }));
+}
 
 /** Every valid (non-voided) set of the user, chronological. Optionally limited to some exercises. */
 export async function loadLog(userId: string, filter?: { exerciseIds?: string[]; sessionId?: string; setId?: string }): Promise<LogRow[]> {
@@ -27,6 +38,7 @@ export async function loadLog(userId: string, filter?: { exerciseIds?: string[];
       isExtra: setEntries.isExtra,
       supersedesId: setEntries.supersedesId,
       createdAt: setEntries.createdAt,
+      sessionStartedAt: sessions.startedAt,
     })
     .from(setEntries)
     .innerJoin(sessions, eq(sessions.id, setEntries.sessionId))
@@ -48,19 +60,35 @@ export async function loadTargets(userId: string, exerciseIds?: string[]) {
   return byExercise;
 }
 
-/** Identity of an exercise's valid history: its valid-set ids (a correction voids one id and adds another). */
-const fingerprint = (log: LogRow[]) =>
+type Removal = PositionRemoval & { id: number };
+
+/**
+ * Identity of an exercise's history: its valid-set ids (a correction voids one id and adds another), then the ids of
+ * its set removals (each one renumbers the older sessions).
+ */
+const fingerprint = (log: LogRow[], removals: Removal[]) =>
   log
     .map((s) => s.id)
     .sort()
+    .join(",") +
+  "|" +
+  removals
+    .map((r) => r.id)
+    .sort((a, b) => a - b)
     .join(",");
 
 /** The same fingerprint computed by the database, at the moment the statement runs. uuid order = lowercase hex order. */
 const liveFingerprint = (userId: string, exerciseId: string) => sql`(
-  select coalesce(string_agg(se.id::text, ',' order by se.id), '')
-  from set_entries se join sessions s on s.id = se.session_id
-  where s.user_id = ${userId} and se.exercise_id = ${exerciseId} and se.voided_at is null
+  (select coalesce(string_agg(se.id::text, ',' order by se.id), '')
+    from set_entries se join sessions s on s.id = se.session_id
+    where s.user_id = ${userId} and se.exercise_id = ${exerciseId} and se.voided_at is null)
+  || '|' ||
+  (select coalesce(string_agg(r.id::text, ',' order by r.id), '')
+    from set_position_removals r
+    where r.user_id = ${userId} and r.exercise_id = ${exerciseId})
 )`;
+
+const ofExercise = <T extends { exerciseId: string }>(rows: T[], exerciseId: string) => rows.filter((r) => r.exerciseId === exerciseId);
 
 /**
  * Rebuilds `set_targets` for the given exercises from the full valid log. Called after every write, so a
@@ -71,29 +99,32 @@ const liveFingerprint = (userId: string, exerciseId: string) => sql`(
  * snapshot's fingerprint (a stale rebuild writes nothing), and the history is re-read afterwards: if it moved, the
  * rebuild reruns from the fresh log. The competing writer rebuilds after its own commit, so whichever rebuild lands
  * last was derived from the latest history. Throws if it never settles, so callers do not treat the work as finished.
+ * Set removals are part of the history: they are read here and guarded the same way.
  */
 export async function recomputeTargets(userId: string, incrementKg: number, log: LogRow[], exerciseIds: string[]) {
   let snapshot = log;
+  let removals = await loadRemovals(userId, exerciseIds);
   for (let attempt = 0; attempt < 5; attempt++) {
-    const result = await writeTargets(userId, incrementKg, snapshot, exerciseIds);
-    const fresh = await loadLog(userId, { exerciseIds });
-    if (exerciseIds.every((id) => fingerprint(fresh.filter((s) => s.exerciseId === id)) === fingerprint(snapshot.filter((s) => s.exerciseId === id)))) {
-      return result;
-    }
+    const result = await writeTargets(userId, incrementKg, snapshot, removals, exerciseIds);
+    const [fresh, freshRemovals] = await Promise.all([loadLog(userId, { exerciseIds }), loadRemovals(userId, exerciseIds)]);
+    const same = (id: string) => fingerprint(ofExercise(fresh, id), ofExercise(freshRemovals, id)) === fingerprint(ofExercise(snapshot, id), ofExercise(removals, id));
+    if (exerciseIds.every(same)) return result;
     snapshot = fresh;
+    removals = freshRemovals;
   }
   throw new Error("Could not rebuild targets: history kept changing");
 }
 
-async function writeTargets(userId: string, incrementKg: number, log: LogRow[], exerciseIds: string[]) {
+async function writeTargets(userId: string, incrementKg: number, log: LogRow[], removals: Removal[], exerciseIds: string[]) {
   const result = new Map<string, Map<number, Load>>();
   const writes = [];
   for (const exerciseId of exerciseIds) {
-    const history = log.filter((s) => s.exerciseId === exerciseId);
-    const targets = computeTargets(history, incrementKg);
+    const history = ofExercise(log, exerciseId);
+    const own = ofExercise(removals, exerciseId);
+    const targets = computeTargets(renumberForRemovals(history, own), incrementKg);
     result.set(exerciseId, targets);
     // Both statements only apply while the history is still the one the targets were derived from.
-    const current = sql`${liveFingerprint(userId, exerciseId)} = ${fingerprint(history)}`;
+    const current = sql`${liveFingerprint(userId, exerciseId)} = ${fingerprint(history, own)}`;
     // Upsert instead of delete + insert: two concurrent writes for the same user would otherwise collide on the
     // primary key AFTER their sets were committed, and the retry of the failed run would log the sets twice.
     const stale = and(eq(setTargets.userId, userId), eq(setTargets.exerciseId, exerciseId), current);

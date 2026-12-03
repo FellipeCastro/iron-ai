@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advance, computeTargets, hitTarget, nextTarget, roundKg, targetChanges } from "@/lib/engine/progression";
+import { advance, computeTargets, hitTarget, nextTarget, renumberForRemovals, roundKg, targetChanges } from "@/lib/engine/progression";
 
 const set = (setPosition: number, weight: number, reps: number, isExtra = false) => ({ setPosition, weight, reps, isExtra });
 
@@ -115,5 +115,54 @@ describe("targetChanges", () => {
   it("follows the order of exerciseIds and skips exercises not listed", () => {
     const log = [s("supino", "a", 1, 50, 10), s("rosca", "a", 1, 10, 12), s("remada", "a", 1, 40, 10)];
     expect(targetChanges(log, "a", ["rosca", "supino"], 2.5).map((c) => c.exerciseId)).toEqual(["rosca", "supino"]);
+  });
+});
+
+describe("renumberForRemovals", () => {
+  const day = (d: number) => new Date(Date.UTC(2026, 0, d));
+  const logged = (setPosition: number, reps: number, started: number, exerciseId = "puxada") => ({
+    exerciseId,
+    sessionStartedAt: day(started),
+    setPosition,
+    weight: 50,
+    reps,
+    isExtra: false,
+  });
+  const removal = (position: number, at: number, exerciseId = "puxada") => ({ exerciseId, position, at: day(at) });
+
+  it("older sessions: the removed position stops counting and the later ones move up", () => {
+    const log = [logged(1, 6, 1), logged(2, 7, 1), logged(3, 8, 1)];
+    const t = computeTargets(renumberForRemovals(log, [removal(2, 5)]), 2.5);
+    expect([...t].map(([p, x]) => [p, x.reps])).toEqual([
+      [1, 6],
+      [2, 8],
+    ]);
+  });
+
+  it("sessions started after the removal already use the new numbering", () => {
+    const log = [logged(2, 9, 6)];
+    expect(renumberForRemovals(log, [removal(2, 5)])[0]).toBe(log[0]);
+  });
+
+  it("removals apply in order, each on the numbering left by the previous ones", () => {
+    // Plan 1..4; remove the 2nd (4→3 sets), then the 2nd again (the original 3rd): only the 1st and the 4th stay.
+    const log = [1, 2, 3, 4].map((p) => logged(p, 5 + p, 1));
+    const out = renumberForRemovals(log, [removal(2, 5), removal(2, 6)]);
+    expect(out.map((s) => [s.setPosition, s.isExtra])).toEqual([
+      [1, false],
+      [2, true],
+      [3, true],
+      [2, false],
+    ]);
+  });
+
+  it("ignores other exercises' removals and extra sets, without rewriting the log", () => {
+    const log = [logged(3, 8, 1), { ...logged(4, 8, 1), isExtra: true }];
+    const snapshot = structuredClone(log);
+    const out = renumberForRemovals(log, [removal(1, 5, "supino")]);
+    expect(out[0]).toBe(log[0]);
+    expect(out[1]).toBe(log[1]);
+    expect(renumberForRemovals(log, [removal(2, 5)])[0].setPosition).toBe(2);
+    expect(log).toEqual(snapshot);
   });
 });

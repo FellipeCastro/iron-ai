@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RoutineDay } from "@/lib/data/types";
-import { applyRenamed, clampSets, isDirty, nextFreeLetter, removeDayAndReletter, routineSavePayload, searchExcluding } from "@/lib/routine-editor";
+import { applyRenamed, clampSets, isDirty, nextFreeLetter, removeDayAndReletter, removeSet, routineSavePayload, searchExcluding, withoutRemovals } from "@/lib/routine-editor";
 
 const ex = (id: string, name: string, plannedSets = 3) => ({ id, name, muscleGroup: "peito" as const, plannedSets, targets: [] });
 const day = (letter: RoutineDay["letter"], title: string, exercises: RoutineDay["exercises"] = []): RoutineDay => ({ letter, title, exercises });
@@ -59,5 +59,25 @@ describe("routine editor rules", () => {
     const next = applyRenamed(days, { "1": { id: "9", name: "Supino meu" } });
     expect(next[0].exercises[0]).toEqual({ ...withTargets, id: "9", name: "Supino meu", targets: [] });
     expect(next[0].exercises[1]).toBe(days[0].exercises[1]);
+  });
+
+  it("removeSet drops that set, moves the later targets up and remembers the removal for the save", () => {
+    const targets = [6, 7, 8].map((reps, i) => ({ position: i + 1, weight: 50, reps }));
+    const once = removeSet({ ...ex("1", "Puxada"), targets }, 1);
+    expect(once).toMatchObject({
+      plannedSets: 2,
+      targets: [
+        { position: 1, reps: 6 },
+        { position: 2, reps: 8 },
+      ],
+      removedPositions: [2],
+    });
+    expect(removeSet(once, 0).removedPositions).toEqual([2, 1]);
+    const single = ex("2", "Rosca", 1);
+    expect(removeSet(single, 0)).toBe(single);
+
+    const days = [day("A", "Pull", [once])];
+    expect(routineSavePayload(days, days)[0].exercises[0]).toEqual({ id: "1", plannedSets: 2, removedPositions: [2] });
+    expect(withoutRemovals(days)[0].exercises[0]).not.toHaveProperty("removedPositions");
   });
 });

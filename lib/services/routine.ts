@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
-import { db, exercises, routineDays, routineExercises, routines, type MuscleGroup } from "@/db/client";
+import { db, exercises, routineDays, routineExercises, routines, setPositionRemovals, type MuscleGroup } from "@/db/client";
 import { isUniqueViolation } from "@/lib/db-errors";
 import type { PlanDay } from "@/lib/engine/session";
 import { DAY_LETTERS, MAX_PLANNED_SETS } from "@/lib/routine-rules";
@@ -67,7 +67,12 @@ export async function loadDay(dayId: string) {
   return day ?? null;
 }
 
-export type RoutineInput = { title: string; exercises: { exerciseId: string; plannedSets: number }[] }[];
+/**
+ * `removedPositions`: sets the user deleted from that exercise ("the 2nd set"), in the order they were deleted, each
+ * numbered as the plan was right before it. They only change how targets are numbered from now on: the logged sets
+ * stay as they are. The caller rebuilds the targets of the returned `removedFrom` exercises after saving.
+ */
+export type RoutineInput = { title: string; exercises: { exerciseId: string; plannedSets: number; removedPositions?: number[] }[] }[];
 
 /** Saves a new routine version. Exercise ids must be global catalog entries or the user's own. */
 export async function saveRoutine(userId: string, days: RoutineInput) {
@@ -106,13 +111,17 @@ export async function saveRoutine(userId: string, days: RoutineInput) {
     })),
   );
 
-  // neon-http batches run as one transaction; the unique (user_id, version) guards concurrent saves.
+  const removalRows = days.flatMap((d) => d.exercises.flatMap((e) => (e.removedPositions ?? []).map((position) => ({ userId, exerciseId: e.exerciseId, position }))));
+
+  // neon-http batches run as one transaction; the unique (user_id, version) guards concurrent saves, so a save that
+  // loses that race records no removal either. Removals are inserted in order: their ids keep it.
   await db.batch([
     db.insert(routines).values({ id: routineId, userId, version: (last?.version ?? 0) + 1 }),
     db.insert(routineDays).values(dayRows),
     ...(exerciseRows.length ? [db.insert(routineExercises).values(exerciseRows)] : []),
+    ...(removalRows.length ? [db.insert(setPositionRemovals).values(removalRows)] : []),
   ]);
-  return routineId;
+  return { routineId, removedFrom: [...new Set(removalRows.map((r) => r.exerciseId))] };
 }
 
 /** Global catalog plus the user's custom exercises. */

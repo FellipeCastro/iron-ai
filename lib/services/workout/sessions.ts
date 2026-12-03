@@ -1,10 +1,10 @@
 import { and, desc, eq, isNull, notExists, sql } from "drizzle-orm";
 import { db, routineDays, sessions, setEntries, type Session, type User } from "@/db/client";
-import { targetChanges } from "@/lib/engine/progression";
+import { renumberForRemovals, targetChanges } from "@/lib/engine/progression";
 import { sessionSummary } from "@/lib/engine/reports";
 import { nextDay } from "@/lib/engine/session";
 import { loadDay, type Routine } from "../routine";
-import { loadLog } from "./log";
+import { loadLog, loadRemovals } from "./log";
 
 // Sessions: open/rotation lookups, closing (with the summary data) and the duration the user confirms.
 
@@ -77,7 +77,8 @@ export async function closeSession(user: User, sessionId: string, reason: CloseR
 
   const exerciseIds = [...new Set(sessionSets.map((s) => s.exerciseId))];
   const log = await loadLog(user.id, { exerciseIds });
-  const changes = targetChanges(log, sessionId, exerciseIds, user.weightIncrementKg);
+  // Targets are numbered by the current plan: older sessions are read without the set positions removed since.
+  const changes = targetChanges(renumberForRemovals(log, await loadRemovals(user.id, exerciseIds)), sessionId, exerciseIds, user.weightIncrementKg);
 
   const day = closed.dayId ? await loadDay(closed.dayId) : null;
   return {

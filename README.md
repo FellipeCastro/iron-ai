@@ -217,7 +217,7 @@ Além do **Node.js** (20 ou mais recente) e do **Git**, o ambiente local usa dua
       npm run dev
 
       # Terminal 2 — worker do Trigger.dev (executa as tasks em ./trigger)
-      npx trigger.dev@latest dev
+      npx trigger.dev@4.9.0 dev
 
       # Terminal 3 — túnel público para os webhooks do Clerk e do Telegram
       ngrok http 3000 --url=https://<seu-dominio>.ngrok-free.app   # ou só `ngrok http 3000`

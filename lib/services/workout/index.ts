@@ -22,4 +22,4 @@ export { applyCorrection, correctSet, deleteSet, type SetSelector } from "./corr
 
 export { exerciseSets, rewriteExerciseSets, type ExerciseSet } from "./rewrite";
 
-export { addSetToSession, deleteExerciseFromSession, deleteSessionById, deleteSetById, editSetById } from "./site-edits";
+export { addSetToSession, deleteExerciseFromSession, deleteSessionById, deleteSetById, editSetById, rebuildTargets } from "./site-edits";

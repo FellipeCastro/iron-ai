@@ -46,6 +46,7 @@ describe("role app_runtime", () => {
     sessions: "SIUD",
     set_entries: "SIUD",
     set_targets: "SIUD",
+    set_position_removals: "SI",
   };
 
   it("tem em cada tabela só os privilégios que as policies usam (sem grants herdados)", async () => {
