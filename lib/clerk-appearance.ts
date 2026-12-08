@@ -5,6 +5,8 @@ type Appearance = NonNullable<ComponentProps<typeof ClerkProvider>["appearance"]
 
 // Visual identity of the landing page applied to every Clerk component.
 // Tailwind classes win over Clerk's styles because of the `clerk` layer declared in globals.css.
+// Colors stay as literal hex here, not design tokens: Clerk sets its own `--accent` and `--border` CSS variables
+// (#111) on its elements, so `var(--border)` or `bg-accent` would resolve to Clerk's values inside these components.
 export const clerkAppearance: Appearance = {
   cssLayerName: "clerk",
   variables: {

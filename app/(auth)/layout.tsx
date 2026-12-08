@@ -11,7 +11,7 @@ export const metadata: Metadata = { robots: { index: false, follow: true } };
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid min-h-dvh flex-1 text-[#111] lg:grid-cols-[1fr_minmax(0,620px)]">
+    <div className="grid min-h-dvh flex-1 text-foreground lg:grid-cols-[1fr_minmax(0,620px)]">
       {/* Form */}
       <div className="flex flex-col bg-[linear-gradient(180deg,#ffffff_0%,#fffff6_60%,#f7fbf7_100%)]">
         <header className="flex h-20 items-center justify-between px-6 lg:px-12">
@@ -24,7 +24,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       </div>
 
       {/* Showcase */}
-      <aside className="relative hidden overflow-hidden bg-[#1e1a24] px-14 pt-20 text-white lg:flex lg:flex-col">
+      <aside className="relative hidden overflow-hidden bg-surface-dark px-14 pt-20 text-white lg:flex lg:flex-col">
         <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-[14px] font-medium">
           <StarIcon className="size-4" /> Direto no Telegram
         </div>
@@ -33,7 +33,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <br />
           começa aqui 💪
         </h2>
-        <ul className="mt-6 flex flex-col gap-3 text-[16px] text-[#d4d4d8]">
+        <ul className="mt-6 flex flex-col gap-3 text-[16px] text-line">
           {highlights.map((item) => (
             <li key={item} className="flex items-center gap-3">
               <span className="size-1.5 rounded-full bg-[#2AABEE]" />

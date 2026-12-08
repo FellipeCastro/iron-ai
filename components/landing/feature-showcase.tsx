@@ -108,12 +108,12 @@ export function FeatureShowcase() {
               onClick={() => goTo(i)}
               className={`rounded-2xl border text-left transition-all ${
                 isActive
-                  ? "mx-[14px] border-[#e5e7eb] bg-white px-6 py-[30px] lg:mx-0 lg:border-[#1e1a24] lg:bg-[#f3f4f6] lg:px-[26px]"
-                  : "mx-[14px] border-[#e5e7eb] bg-white px-6 py-[30px] hover:border-[#c8cad0]"
+                  ? "mx-[14px] border-border bg-white px-6 py-[30px] lg:mx-0 lg:border-surface-dark lg:bg-secondary lg:px-[26px]"
+                  : "mx-[14px] border-border bg-white px-6 py-[30px] hover:border-[#c8cad0]"
               }`}
             >
-              <h3 className="text-[20px] font-semibold text-[#111]">{feature.title}</h3>
-              <p className="mt-3 text-[16px] leading-[25px] text-[#5b5b66]">{feature.description}</p>
+              <h3 className="text-[20px] font-semibold text-foreground">{feature.title}</h3>
+              <p className="mt-3 text-[16px] leading-[25px] text-muted-foreground">{feature.description}</p>
             </button>
           );
         })}

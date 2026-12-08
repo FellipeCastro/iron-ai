@@ -87,8 +87,12 @@ describe("assertNotCiDatabase", () => {
     expect(() => assertNotCiDatabase({ DATABASE_URL: url(TEST_HOST), CI_TEST_DB_HOST: CI_HOST }, false)).not.toThrow();
   });
 
-  it("aceita no próprio CI e quando CI_TEST_DB_HOST não está declarado", () => {
+  it("aceita no próprio CI, mesmo sem CI_TEST_DB_HOST", () => {
     expect(() => assertNotCiDatabase({ DATABASE_URL: url(CI_HOST), CI_TEST_DB_HOST: CI_HOST }, true)).not.toThrow();
-    expect(() => assertNotCiDatabase({ DATABASE_URL: url(CI_HOST) }, false)).not.toThrow();
+    expect(() => assertNotCiDatabase({ DATABASE_URL: url(CI_HOST) }, true)).not.toThrow();
+  });
+
+  it("recusa, fora do CI, quando CI_TEST_DB_HOST não está declarado", () => {
+    expect(() => assertNotCiDatabase({ DATABASE_URL: url(TEST_HOST) }, false)).toThrow(/CI_TEST_DB_HOST ausente/);
   });
 });

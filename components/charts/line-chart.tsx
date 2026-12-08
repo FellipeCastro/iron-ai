@@ -67,7 +67,7 @@ export function LineChart({
   return (
     <div ref={ref} className="relative">
       {dual && (
-        <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] text-[#5b5b66]">
+        <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] text-muted-foreground">
           <span className="inline-flex items-center gap-2">
             <span className="h-[3px] w-4 rounded-full" style={{ background: CHART.series }} />
             {name ?? "Carga"}
@@ -141,7 +141,7 @@ export function LineChart({
       )}
       {current && active !== null && (
         <div
-          className={`pointer-events-none absolute z-10 rounded-[12px] bg-[#1e1a24] px-3 py-2 text-[12px] whitespace-nowrap text-white shadow-[0_6px_20px_rgba(0,0,0,0.18)] ${dual ? "top-8" : "top-0"}`}
+          className={`pointer-events-none absolute z-10 rounded-[12px] bg-surface-dark px-3 py-2 text-[12px] whitespace-nowrap text-white shadow-[0_6px_20px_rgba(0,0,0,0.18)] ${dual ? "top-8" : "top-0"}`}
           style={{
             left: x(active),
             transform: `translateX(${x(active) > width / 2 ? "calc(-100% - 12px)" : "12px"})`,

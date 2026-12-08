@@ -23,7 +23,7 @@ export default async function RoutinePage() {
         />
         <Link
           href={HISTORY_URL}
-          className="absolute top-0 right-0 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[14px] font-medium shadow-[0_8px_30px_rgba(0,0,0,0.04)] transition-colors hover:bg-[#f3f4f6] sm:px-5 sm:py-2.5 sm:text-[15px]"
+          className="absolute top-0 right-0 inline-flex items-center gap-2 rounded-full bg-card px-4 py-2 text-[14px] font-medium shadow-card transition-colors hover:bg-secondary sm:px-5 sm:py-2.5 sm:text-[15px]"
         >
           <CalendarIcon className="size-5" />
           Histórico

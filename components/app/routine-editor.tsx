@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useMemo, useState, useTransition } from "react";
@@ -19,13 +20,13 @@ import {
   withoutRemovals,
 } from "@/lib/routine-editor";
 import { DAY_LETTERS, MAX_PLANNED_SETS } from "@/lib/routine-rules";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ExerciseSearch } from "./exercise-search";
-import { IconButton } from "./icon-button";
 import { GripIcon, MinusIcon, PlusIcon, TrashIcon } from "./icons";
 import { NameField } from "./name-field";
 import { SortableRow } from "./sortable-row";
-import { useToast } from "./toast";
-import { Badge, Card, buttonPrimary, buttonSecondary } from "./ui";
+import { Badge, Card } from "./ui";
 
 export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog: ExerciseRef[] }) {
   // A new user starts with an empty "A" to fill in.
@@ -35,7 +36,6 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
   const [version, setVersion] = useState(initial.version);
   const [selected, setSelected] = useState<DayLetter>(initial.nextLetter);
   const [query, setQuery] = useState("");
-  const [toast, showToast] = useToast();
   const [saving, startTransition] = useTransition();
 
   const day = days.find((d) => d.letter === selected) ?? days[0];
@@ -121,12 +121,15 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
     startTransition(async () => {
       // The editor is disabled while this runs (fieldset below), so `days` is still the draft when it returns.
       const result = await saveRoutineAction(routineSavePayload(days, saved), { baseVersion: version });
-      if (!result.ok) return showToast(result.error);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
       const next = withoutRemovals(applyRenamed(days, result.data.renamed));
       setDays(next);
       setSaved(next);
       setVersion(result.data.version);
-      showToast("Treinos salvos");
+      toast.success("Treinos salvos");
     });
   }
 
@@ -134,25 +137,21 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
     <>
       {/* Locked while a save is pending: an edit made meanwhile would be overwritten by the saved draft. */}
       <fieldset disabled={saving} className="contents">
+      <Tabs value={day.letter} onValueChange={(v) => setSelected(v as DayLetter)} className="contents">
       {/* Rotation */}
       <Card className="mt-10">
         <div className="flex flex-col gap-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
           <div>
             <h2 className="text-[20px] font-bold">Rodízio</h2>
-            <p className="mt-1 text-[14px] text-[#5b5b66]">Os treinos seguem esta ordem, independente do dia da semana.</p>
+            <p className="mt-1 text-[14px] text-muted-foreground">Os treinos seguem esta ordem, independente do dia da semana.</p>
           </div>
-          <div className="flex items-center gap-1.5 pt-2 sm:gap-2" role="tablist" aria-label="Treinos">
+          <TabsList aria-label="Treinos" className="gap-1.5 bg-transparent p-0 pt-2 group-data-[orientation=horizontal]/tabs:h-auto sm:gap-2">
             {days.map((d, i) => (
               <div key={d.letter} className="flex items-center gap-1.5 sm:gap-2">
-                {i > 0 && <span className="text-[13px] text-[#c4c4cc] sm:text-[16px]">→</span>}
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={d.letter === day.letter}
-                  onClick={() => setSelected(d.letter)}
-                  className={`relative flex size-11 shrink-0 items-center justify-center rounded-2xl text-[18px] font-bold transition-colors sm:size-12 sm:text-[20px] ${
-                    d.letter === day.letter ? "bg-[#1e1a24] text-white" : "bg-[#f5f5f8] text-[#111] hover:bg-[#ececf1]"
-                  }`}
+                {i > 0 && <span className="text-[13px] text-[#c4c4cc] sm:text-[16px]" aria-hidden>→</span>}
+                <TabsTrigger
+                  value={d.letter}
+                  className="size-11 flex-none shrink-0 rounded-2xl bg-muted px-0 text-[18px] font-bold text-foreground hover:bg-[#ececf1] data-[state=active]:bg-surface-dark data-[state=active]:text-white group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none sm:size-12 sm:text-[20px]"
                 >
                   {d.letter}
                   {d.letter === initial.nextLetter && (
@@ -160,27 +159,31 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
                       próximo
                     </span>
                   )}
-                </button>
+                </TabsTrigger>
               </div>
             ))}
             {days.length < DAY_LETTERS.length && (
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="icon"
                 onClick={addDay}
                 aria-label="Adicionar treino"
-                className="ml-1 flex size-11 shrink-0 items-center justify-center rounded-2xl border border-dashed sm:ml-2 sm:size-12 border-[#d4d4d8] text-[#5b5b66] hover:bg-[#f5f5f8]"
+                className="ml-1 rounded-2xl border-dashed border-line text-muted-foreground hover:bg-muted sm:ml-2 sm:size-12"
               >
                 <PlusIcon className="size-5" />
-              </button>
+              </Button>
             )}
-          </div>
+          </TabsList>
         </div>
       </Card>
 
-      {/* Selected day */}
+      {/* Selected day: one panel per tab; Radix renders only the active one. */}
+      {days.map((tab) => (
+      <TabsContent key={tab.letter} value={tab.letter}>
+      {tab.letter === day.letter && (
       <Card className="mt-6">
         <div className="flex flex-wrap items-center gap-4">
-          <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-[#1e1a24] text-[24px] font-bold text-white">
+          <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-surface-dark text-[24px] font-bold text-white">
             {day.letter}
           </span>
           <label className="min-w-0 flex-1">
@@ -188,13 +191,13 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
             <input
               value={day.title}
               onChange={(e) => updateDay((d) => ({ ...d, title: e.target.value }))}
-              className="w-full rounded-[12px] border border-transparent bg-transparent px-2 py-1 text-[24px] font-semibold outline-none hover:border-[#e5e7eb] focus:border-[#111]"
+              className="w-full rounded-[12px] border border-transparent bg-transparent px-2 py-1 text-[24px] font-semibold outline-none hover:border-border focus:border-foreground"
             />
           </label>
           {days.length > 1 && (
-            <button type="button" onClick={removeDay} className={`${buttonSecondary} h-10! px-4! text-[#be123c]`}>
+            <Button variant="outline" onClick={removeDay} className="h-10 px-4 text-danger hover:text-danger">
               <TrashIcon className="size-4" aria-hidden /> <span className="sr-only sm:not-sr-only">Remover treino</span>
-            </button>
+            </Button>
           )}
         </div>
 
@@ -202,7 +205,7 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
         <ExerciseSearch className="mt-6" query={query} onQueryChange={setQuery} results={results} onPick={addExercise} />
 
         {day.exercises.length === 0 ? (
-          <p className="mt-4 rounded-[20px] border border-dashed border-[#e5e7eb] px-6 py-10 text-center text-[15px] text-[#5b5b66]">
+          <p className="mt-4 rounded-[20px] border border-dashed border-border px-6 py-10 text-center text-[15px] text-muted-foreground">
             Nenhum exercício ainda. Busque acima para adicionar.
           </p>
         ) : (
@@ -215,16 +218,17 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
                       <>
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
                           <div className="flex min-w-0 basis-full items-start gap-2 sm:basis-0 sm:flex-1 sm:items-center sm:gap-4">
-                            <button
-                              type="button"
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
                               aria-label={`Arrastar ${e.name} para reordenar`}
                               title="Arraste para reordenar"
-                              className="flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-full text-[#8a8a94] hover:bg-[#f3f4f6] active:cursor-grabbing"
+                              className="cursor-grab touch-none text-subtle hover:text-subtle active:cursor-grabbing"
                               {...handle}
                             >
                               <GripIcon className="size-5" />
-                            </button>
-                            <span className="w-4 shrink-0 pt-1.5 text-center text-[15px] font-semibold text-[#8a8a94] sm:pt-0">{i + 1}</span>
+                            </Button>
+                            <span className="w-4 shrink-0 pt-1.5 text-center text-[15px] font-semibold text-subtle sm:pt-0">{i + 1}</span>
                             <div className="min-w-0 flex-1">
                               <label>
                                 <span className="sr-only">Nome do exercício</span>
@@ -235,37 +239,42 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
                                   onPick={(ref) => replaceExercise(i, ref)}
                                 />
                               </label>
-                              <p className="text-[13px] text-[#5b5b66]">{MUSCLE_LABEL[e.muscleGroup]}</p>
+                              <p className="text-[13px] text-muted-foreground">{MUSCLE_LABEL[e.muscleGroup]}</p>
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-1 rounded-full bg-[#f5f5f8] p-1 max-sm:ml-11" aria-label={`Séries de ${e.name}`}>
-                            <button
-                              type="button"
+                          <div className="flex items-center gap-1 rounded-full bg-muted p-1 max-sm:ml-11" aria-label={`Séries de ${e.name}`}>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
                               onClick={() => setSets(i, e.plannedSets - 1)}
                               disabled={e.plannedSets <= 1}
                               aria-label="Menos uma série"
-                              className="flex size-8 items-center justify-center rounded-full hover:bg-white disabled:opacity-30"
+                              className="size-8 hover:bg-white disabled:opacity-30"
                             >
                               <MinusIcon className="size-4" />
-                            </button>
+                            </Button>
                             <span className="w-16 text-center text-[14px] font-semibold">
                               {e.plannedSets} {e.plannedSets === 1 ? "série" : "séries"}
                             </span>
-                            <button
-                              type="button"
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
                               onClick={() => setSets(i, e.plannedSets + 1)}
                               disabled={e.plannedSets >= MAX_PLANNED_SETS}
                               aria-label="Mais uma série"
-                              className="flex size-8 items-center justify-center rounded-full hover:bg-white disabled:opacity-30"
+                              className="size-8 hover:bg-white disabled:opacity-30"
                             >
                               <PlusIcon className="size-4" />
-                            </button>
+                            </Button>
                           </div>
 
                           <div className="flex items-center gap-1 max-sm:ml-auto">
-                            <IconButton
-                              label={`Remover ${e.name}`}
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Remover ${e.name}`}
+                              title={`Remover ${e.name}`}
                               onClick={() =>
                                 updateDay((d) => ({
                                   ...d,
@@ -273,8 +282,8 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
                                 }))
                               }
                             >
-                              <TrashIcon className="size-4 text-[#be123c]" />
-                            </IconButton>
+                              <TrashIcon className="size-4 text-danger" />
+                            </Button>
                           </div>
                         </div>
 
@@ -287,15 +296,16 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
                                   {s + 1}ª série · {t ? `${t.reps} reps × ${formatKg(t.weight)}` : "meta a definir"}
                                 </Badge>
                                 {e.plannedSets > 1 && (
-                                  <button
-                                    type="button"
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-xs"
                                     onClick={() => deleteSet(i, s)}
                                     aria-label={`Remover a ${s + 1}ª série de ${e.name}`}
                                     title="Remover série"
-                                    className="flex size-7 items-center justify-center rounded-full text-[#be123c] hover:bg-[#f3f4f6]"
+                                    className="text-danger hover:bg-secondary hover:text-danger"
                                   >
                                     <TrashIcon className="size-3.5" />
-                                  </button>
+                                  </Button>
                                 )}
                               </div>
                             );
@@ -310,27 +320,30 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
           </DndContext>
         )}
 
-        <p className="mt-6 text-[13px] text-[#8a8a94]">
+        <p className="mt-6 text-[13px] text-subtle">
           As metas de cada série são atualizadas automaticamente: bateu a meta, +1 rep; chegou a 12, a carga sobe e as reps voltam para 6.
         </p>
       </Card>
+      )}
+      </TabsContent>
+      ))}
+      </Tabs>
       </fieldset>
 
       {/* Save bar */}
       {dirty && (
-        <div className="sticky bottom-24 z-20 lg:bottom-6 mt-6 flex flex-wrap items-center justify-between gap-4 rounded-full bg-[#1e1a24] py-3 pr-3 pl-6 text-white shadow-[0_10px_30px_rgba(0,0,0,0.25)]">
+        <div className="sticky bottom-24 z-20 lg:bottom-6 mt-6 flex flex-wrap items-center justify-between gap-4 rounded-full bg-surface-dark py-3 pr-3 pl-6 text-white shadow-[0_10px_30px_rgba(0,0,0,0.25)]">
           <span className="text-[15px] font-medium">Você tem alterações não salvas</span>
           <div className="flex gap-2">
-            <button type="button" onClick={() => setDays(saved)} disabled={saving} className="h-10 rounded-full px-5 text-[15px] font-medium hover:bg-white/10 disabled:opacity-50">
+            <Button variant="ghost" onClick={() => setDays(saved)} disabled={saving} className="h-10 px-5 text-white hover:bg-white/10 hover:text-white">
               Descartar
-            </button>
-            <button type="button" onClick={save} disabled={saving} className={`${buttonPrimary} h-10! bg-white text-[#111]!`}>
+            </Button>
+            <Button variant="inverse" onClick={save} disabled={saving} className="h-10">
               Salvar treinos
-            </button>
+            </Button>
           </div>
         </div>
       )}
-      {toast}
     </>
   );
 }

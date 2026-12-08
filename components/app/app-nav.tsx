@@ -27,7 +27,7 @@ function NavLinks({ pathname, className }: { pathname: string | null; className:
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={`rounded-full px-4 py-2 text-[15px] font-medium whitespace-nowrap transition-colors ${
-              active ? "bg-black text-white" : "text-[#3f3f46] hover:bg-[#f3f4f6]"
+              active ? "bg-primary text-primary-foreground" : "text-strong hover:bg-secondary"
             }`}
           >
             {item.label}
@@ -63,10 +63,10 @@ function TabLinks({ pathname }: { pathname: string | null }) {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={`flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
-                active ? "text-black" : "text-[#8a8a94] active:text-[#111]"
+                active ? "text-foreground" : "text-subtle active:text-foreground"
               }`}
             >
-              <span className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${active ? "bg-black text-white" : ""}`}>
+              <span className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${active ? "bg-primary text-primary-foreground" : ""}`}>
                 <Icon className="size-5" />
               </span>
               {item.label}
@@ -87,7 +87,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Navegação principal"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-[#ececec] bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-divider bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
     >
       <Suspense fallback={<TabLinks pathname={null} />}>
         <ActiveTabs />

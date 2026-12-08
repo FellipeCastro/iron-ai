@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { auth, currentUser } from "@clerk/nextjs/server";
-import { Badge, Card, CardTitle, DayBadge, PageHeader, StatTile, buttonPrimary } from "@/components/app/ui";
+import { Badge, Card, CardTitle, DayBadge, PageHeader, StatTile } from "@/components/app/ui";
+import { Button } from "@/components/ui/button";
 import { TelegramConnect } from "@/components/app/telegram-connect";
 import { LineChart } from "@/components/charts/line-chart";
 import { ArrowRightIcon, TelegramColorIcon } from "@/components/landing/icons";
@@ -40,12 +41,12 @@ export default async function DashboardPage() {
         <Link
           href={botUrl ?? SETTINGS_URL}
           {...(botUrl ? { target: "_blank", rel: "noreferrer" } : {})}
-          className="mt-5 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[14px] font-medium shadow-[0_8px_30px_rgba(0,0,0,0.04)] transition-opacity hover:opacity-80"
+          className="mt-5 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[14px] font-medium shadow-card transition-opacity hover:opacity-80"
         >
           <TelegramColorIcon className="size-5" />
           Telegram conectado
           {telegram.username?.startsWith("@") ? ` · ${telegram.username}` : ""}
-          <span className="text-[#5b5b66]">— abrir conversa</span>
+          <span className="text-muted-foreground">— abrir conversa</span>
           <ArrowRightIcon className="size-4" />
         </Link>
       ) : (
@@ -55,21 +56,23 @@ export default async function DashboardPage() {
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         {/* Next workout */}
         {!nextDay ? (
-          <section className="rounded-[28px] bg-[#1e1a24] p-6 text-white shadow-[0_10px_30px_rgba(0,0,0,0.12)] sm:p-8 lg:col-span-2">
+          <section className="rounded-card bg-surface-dark p-6 text-white shadow-[0_10px_30px_rgba(0,0,0,0.12)] sm:p-8 lg:col-span-2">
             <p className="text-[13px] font-medium tracking-[0.08em] text-white/60 uppercase">Primeiro passo</p>
             <h2 className="mt-2 text-[24px] font-semibold">Monte seus treinos</h2>
             <p className="mt-3 max-w-[520px] text-[15px] text-white/70">
               Escolha os treinos do rodízio (A, B, C…) e os exercícios de cada um. Você também pode mandar seus treinos direto no Telegram.
             </p>
-            <Link href={ROUTINE_URL} className={`${buttonPrimary} mt-6 bg-white text-[#111]!`}>
-              Montar treinos <ArrowRightIcon className="size-4" />
-            </Link>
+            <Button variant="inverse" className="mt-6" asChild>
+              <Link href={ROUTINE_URL}>
+                Montar treinos <ArrowRightIcon className="size-4" />
+              </Link>
+            </Button>
           </section>
         ) : (
-          <section className="rounded-[28px] bg-[#1e1a24] p-6 text-white shadow-[0_10px_30px_rgba(0,0,0,0.12)] sm:p-8 lg:col-span-2">
+          <section className="rounded-card bg-surface-dark p-6 text-white shadow-[0_10px_30px_rgba(0,0,0,0.12)] sm:p-8 lg:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-4">
-                <span className="flex size-14 items-center justify-center rounded-2xl bg-white text-[24px] font-bold text-[#1e1a24]">
+                <span className="flex size-14 items-center justify-center rounded-2xl bg-white text-[24px] font-bold text-surface-dark">
                   {nextDay.letter}
                 </span>
                 <div>
@@ -145,7 +148,7 @@ export default async function DashboardPage() {
                 <DayBadge letter={lastSession.letter} />
                 <div className="min-w-0">
                   <p className="truncate text-[16px] font-semibold">{lastSession.title}</p>
-                  <p className="text-[14px] text-[#5b5b66]">
+                  <p className="text-[14px] text-muted-foreground">
                     {formatRelativeDay(lastSession.startedAt, now, data.timeZone)} · {formatDuration(lastSession.startedAt, lastSession.endedAt)} ·{" "}
                     {lastSession.setCount} séries
                   </p>
@@ -157,7 +160,7 @@ export default async function DashboardPage() {
                 )}
               </div>
             ) : (
-              <p className="mt-4 text-[14px] text-[#5b5b66]">Nenhum treino registrado ainda.</p>
+              <p className="mt-4 text-[14px] text-muted-foreground">Nenhum treino registrado ainda.</p>
             )}
           </Card>
 
@@ -166,13 +169,13 @@ export default async function DashboardPage() {
             <ul className="mt-5 grid gap-3">
               {data.recentPrs.map((pr) => (
                 <li key={pr.id}>
-                  <Link href={exerciseUrl(pr.id)} className="flex items-center gap-3 rounded-[14px] px-1 py-1 hover:bg-[#f9f9fb]">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#fff7e0] text-[18px]" aria-hidden>
+                  <Link href={exerciseUrl(pr.id)} className="flex items-center gap-3 rounded-[14px] px-1 py-1 hover:bg-soft">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-pr-bg text-[18px]" aria-hidden>
                       🏆
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate text-[15px] font-semibold">{pr.name}</span>
-                      <span className="text-[13px] text-[#5b5b66]">
+                      <span className="text-[13px] text-muted-foreground">
                         {formatKg(pr.weight)} × {pr.reps} · {formatRelativeDay(pr.date, now, data.timeZone)}
                       </span>
                     </span>
@@ -181,19 +184,19 @@ export default async function DashboardPage() {
               ))}
               {data.stagnant.map((e) => (
                 <li key={e.id}>
-                  <Link href={exerciseUrl(e.id)} className="flex items-center gap-3 rounded-[14px] px-1 py-1 hover:bg-[#f9f9fb]">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#fff1f3] text-[18px]" aria-hidden>
+                  <Link href={exerciseUrl(e.id)} className="flex items-center gap-3 rounded-[14px] px-1 py-1 hover:bg-soft">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-danger-bg text-[18px]" aria-hidden>
                       ⚠️
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate text-[15px] font-semibold">{e.name}</span>
-                      <span className="text-[13px] text-[#be123c]">Sem progresso nos últimos 3 treinos</span>
+                      <span className="text-[13px] text-danger">Sem progresso nos últimos 3 treinos</span>
                     </span>
                   </Link>
                 </li>
               ))}
               {data.recentPrs.length === 0 && data.stagnant.length === 0 && (
-                <li className="text-[14px] text-[#5b5b66]">Seus recordes aparecem aqui conforme você treina.</li>
+                <li className="text-[14px] text-muted-foreground">Seus recordes aparecem aqui conforme você treina.</li>
               )}
             </ul>
           </Card>

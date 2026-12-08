@@ -1,13 +1,14 @@
 "use client";
 
+import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { createTelegramLinkAction, disconnectTelegramAction } from "@/app/(app)/actions";
 import type { Settings } from "@/lib/data/types";
 import { TelegramColorIcon } from "@/components/landing/icons";
 import { CopyIcon } from "./icons";
-import { useToast } from "./toast";
-import { Badge, Card, buttonPrimary, buttonSecondary, buttonDanger } from "./ui";
+import { Button } from "@/components/ui/button";
+import { Badge, Card } from "./ui";
 
 type Props = {
   telegram: Settings["telegram"];
@@ -20,7 +21,6 @@ type Props = {
 export function TelegramCard({ telegram: initialTelegram, linkedSince = null, usage, initialDeepLink = null }: Props) {
   const [telegram, setTelegram] = useState(initialTelegram);
   const [deepLink, setDeepLink] = useState<string | null>(initialDeepLink);
-  const [toast, showToast] = useToast();
   const [pending, startTransition] = useTransition();
   const router = useRouter();
 
@@ -28,17 +28,20 @@ export function TelegramCard({ telegram: initialTelegram, linkedSince = null, us
     startTransition(async () => {
       const result = await createTelegramLinkAction();
       if (result.ok) setDeepLink(result.data.url);
-      else showToast(result.error);
+      else toast.error(result.error);
     });
   }
 
   function disconnect() {
     startTransition(async () => {
       const result = await disconnectTelegramAction();
-      if (!result.ok) return showToast(result.error);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
       setTelegram({ connected: false, username: null, linkedAt: null });
       setDeepLink(null);
-      showToast("Telegram desconectado");
+      toast.success("Telegram desconectado");
     });
   }
 
@@ -49,7 +52,7 @@ export function TelegramCard({ telegram: initialTelegram, linkedSince = null, us
           <TelegramColorIcon className="size-12" />
           <div>
             <h2 className="text-[20px] font-bold">Telegram</h2>
-            <p className="text-[14px] text-[#5b5b66]">
+            <p className="text-[14px] text-muted-foreground">
               {telegram.connected
                 ? `${telegram.username}${linkedSince ? ` · conectado desde ${linkedSince}` : ""}`
                 : "Conecte para registrar séries pelo chat."}
@@ -61,37 +64,34 @@ export function TelegramCard({ telegram: initialTelegram, linkedSince = null, us
 
       {telegram.connected ? (
         <div className="mt-6 flex flex-wrap items-center justify-start gap-4 rounded-[20px]">
-          <button type="button" disabled={pending} className={buttonSecondary} onClick={disconnect}>
+          <Button variant="outline" disabled={pending} onClick={disconnect}>
             Desconectar
-          </button>
+          </Button>
         </div>
       ) : deepLink ? (
-        <div className="mt-6 rounded-[20px] bg-[#f9f9fb] p-5">
-          <p className="text-[14px] text-[#3f3f46]">
+        <div className="mt-6 rounded-[20px] bg-soft p-5">
+          <p className="text-[14px] text-strong">
             Abra o link abaixo no celular e toque em “Começar”. Ele vale por 15 minutos e só pode ser usado uma vez.
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
-            <a href={deepLink} target="_blank" rel="noreferrer" className={buttonPrimary}>
-              Abrir no Telegram
-            </a>
-            <button
-              type="button"
-              className={buttonSecondary}
-              onClick={() => navigator.clipboard.writeText(deepLink).then(() => showToast("Link copiado"))}
-            >
+            <Button asChild>
+              <a href={deepLink} target="_blank" rel="noreferrer">
+                Abrir no Telegram
+              </a>
+            </Button>
+            <Button variant="outline" onClick={() => navigator.clipboard.writeText(deepLink).then(() => toast.success("Link copiado"))}>
               <CopyIcon className="size-4" /> Copiar link
-            </button>
-            <button type="button" className={buttonSecondary} onClick={() => router.refresh()}>
+            </Button>
+            <Button variant="outline" onClick={() => router.refresh()}>
               Já conectei
-            </button>
+            </Button>
           </div>
         </div>
       ) : (
-        <button type="button" onClick={generateLink} disabled={pending} className={`${buttonPrimary} mt-6`}>
+        <Button onClick={generateLink} disabled={pending} className="mt-6">
           Conectar Telegram
-        </button>
+        </Button>
       )}
-      {toast}
     </Card>
   );
 }

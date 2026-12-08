@@ -1,24 +1,131 @@
 /* Clerk styles sit in their own layer so Tailwind utilities can override them. */
 @layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
+@import "tw-animate-css";
 
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design tokens. shadcn/ui components read the standard names (--primary, --border...);
+ * the brand tokens below cover the Iron AI palette the standard set does not.
+ * Use the utilities (bg-primary, text-muted-foreground, text-brand...) instead of hex values.
+ */
 :root {
+  --radius: 0.75rem;
+
   --background: #ffffff;
   --foreground: #111111;
+  --card: #ffffff;
+  --card-foreground: #111111;
+  --popover: #ffffff;
+  --popover-foreground: #111111;
+  --primary: #000000;
+  --primary-foreground: #ffffff;
+  --secondary: #f3f4f6;
+  --secondary-foreground: #111111;
+  --muted: #f5f5f8;
+  --muted-foreground: #5b5b66;
+  --accent: #f3f4f6;
+  --accent-foreground: #111111;
+  --destructive: #e11d48;
+  --destructive-foreground: #ffffff;
+  --border: #e5e7eb;
+  --input: #e5e7eb;
+  --ring: #111111;
+
+  /* Iron AI brand */
+  --brand: #f43f5e;
+  --surface-dark: #1e1a24;
+  --subtle: #8a8a94;
+  --strong: #3f3f46;
+  --divider: #ececec;
+  --hairline: #f1f1f4;
+  --soft: #f9f9fb;
+  --line: #d4d4d8;
+  --faint: #a1a1aa;
+  --success: #15803d;
+  --success-bg: #ecfdf3;
+  --danger: #be123c;
+  --danger-bg: #fff1f3;
+  --danger-border: #fecdd3;
+  --pr: #92400e;
+  --pr-bg: #fff7e0;
+  --info: #0b6fa4;
+  --info-bg: #e8f6fd;
+
+  /* Toast bottom offset: clears the mobile bottom nav (app-nav.tsx, hidden from lg up). */
+  --toaster-offset-bottom: 96px;
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --toaster-offset-bottom: 24px;
+  }
+}
+
+/* Dark mode is not enabled yet: no `.dark` class is ever applied. Fill these in when it is. */
+.dark {
 }
 
 @theme inline {
+  --font-sans: var(--font-bricolage);
+
+  /* rounded-sm/md/lg/xl keep Tailwind's default scale (shadcn would remap them from --radius and change every
+     existing rounded-xl from 12px to 16px). */
+  --radius-card: 28px;
+
+  --shadow-card: 0 8px 30px rgba(0, 0, 0, 0.04);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-bricolage);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-brand: var(--brand);
+  --color-surface-dark: var(--surface-dark);
+  --color-subtle: var(--subtle);
+  --color-strong: var(--strong);
+  --color-divider: var(--divider);
+  --color-hairline: var(--hairline);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-faint: var(--faint);
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-border: var(--danger-border);
+  --color-pr: var(--pr);
+  --color-pr-bg: var(--pr-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
 }
 
 html {
   scroll-behavior: smooth;
 }
 
-/* Tailwind v4 resets buttons to the default cursor; clickable things should show the pointer. */
 @layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  /* Tailwind v4 resets buttons to the default cursor; clickable things should show the pointer. */
   a[href],
   button:not(:disabled),
   summary,
@@ -28,7 +135,9 @@ html {
   [role="button"]:not([aria-disabled="true"]),
   [role="radio"],
   [role="tab"],
-  [role="switch"] {
+  [role="switch"],
+  [role="option"],
+  [role="menuitem"] {
     cursor: pointer;
   }
 

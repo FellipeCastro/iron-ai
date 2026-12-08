@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ANNUAL_PRICE, MONTHLY_PRICE } from "@/lib/pricing";
+import { Button } from "@/components/ui/button";
 import { signUpForPlan } from "@/lib/routes";
 
 const brl = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -31,12 +32,12 @@ type PlanProps = {
 };
 
 function Plan({ plan, name, price, period, note, highlight = false }: PlanProps) {
-  const tone = highlight ? "bg-[#1e1a24] text-white shadow-[0_20px_50px_rgba(0,0,0,0.28)]" : "bg-white text-[#111] shadow-[0_8px_30px_rgba(0,0,0,0.06)]";
-  const muted = highlight ? "text-[#d4d4d8]" : "text-[#5b5b66]";
+  const tone = highlight ? "bg-surface-dark text-white shadow-[0_20px_50px_rgba(0,0,0,0.28)]" : "bg-card text-foreground shadow-[0_8px_30px_rgba(0,0,0,0.06)]";
+  const muted = highlight ? "text-line" : "text-muted-foreground";
   return (
-    <article className={`relative flex flex-col rounded-[28px] px-8 pt-9 pb-8 ${tone}`}>
+    <article className={`relative flex flex-col rounded-card px-8 pt-9 pb-8 ${tone}`}>
       {highlight && (
-        <span className="absolute -top-3.5 left-8 rounded-full bg-[#f43f5e] px-3.5 py-1 text-[12px] font-semibold tracking-wide text-white uppercase">
+        <span className="absolute -top-3.5 left-8 rounded-full bg-brand px-3.5 py-1 text-[12px] font-semibold tracking-wide text-white uppercase">
           Melhor valor
         </span>
       )}
@@ -46,17 +47,12 @@ function Plan({ plan, name, price, period, note, highlight = false }: PlanProps)
         <span className={`text-[16px] ${muted}`}>{period}</span>
       </p>
       <p className={`mt-2 min-h-6 text-[14px] ${muted}`}>{note}</p>
-      <Link
-        href={signUpForPlan(plan)}
-        className={`mt-7 inline-flex h-12 items-center justify-center rounded-full text-[17px] font-semibold transition-opacity hover:opacity-85 ${
-          highlight ? "bg-white text-[#111]" : "bg-black text-white"
-        }`}
-      >
-        Assinar agora
-      </Link>
+      <Button size="lg" variant={highlight ? "inverse" : "default"} asChild className="mt-7">
+        <Link href={signUpForPlan(plan)}>Assinar agora</Link>
+      </Button>
       <ul className="mt-8 flex flex-col gap-3.5">
         {features.map((feature) => (
-          <li key={feature} className={`flex items-start gap-3 text-[15px] leading-5 ${highlight ? "text-white" : "text-[#3f3f46]"}`}>
+          <li key={feature} className={`flex items-start gap-3 text-[15px] leading-5 ${highlight ? "text-white" : "text-strong"}`}>
             <CheckIcon className={`mt-0.5 size-5 shrink-0 ${highlight ? "text-[#4ade80]" : "text-[#16a34a]"}`} />
             {feature}
           </li>
@@ -88,7 +84,7 @@ export function Pricing() {
           highlight
         />
       </div>
-      <p className="mt-8 text-center text-[14px] text-[#5b5b66]">Cancele quando quiser, sem fidelidade em nenhum dos planos.</p>
+      <p className="mt-8 text-center text-[14px] text-muted-foreground">Cancele quando quiser, sem fidelidade em nenhum dos planos.</p>
     </section>
   );
 }

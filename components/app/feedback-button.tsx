@@ -2,7 +2,7 @@
 
 import * as Sentry from "@sentry/nextjs";
 import { useEffect, useRef, useState } from "react";
-import { buttonSecondary } from "./ui";
+import { Button } from "@/components/ui/button";
 
 /** Opens the Sentry feedback form (configured in instrumentation-client.ts). Disabled when Sentry is off. */
 export function FeedbackButton() {
@@ -19,8 +19,8 @@ export function FeedbackButton() {
   }, []);
 
   return (
-    <button ref={ref} type="button" disabled={!ready} className={buttonSecondary}>
+    <Button ref={ref} variant="outline" disabled={!ready}>
       Enviar feedback
-    </button>
+    </Button>
   );
 }
