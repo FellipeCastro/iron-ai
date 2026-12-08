@@ -100,7 +100,7 @@ Telegram → POST /api/telegram/webhook   valida o secret, aplica os limites (60
 
 ### Pré-requisitos
 
-Além do **Node.js** (20 ou mais recente) e do **Git**, o ambiente local usa duas ferramentas de linha de comando que **não** vêm com o `npm install`: o **ngrok** (túnel público para os webhooks do Clerk e do Telegram) e o **Stripe CLI** (encaminha os webhooks do Stripe). Se o terminal mostrar `'ngrok' não é reconhecido como um comando interno...` ou o mesmo erro com `stripe`, a ferramenta não está instalada ou o terminal foi aberto antes da instalação.
+Além do **Node.js** (22 ou mais recente, veja `.nvmrc`) e do **Git**, o ambiente local usa duas ferramentas de linha de comando que **não** vêm com o `npm install`: o **ngrok** (túnel público para os webhooks do Clerk e do Telegram) e o **Stripe CLI** (encaminha os webhooks do Stripe). Se o terminal mostrar `'ngrok' não é reconhecido como um comando interno...` ou o mesmo erro com `stripe`, a ferramenta não está instalada ou o terminal foi aberto antes da instalação.
 
 #### ngrok
 
@@ -224,20 +224,20 @@ Além do **Node.js** (20 ou mais recente) e do **Git**, o ambiente local usa dua
 
 5. **Execute o projeto.** Abra **4 terminais** na raiz, um para cada processo:
    ```bash
-      # Terminal 1 — site Next.js (http://localhost:3000)
-      npm run dev
+   # Terminal 1 — site Next.js (http://localhost:3000)
+   npm run dev
 
-      # Terminal 2 — worker do Trigger.dev (executa as tasks em ./trigger)
-      npx trigger.dev@4.9.0 dev
+   # Terminal 2 — worker do Trigger.dev (executa as tasks em ./trigger)
+   npm run trigger:dev
 
-      # Terminal 3 — túnel público para os webhooks do Clerk e do Telegram
-      ngrok http 3000 --url=https://<seu-dominio>.ngrok-free.app   # ou só `ngrok http 3000`
+   # Terminal 3 — túnel público para os webhooks do Clerk e do Telegram
+   ngrok http 3000 # ou `ngrok http 3000 --url=https://<seu-dominio>.ngrok-free.app`
 
-      # Terminal 4 — encaminha os webhooks do Stripe para o site local
-      stripe listen --all-snapshot --forward-to localhost:3000/api/webhooks/stripe
+   # Terminal 4 — encaminha os webhooks do Stripe para o site local
+   stripe listen --all-snapshot --forward-to localhost:3000/api/webhooks/stripe
    ```
 
-   A versão do CLI (`trigger.dev@4.9.0`) deve ser a mesma de `@trigger.dev/sdk` no `package.json`. O ngrok e o Stripe CLI precisam estar instalados antes (veja [Pré-requisitos](#pré-requisitos)).
+   O `npm run trigger:dev` roda `npx trigger.dev@4.9.0 dev` com `NODE_OPTIONS=--no-experimental-webstorage`. A versão do CLI deve ser a mesma de `@trigger.dev/sdk` no `package.json`. O ngrok e o Stripe CLI precisam estar instalados antes (veja [Pré-requisitos](#pré-requisitos)).
 
 6. **Aponte os webhooks para o ambiente local:**
    - **Stripe:** o `stripe listen` imprime um segredo `whsec_...`. Coloque em `STRIPE_WEBHOOK_SECRET` e reinicie o `npm run dev`. Esse segredo é sempre o mesmo para a mesma conta e máquina, então só precisa ser copiado uma vez.
@@ -247,6 +247,17 @@ Além do **Node.js** (20 ou mais recente) e do **Git**, o ambiente local usa dua
      npm run telegram:webhook -- https://<url-do-ngrok>
      ```
      Com o domínio fixo do ngrok, isso e o webhook do Clerk só precisam ser feitos uma vez.
+
+7. **(Opcional) Popule uma conta de demonstração.** Depois de criar sua conta no site, dê a ela acesso completo, uma rotina de exemplo e ~5 semanas de histórico (o script recusa contas que já têm rotina ou treinos):
+   ```bash
+   npm run db:seed-demo -- <clerk_user_id>
+   ```
+
+### Build de produção local
+```bash
+npm run build
+npm start
+```
 
 ### Trigger.dev em produção
 No Trigger.dev Cloud (ambiente **prod**), cadastre as variáveis usadas pelas tasks: `DATABASE_URL`, `OPENAI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `STRIPE_SECRET_KEY` (chave `live`, usada pela task `stripe-event`), `CLERK_SECRET_KEY`, `RESEND_API_KEY`, `EMAIL_FROM` e `EMAIL_UNSUBSCRIBE_SECRET` (tasks `cart-recovery` e `lifecycle-emails`; o segredo de descadastro tem de ser o mesmo da Vercel, que valida os links), `NEXT_PUBLIC_SITE_URL`, as opcionais da OpenAI e `NEXT_PUBLIC_SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_ENVIRONMENT`. Em dev, o `trigger.dev dev` lê o `.env` local.
@@ -262,9 +273,13 @@ Em produção, crie o endpoint `https://<dominio>/api/webhooks/stripe` com os ev
 ## 🗄️ Banco de Dados (Drizzle)
 
 ```bash
+npm run db:setup      # migrate + seed (primeira execução)
 npm run db:generate   # gera migração a partir de db/schema.ts
 npm run db:migrate    # aplica migrações pendentes
+npm run db:check      # confere a consistência das migrações (roda no CI)
+npm run db:push       # aplica o schema direto, sem gerar migração (só para protótipos)
 npm run db:seed       # (re)popula o catálogo de exercícios
+npm run db:seed-demo -- <clerk_user_id>   # conta de demonstração com histórico
 npm run db:studio     # abre o Drizzle Studio
 ```
 
@@ -275,10 +290,20 @@ Se o login quebrar com erro de coluna inexistente, as migrações novas não for
 ```bash
 npm run lint
 npm run typecheck
-npm test          # vitest: motor de progressão, sessão, recordes, lembretes
+npm test                   # vitest (unitários): motor de progressão, sessão, recordes, lembretes
+npm run test:integration   # banco real + serviços externos simulados (usa o .env.test)
+npm run test:all           # unitários + integração
 ```
 
-O CI (`.github/workflows/ci.yml`) roda os três em cada push e PR.
+Os testes de integração leem só o `.env.test` (nunca o `.env`) e fazem `TRUNCATE` nas tabelas a cada teste. Use uma branch de teste do Neon em `DATABASE_URL` e coloque o host dela em `TEST_DB_HOST`: a suíte aborta se os dois não baterem. Os outros segredos podem ser falsos, porque Stripe, Clerk, OpenAI e Telegram são simulados.
+
+O CI (`.github/workflows/ci.yml`) roda lint, typecheck, `db:check`, testes unitários, build e testes de integração em cada push e PR.
+
+### Avaliação do parser de IA
+```bash
+npm run ai:export-golden             # exporta mensagens reais para scripts/golden/golden.json
+npm run ai:eval -- <modelo> --fast   # avalia um modelo contra o golden set (revise o JSON antes)
+```
 
 ## 🤝 Contribuição
 
