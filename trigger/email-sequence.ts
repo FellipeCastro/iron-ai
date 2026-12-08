@@ -19,6 +19,8 @@ const STALE_CLAIM_MS = 15 * 60_000;
 // Resend keeps an idempotency key for 24h. A pending claim is resent (same key) only inside that window, with a
 // margin: within it a send that did go out is answered with the original e-mail, past it it could go out twice.
 const RETRY_WINDOW_MS = 23 * 3_600_000;
+// Candidate user ids bound per email_log history query (Postgres caps a statement at 65535 parameters).
+const HISTORY_CHUNK = 1_000;
 
 /** One person in one episode of a sequence. `since` (ms) is when the episode's clock started. */
 export type SequenceCandidate = { userId: string; clerkId: string; ref: string; since: number };
@@ -72,22 +74,30 @@ export async function runSequence<C extends SequenceCandidate>(seq: EmailSequenc
 
   const sentSteps = new Map<string, number[]>();
   const retries = new Map<string, number>();
-  const logged = await db
-    .select({ userId: emailLog.userId, kind: emailLog.kind, ref: emailLog.ref, status: emailLog.status, attemptedAt: emailLog.attemptedAt })
-    .from(emailLog)
-    .where(and(inArray(emailLog.userId, [...new Set(candidates.map((c) => c.userId))]), inArray(emailLog.kind, kinds)));
-  for (const row of logged) {
-    const step = sequenceStepOfKind(seq.name, row.kind);
-    if (!step) continue;
-    const k = key(row.userId, row.ref);
-    // Pending counts as sent for the sequence: a later step is never sent alongside an unconfirmed one.
-    sentSteps.set(k, [...(sentSteps.get(k) ?? []), step]);
-    if (row.status === "pending" && row.attemptedAt < staleBefore) retries.set(k, step);
+  // Episodes with a claim another run may still be working on: nothing is sent for them until it settles.
+  const inFlight = new Set<string>();
+  const userIds = [...new Set(candidates.map((c) => c.userId))];
+  for (let i = 0; i < userIds.length; i += HISTORY_CHUNK) {
+    const logged = await db
+      .select({ userId: emailLog.userId, kind: emailLog.kind, ref: emailLog.ref, status: emailLog.status, attemptedAt: emailLog.attemptedAt })
+      .from(emailLog)
+      .where(and(inArray(emailLog.userId, userIds.slice(i, i + HISTORY_CHUNK)), inArray(emailLog.kind, kinds)));
+    for (const row of logged) {
+      const step = sequenceStepOfKind(seq.name, row.kind);
+      if (!step) continue;
+      const k = key(row.userId, row.ref);
+      sentSteps.set(k, [...(sentSteps.get(k) ?? []), step]);
+      if (row.status !== "pending") continue;
+      if (row.attemptedAt < staleBefore) retries.set(k, step);
+      else inFlight.add(k);
+    }
   }
 
   const due = candidates
     .map((c) => {
       const k = key(c.userId, c.ref);
+      // A later step is never sent alongside an unconfirmed one.
+      if (inFlight.has(k)) return { c, step: null, retry: false };
       const retry = retries.get(k);
       if (retry) return { c, step: retry, retry: true };
       return { c, step: dueSequenceStep(SEQUENCES[seq.name], now - c.since, sentSteps.get(k) ?? []), retry: false };
@@ -138,6 +148,14 @@ export async function runSequence<C extends SequenceCandidate>(seq: EmailSequenc
         idempotencyKey: idempotencyKey(seq.name, c, step),
       });
     } catch (err) {
+      // Retry whose first attempt Resend did accept, but rendered differently this time (a link or day count moved):
+      // Resend refuses the reused key with a new payload. Nothing more goes out; record it as the send it was.
+      if (retry && err instanceof EmailError && err.status === 409 && err.errorName === "invalid_idempotent_request") {
+        result.sent++;
+        await db.update(emailLog).set({ status: "sent" }).where(row);
+        log.info("Sequence e-mail retry found the earlier send already accepted", attrs);
+        continue;
+      }
       result.failed++;
       if (err instanceof EmailError && err.isPermanent) {
         await db.update(emailLog).set({ status: "skipped" }).where(row);

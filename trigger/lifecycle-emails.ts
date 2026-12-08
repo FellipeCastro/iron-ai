@@ -1,10 +1,11 @@
 import { schedules } from "@trigger.dev/sdk";
-import { and, eq, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
 import { db, sessions, subscriptions, telegramLinks, users } from "@/db/client";
 import { activationEmail, inactivityEmail, paymentFailedEmail } from "@/lib/email/templates";
 import { SEQUENCES } from "@/lib/engine/email-sequences";
 import { siteUrl } from "@/lib/env";
 import { DASHBOARD_URL, SETTINGS_URL } from "@/lib/routes";
+import { PAST_DUE_GRACE_MS } from "@/lib/services/access";
 import { loadRoutine } from "@/lib/services/routine";
 import { nextRoutineDay } from "@/lib/services/workout";
 import { stripe } from "@/lib/stripe-client";
@@ -18,6 +19,9 @@ const DAY = 86_400_000;
 /** Paid and in good standing. past_due is left out: those users get the payment e-mails instead. */
 const PAID_STATUSES = ["trialing", "active"];
 
+/** Paid and the period not over yet (same rule as hasAccess: a missed webhook can leave a lapsed row "active"). */
+const paidNow = () => and(inArray(subscriptions.status, PAID_STATUSES), gt(subscriptions.currentPeriodEnd, sql`now()`));
+
 const tracked = (path: string, campaign: string, step: number) => {
   const url = new URL(path.startsWith("http") ? path : `${siteUrl()}${path}`);
   url.searchParams.set("utm_source", "email");
@@ -30,16 +34,14 @@ const tracked = (path: string, campaign: string, step: number) => {
 
 async function activationCandidates(where?: SQL) {
   const rows = await db
-    .select({ id: users.id, clerkId: users.clerkId, startedAt: subscriptions.startedAt, periodStart: subscriptions.currentPeriodStart })
+    .select({ id: users.id, clerkId: users.clerkId, startedAt: subscriptions.startedAt })
     .from(users)
     .innerJoin(subscriptions, eq(subscriptions.userId, users.id))
     .leftJoin(telegramLinks, eq(telegramLinks.userId, users.id))
-    .where(and(inArray(subscriptions.status, PAID_STATUSES), isNull(telegramLinks.userId), where));
-  return rows.flatMap((r) => {
-    // Rows synced before started_at existed fall back to the period start (the next Stripe event fills it in).
-    const since = r.startedAt ?? r.periodStart;
-    return since ? [{ userId: r.id, clerkId: r.clerkId, ref: "", since: since.getTime() }] : [];
-  });
+    // Rows synced before started_at existed wait for the next Stripe event to fill it in. The period start is no
+    // stand-in: a renewal of an old subscription would look like a new one.
+    .where(and(paidNow(), isNotNull(subscriptions.startedAt), isNull(telegramLinks.userId), where));
+  return rows.map((r) => ({ userId: r.id, clerkId: r.clerkId, ref: "", since: r.startedAt!.getTime() }));
 }
 
 const activation: EmailSequence<SequenceCandidate> = {
@@ -62,7 +64,7 @@ async function inactiveCandidates(where?: SQL): Promise<InactiveCandidate[]> {
     .from(users)
     .innerJoin(telegramLinks, eq(telegramLinks.userId, users.id))
     .leftJoin(subscriptions, eq(subscriptions.userId, users.id))
-    .where(and(or(eq(users.complimentary, true), inArray(subscriptions.status, PAID_STATUSES)), isNull(users.marketingOptOutAt), where));
+    .where(and(or(eq(users.complimentary, true), paidNow()), isNull(users.marketingOptOutAt), where));
   return rows.map((r) => {
     // The clock starts at the last workout, or at linking when there was none since (a relink also restarts it).
     const last = r.lastSession && r.lastSession > r.linkedAt ? r.lastSession : r.linkedAt;
@@ -106,7 +108,15 @@ async function paymentCandidates(where?: SQL): Promise<PaymentCandidate[]> {
     .select({ id: users.id, clerkId: users.clerkId, subscriptionId: subscriptions.stripeSubscriptionId, periodStart: subscriptions.currentPeriodStart })
     .from(users)
     .innerJoin(subscriptions, eq(subscriptions.userId, users.id))
-    .where(and(eq(subscriptions.status, "past_due"), where));
+    // Only inside the past_due grace (hasAccess): past it, "your access ends soon" is no longer true. Checked again by
+    // stillDue, so a retried claim is not sent after the grace either.
+    .where(
+      and(
+        eq(subscriptions.status, "past_due"),
+        gt(subscriptions.currentPeriodStart, sql`now() - ${PAST_DUE_GRACE_MS / 1000}::double precision * interval '1 second'`),
+        where,
+      ),
+    );
   // The episode is the unpaid period: a later failed renewal is a new one. Rows without the period start are skipped
   // until the next Stripe event fills it in.
   return rows.flatMap((r) =>

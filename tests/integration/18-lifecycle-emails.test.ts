@@ -80,6 +80,16 @@ describe("lifecycle-emails: ativação", () => {
     expect(resendCalls).toHaveLength(0);
   });
 
+  it("quando o período pago já acabou ou o início da assinatura é desconhecido, então não recebe", async () => {
+    const now = Date.now();
+    const lapsed = await person();
+    await createSubscription(lapsed.id, { startedAt: new Date(now - 2 * HOUR), currentPeriodEnd: new Date(now - HOUR) });
+    const unknownStart = await person();
+    await createSubscription(unknownStart.id, { currentPeriodStart: new Date(now - 2 * HOUR) });
+
+    expect((await run(now)).activation).toEqual({ sent: 0, skipped: 0, failed: 0 });
+  });
+
   it("quando se descadastrou do marketing, então ainda recebe: ativação é e-mail de serviço", async () => {
     const now = Date.now();
     const user = await person({ marketingOptOutAt: new Date(now - DAY) });
@@ -191,6 +201,14 @@ describe("lifecycle-emails: pagamento recusado", () => {
     expect(resendCalls[0].html).toContain("/settings?utm_source=email");
     expect(resendCalls[1].subject).toBe("Seu acesso ao Iron AI termina em breve");
     expect(await rows(user.id)).toEqual(["payment_1:sent", "payment_2:sent"]);
+  });
+
+  it("quando a carência de 7 dias já acabou, então não recebe", async () => {
+    const now = Date.now();
+    await pastDue(now, 7 * DAY + HOUR);
+
+    // A late run (scheduled 2h ago) would still see the episode inside the 7 days; access is checked on the real clock.
+    expect((await run(now - 2 * HOUR)).payment).toEqual({ sent: 0, skipped: 0, failed: 0 });
   });
 
   it("quando já pagou, então não recebe", async () => {
