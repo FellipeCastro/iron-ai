@@ -452,7 +452,7 @@ export default function Home() {
           ))}
         </Accordion>
         <div className="mt-8 flex justify-center">
-          <Button variant="outline" asChild className="h-[50px] text-[16px]">
+          <Button variant="outline" asChild className="h-[52px] text-[16px]">
             <Link href="#faq">
               Ver todas as dúvidas <ArrowRightIcon className="size-4" />
             </Link>

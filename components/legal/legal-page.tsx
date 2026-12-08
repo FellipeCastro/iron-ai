@@ -33,7 +33,7 @@ export function LegalPage({
           <ol className="mt-4 flex flex-col gap-2.5">
             {sections.map((s, i) => (
               <li key={s.id}>
-                <Link href={`#${s.id}`} className="flex gap-2 text-[14px] leading-5 text-strong hover:text-foreground">
+                <Link href={`#${s.id}`} className="flex gap-2 text-[14px] leading-5 text-strong hover:text-primary">
                   <span className="text-faint tabular-nums">{i + 1}.</span>
                   {s.title}
                 </Link>
@@ -82,13 +82,13 @@ export function DataTable({ head, rows }: { head: string[]; rows: React.ReactNod
         <TableHeader className="bg-soft [&_tr]:border-b-0">
           <TableRow className="hover:bg-transparent">
             {head.map((h) => (
-              <TableHead key={h} className="h-auto px-4 py-3 font-semibold">
+              <TableHead key={h} className="h-auto px-4 py-3 font-semibold whitespace-normal">
                 {h}
               </TableHead>
             ))}
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody className="[&_tr:last-child]:border-t">
           {rows.map((row, i) => (
             <TableRow key={i} className="border-t border-b-0 border-hairline align-top hover:bg-transparent">
               {row.map((cell, j) => (

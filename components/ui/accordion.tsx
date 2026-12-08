@@ -43,7 +43,7 @@ function AccordionTrigger({
         {children}
         <span
           aria-hidden
-          className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground transition-transform duration-200 group-data-[state=open]/accordion-trigger:rotate-180"
+          className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground transition-transform duration-200 group-data-[state=open]/accordion-trigger:rotate-180"
         >
           <ChevronDownIcon className="pointer-events-none size-3.5" />
         </span>

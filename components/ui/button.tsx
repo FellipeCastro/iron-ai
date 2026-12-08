@@ -25,12 +25,12 @@ const buttonVariants = cva(
         inverse: "bg-white font-semibold text-foreground hover:opacity-85",
       },
       size: {
-        default: "h-11 px-6 has-[>svg]:px-5",
-        xs: "h-7 gap-1 px-3 text-xs has-[>svg]:px-2 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-9 gap-1.5 px-4 text-[14px] has-[>svg]:px-3",
+        default: "h-11 px-6",
+        xs: "h-7 gap-1 px-3 text-xs [&_svg:not([class*='size-'])]:size-3",
+        sm: "h-9 gap-1.5 px-4 text-[14px]",
         // Inline edit forms (history): small pill with 13px text.
         compact: "h-9 gap-1.5 px-4 text-[13px] [&_svg:not([class*='size-'])]:size-3.5",
-        lg: "h-12 px-7 text-[17px] font-semibold has-[>svg]:px-6",
+        lg: "h-12 px-7 text-[17px] font-semibold",
         icon: "size-11",
         "icon-xs": "size-7 [&_svg:not([class*='size-'])]:size-3",
         "icon-sm": "size-9",

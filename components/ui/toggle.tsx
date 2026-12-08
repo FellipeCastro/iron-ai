@@ -15,7 +15,7 @@ const toggleVariants = cva(
           "border border-input bg-transparent shadow-xs hover:bg-accent hover:text-accent-foreground",
         // Iron AI selection pill: outlined when off, solid black when on.
         pill:
-          "rounded-full border border-border bg-background text-[15px] font-semibold text-strong hover:bg-accent hover:text-strong data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground",
+          "rounded-full border border-border bg-background text-[15px] font-semibold text-strong hover:bg-accent hover:text-strong data-[state=on]:border-0 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground",
         // Segmented control item; put the group on a track: <ToggleGroup className="rounded-full bg-muted p-1">.
         segmented:
           "rounded-full px-2 py-1.5 text-[13px] text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-white data-[state=on]:text-foreground data-[state=on]:shadow-[0_2px_8px_rgba(0,0,0,0.08)] sm:px-4 sm:text-[14px]",

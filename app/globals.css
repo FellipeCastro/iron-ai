@@ -61,10 +61,8 @@
 @theme inline {
   --font-sans: var(--font-bricolage);
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  /* rounded-sm/md/lg/xl keep Tailwind's default scale (shadcn would remap them from --radius and change every
+     existing rounded-xl from 12px to 16px). */
   --radius-card: 28px;
 
   --shadow-card: 0 8px 30px rgba(0, 0, 0, 0.04);
