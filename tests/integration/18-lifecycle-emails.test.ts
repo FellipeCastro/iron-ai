@@ -18,6 +18,8 @@ beforeAll(() => {
   process.env.EMAIL_UNSUBSCRIBE_SECRET ??= "unsubscribe-secret-test";
   process.env.CLERK_SECRET_KEY ??= "sk_test_fake";
   process.env.EMAIL_SEND_INTERVAL_MS = "0";
+  // Fixo aqui: o .env local e o CI usam nomes de bot diferentes.
+  process.env.TELEGRAM_BOT_USERNAME = "iron_test_bot";
 });
 
 type Result = { sent: number; skipped: number; failed: number };
