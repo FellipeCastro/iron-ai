@@ -39,6 +39,8 @@ describe("role app_runtime", () => {
     duplicate_cleanups: "",
     // Contas apagadas: só o servidor (exclusão de conta, webhooks da Clerk) lê e grava.
     deleted_clerk_users: "",
+    // E-mails de recuperação de carrinho: só a task cart-recovery (servidor) grava e lê.
+    email_log: "",
     exercises: "SIUD",
     routines: "SIUD",
     routine_days: "SIUD",

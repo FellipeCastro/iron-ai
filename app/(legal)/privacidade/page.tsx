@@ -69,7 +69,7 @@ const sections: LegalSection[] = [
             ],
             [
               <Strong key="o">Uso e operação</Strong>,
-              "Contador diário de mensagens, registro de lembretes enviados, registros técnicos de erros e desempenho e, se você enviar, o conteúdo do formulário de feedback.",
+              "Contador diário de mensagens, registro de lembretes e e-mails enviados, registros técnicos de erros e desempenho e, se você enviar, o conteúdo do formulário de feedback.",
               "Gerados pelo serviço / você",
             ],
           ]}
@@ -107,6 +107,11 @@ const sections: LegalSection[] = [
             <Strong>Manter o serviço estável e seguro</Strong> — limite diário de mensagens, teto de gasto com o serviço de IA,
             diagnóstico de erros e auditoria de ações importantes (como salvar os treinos, alterar o horário de treino, desconectar o
             Telegram ou excluir a conta). Base legal: legítimo interesse (art. 7º, IX).
+          </li>
+          <li>
+            <Strong>Lembrar você de concluir a assinatura</Strong> — se você criar a conta e não escolher um plano, enviamos
+            até três e-mails (cerca de 1 hora, 1 dia e 3 dias depois do cadastro) com o link para concluir. Paramos assim que
+            você assina, e todo e-mail tem um link para não receber mais, que vale na hora. Base legal: legítimo interesse.
           </li>
           <li>
             <Strong>Melhorar o produto</Strong> — a partir do feedback que você escolher enviar. Base legal: legítimo interesse.
@@ -170,6 +175,7 @@ const sections: LegalSection[] = [
               "Monitoramento de erros e desempenho; formulário de feedback",
               "Dados técnicos (rota, erro, tempos) e um identificador interno de usuário; o texto que você enviar no feedback e, se você anexar, uma captura de tela",
             ],
+            [<Strong key="8">Resend</Strong>, "Envio dos e-mails de lembrete para concluir a assinatura", "E-mail, primeiro nome e o conteúdo do e-mail"],
             [<Strong key="7">Vercel</Strong>, "Hospedagem do site", "Dados técnicos de acesso (como endereço IP)"],
           ]}
         />
@@ -223,6 +229,7 @@ const sections: LegalSection[] = [
           ["Links de vinculação do Telegram", "Válidos por 15 minutos; apagados após o uso ou até 1 dia depois de expirar. Só guardamos um hash, nunca o link"],
           ["Conta, preferências, treinos, histórico de treino e metas", "Enquanto sua conta existir"],
           ["Vínculo do Telegram", "Até você desconectar ou excluir a conta"],
+          ["Registro dos e-mails de lembrete enviados e do seu descadastro", "Enquanto sua conta existir"],
           ["Situação da assinatura e identificador na Stripe", "Enquanto sua conta existir"],
           [
             "Registros de pagamento e faturas na Stripe",
@@ -334,7 +341,7 @@ export default function PrivacyPage() {
     <LegalPage
       eyebrow="Legal"
       title="Política de privacidade"
-      updatedAt="28 de outubro de 2026"
+      updatedAt="8 de dezembro de 2026"
       intro={
         <p>
           Esta política explica, de forma direta, quais dados o Iron AI trata quando você usa o site e o bot no Telegram, para

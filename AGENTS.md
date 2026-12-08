@@ -18,7 +18,7 @@ O Iron **organiza, não aconselha**. A LLM só **interpreta** a mensagem do usu�
 | `lib/services/` | Acesso ao banco e regras de negócio (`workout`, `billing`, `routine`, `users`, `access`, `reports`) |
 | `lib/telegram/` | `render.ts` (templates pt-BR), `keyboards.ts`, `client.ts`, `state.ts` |
 | `lib/bot/handle-update.ts` | Orquestra um update do Telegram |
-| `trigger/` | Tasks Trigger.dev: `handle-message`, `tick` (a cada 15 min), `close-session`, `purge` (diário), `clerk-users`, `stripe-events` |
+| `trigger/` | Tasks Trigger.dev: `handle-message`, `tick` (a cada 15 min), `close-session`, `purge` (diário), `clerk-users`, `stripe-events`, `cart-recovery` (de hora em hora: e-mails Resend para quem cadastrou e não assinou; regra em `lib/engine/cart-recovery.ts`, envio em `lib/email/`) |
 | `db/schema.ts`, `db/seed/`, `drizzle/` | Schema, catálogo de exercícios e migrações |
 | `components/{app,charts,landing,brand,legal}` | UI. Gráficos são SVG próprios; drag and drop da rotina usa dnd-kit |
 | `tests/{engine,ai}` | Vitest, espelhando `lib/` |
