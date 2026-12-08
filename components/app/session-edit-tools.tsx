@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { addSetAction, deleteExerciseFromSessionAction, deleteSessionAction } from "@/app/(app)/actions";
@@ -8,7 +9,6 @@ import { HISTORY_URL } from "@/lib/routes";
 import { searchByName } from "@/lib/search";
 import { ExerciseSearch } from "./exercise-search";
 import { PlusIcon, TrashIcon } from "./icons";
-import { useToast } from "./toast";
 import { inputBase } from "./ui";
 
 const ghostButton = "inline-flex h-9 items-center gap-1.5 rounded-full border border-[#e5e7eb] px-4 text-[13px] font-medium transition-colors hover:bg-[#f3f4f6]";
@@ -32,7 +32,6 @@ function SetForm({
   const [r, setR] = useState(String(initial?.reps ?? ""));
   const [w, setW] = useState(String(initial?.weight ?? ""));
   const [error, setError] = useState<string | null>(null);
-  const [toast, showToast] = useToast();
   const [pending, startTransition] = useTransition();
 
   function save() {
@@ -40,7 +39,7 @@ function SetForm({
       const result = await addSetAction({ sessionId, exerciseId: exercise.id, weight: Number(w.replace(",", ".") || 0), reps: Number(r) });
       if (!result.ok) return setError(result.error);
       setError(null);
-      showToast("Série adicionada");
+      toast.success("Série adicionada");
       onDone();
     });
   }
@@ -84,7 +83,6 @@ function SetForm({
         Cancelar
       </button>
       {error && <span className="w-full text-[13px] text-[#be123c]">{error}</span>}
-      {toast}
     </form>
   );
 }

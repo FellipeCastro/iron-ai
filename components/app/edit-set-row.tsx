@@ -1,10 +1,10 @@
 "use client";
 
+import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deleteSetAction, updateSetAction } from "@/app/(app)/actions";
 import { HISTORY_URL } from "@/lib/routes";
-import { useToast } from "./toast";
 import { inputBase } from "./ui";
 
 /** One logged set, editable in place: load, reps, and removal. */
@@ -13,7 +13,6 @@ export function EditSetRow({ setId, position, weight, reps }: { setId: string; p
   const [w, setW] = useState(String(weight));
   const [r, setR] = useState(String(reps));
   const [error, setError] = useState<string | null>(null);
-  const [toast, showToast] = useToast();
   const [pending, startTransition] = useTransition();
 
   const dirty = Number(w.replace(",", ".")) !== weight || Number(r) !== reps;
@@ -25,7 +24,7 @@ export function EditSetRow({ setId, position, weight, reps }: { setId: string; p
       const result = await updateSetAction({ setId, weight: nextWeight, reps: nextReps });
       if (!result.ok) return setError(result.error);
       setError(null);
-      showToast("Série atualizada");
+      toast.success("Série atualizada");
     });
   }
 
@@ -34,7 +33,7 @@ export function EditSetRow({ setId, position, weight, reps }: { setId: string; p
       const result = await deleteSetAction({ setId });
       if (!result.ok) return setError(result.error);
       if (result.data.sessionEmpty) router.push(HISTORY_URL);
-      else showToast("Série removida");
+      else toast.success("Série removida");
     });
   }
 
@@ -78,7 +77,6 @@ export function EditSetRow({ setId, position, weight, reps }: { setId: string; p
         Remover
       </button>
       {error && <span className="w-full text-[13px] text-[#be123c]">{error}</span>}
-      {toast}
     </div>
   );
 }

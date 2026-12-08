@@ -39,10 +39,12 @@
   --subtle: #8a8a94;
   --strong: #3f3f46;
   --divider: #ececec;
+  --hairline: #f1f1f4;
   --success: #15803d;
   --success-bg: #ecfdf3;
   --danger: #be123c;
   --danger-bg: #fff1f3;
+  --danger-border: #fecdd3;
   --pr: #92400e;
   --pr-bg: #fff7e0;
   --info: #0b6fa4;
@@ -89,10 +91,12 @@
   --color-subtle: var(--subtle);
   --color-strong: var(--strong);
   --color-divider: var(--divider);
+  --color-hairline: var(--hairline);
   --color-success: var(--success);
   --color-success-bg: var(--success-bg);
   --color-danger: var(--danger);
   --color-danger-bg: var(--danger-bg);
+  --color-danger-border: var(--danger-border);
   --color-pr: var(--pr);
   --color-pr-bg: var(--pr-bg);
   --color-info: var(--info);

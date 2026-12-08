@@ -1,18 +1,18 @@
 "use client";
 
+import { toast } from "sonner";
 import { useTransition } from "react";
 import { openBillingPortalAction, startCheckoutAction } from "@/app/(app)/actions";
 import { ANNUAL_PRICE, MONTHLY_PRICE } from "@/lib/pricing";
 import type { Billing } from "@/lib/data/types";
 import { formatDate } from "@/lib/format";
-import { useToast } from "./toast";
-import { Badge, Card, CardTitle, buttonPrimary, buttonSecondary } from "./ui";
+import { Button } from "@/components/ui/button";
+import { Badge, Card, CardTitle } from "./ui";
 
 const brl = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const PLAN_NAME = { monthly: "Mensal", annual: "Anual" } as const;
 
 export function BillingCard({ billing, timezone, checkout }: { billing: Billing; timezone: string; checkout?: string }) {
-  const [toast, showToast] = useToast();
   const [pending, startTransition] = useTransition();
   const day = (iso: string) => formatDate(iso, timezone, { day: "2-digit", month: "long", year: "numeric" });
 
@@ -20,7 +20,7 @@ export function BillingCard({ billing, timezone, checkout }: { billing: Billing;
     startTransition(async () => {
       const result = await action();
       if (result.ok) window.location.assign(result.data.url);
-      else showToast(result.error);
+      else toast.error(result.error);
     });
   }
 
@@ -28,7 +28,7 @@ export function BillingCard({ billing, timezone, checkout }: { billing: Billing;
     return (
       <Card>
         <CardTitle title="Assinatura" subtitle="Iron AI" action={<Badge tone="good">Acesso gratuito</Badge>} />
-        <p className="mt-4 text-[14px] text-[#3f3f46]">Acesso total ao Iron Ai, aproveite!.</p>
+        <p className="mt-4 text-[14px] text-strong">Acesso total ao Iron Ai, aproveite!.</p>
       </Card>
     );
   }
@@ -47,7 +47,7 @@ export function BillingCard({ billing, timezone, checkout }: { billing: Billing;
             )
           }
         />
-        <p className="mt-4 text-[14px] text-[#3f3f46]">
+        <p className="mt-4 text-[14px] text-strong">
           {billing.status === "past_due"
             ? "Não conseguimos cobrar seu cartão. Atualize a forma de pagamento para não perder o acesso."
             : billing.cancelAtPeriodEnd
@@ -55,11 +55,10 @@ export function BillingCard({ billing, timezone, checkout }: { billing: Billing;
               : `Próxima cobrança em ${day(billing.currentPeriodEnd!)}.`}
         </p>
         <div className="mt-6">
-          <button type="button" disabled={pending} onClick={() => go(openBillingPortalAction)} className={billing.status === "past_due" ? buttonPrimary : buttonSecondary}>
+          <Button variant={billing.status === "past_due" ? "default" : "outline"} disabled={pending} onClick={() => go(openBillingPortalAction)}>
             Gerenciar assinatura
-          </button>
+          </Button>
         </div>
-        {toast}
       </Card>
     );
   }
@@ -74,18 +73,17 @@ export function BillingCard({ billing, timezone, checkout }: { billing: Billing;
           subtitle={billing.plan ? `Plano ${PLAN_NAME[billing.plan]}` : "Iron AI"}
           action={<Badge tone="warn">Acesso suspenso</Badge>}
         />
-        <p className="mt-4 text-[14px] text-[#3f3f46]">
+        <p className="mt-4 text-[14px] text-strong">
           Não conseguimos cobrar seu cartão e o acesso foi suspenso. Pague a fatura pendente para voltar a usar o Iron AI.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <button type="button" disabled={pending} onClick={() => go(() => startCheckoutAction({ plan: billing.plan ?? "monthly" }))} className={buttonPrimary}>
+          <Button disabled={pending} onClick={() => go(() => startCheckoutAction({ plan: billing.plan ?? "monthly" }))}>
             Pagar fatura pendente
-          </button>
-          <button type="button" disabled={pending} onClick={() => go(openBillingPortalAction)} className={buttonSecondary}>
+          </Button>
+          <Button variant="outline" disabled={pending} onClick={() => go(openBillingPortalAction)}>
             Gerenciar assinatura
-          </button>
+          </Button>
         </div>
-        {toast}
       </Card>
     );
   }
@@ -101,24 +99,23 @@ export function BillingCard({ billing, timezone, checkout }: { billing: Billing;
         }
       />
       {checkout === "error" && (
-        <p className="mt-4 rounded-[16px] bg-[#fff1f2] px-4 py-3 text-[14px] text-[#9f1239]">
+        <p className="mt-4 rounded-[16px] bg-danger-bg px-4 py-3 text-[14px] text-danger">
           Não foi possível abrir o pagamento agora. Escolha um plano abaixo para tentar de novo.
         </p>
       )}
       {checkout === "success" && (
-        <p className="mt-4 rounded-[16px] bg-[#f0fdf4] px-4 py-3 text-[14px] text-[#166534]">
+        <p className="mt-4 rounded-[16px] bg-success-bg px-4 py-3 text-[14px] text-success">
           Pagamento recebido! Estamos ativando sua assinatura, atualize a página em alguns segundos.
         </p>
       )}
       <div className="mt-6 flex flex-wrap gap-3">
-        <button type="button" disabled={pending} onClick={() => go(() => startCheckoutAction({ plan: "monthly" }))} className={buttonPrimary}>
+        <Button disabled={pending} onClick={() => go(() => startCheckoutAction({ plan: "monthly" }))}>
           Mensal · {brl(MONTHLY_PRICE)}/mês
-        </button>
-        <button type="button" disabled={pending} onClick={() => go(() => startCheckoutAction({ plan: "annual" }))} className={buttonSecondary}>
+        </Button>
+        <Button variant="outline" disabled={pending} onClick={() => go(() => startCheckoutAction({ plan: "annual" }))}>
           Anual · {brl(ANNUAL_PRICE)}/ano
-        </button>
+        </Button>
       </div>
-      {toast}
     </Card>
   );
 }

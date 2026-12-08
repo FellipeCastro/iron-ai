@@ -3,15 +3,30 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import { deleteAccountAction, saveSettingsAction } from "@/app/(app)/actions";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { Settings } from "@/lib/data/types";
 import { WEEKDAYS } from "@/lib/format";
 import { PRIVACY_URL, TERMS_URL } from "@/lib/routes";
 import { BillingCard } from "./billing-card";
 import { FeedbackButton } from "./feedback-button";
 import { TelegramCard } from "./telegram-card";
-import { useToast } from "./toast";
-import { Card, CardTitle, buttonDanger, buttonPrimary, buttonSecondary, inputBase } from "./ui";
+import { Card, CardTitle } from "./ui";
 
 const TIMEZONES = [
   { value: "America/Sao_Paulo", label: "Brasília (GMT−3)" },
@@ -32,123 +47,126 @@ export function SettingsForm({ initial, linkedSince, checkout }: { initial: Sett
     weightIncrementKg: initial.weightIncrementKg,
   });
   const [savedPrefs, setSavedPrefs] = useState(prefs);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmText, setConfirmText] = useState("");
-  const [toast, showToast] = useToast();
   const [pending, startTransition] = useTransition();
   const router = useRouter();
 
   const dirty = JSON.stringify(prefs) !== JSON.stringify(savedPrefs);
-
-  function toggleDay(iso: number) {
-    setPrefs((p) => ({
-      ...p,
-      trainingDays: p.trainingDays.includes(iso) ? p.trainingDays.filter((d) => d !== iso) : [...p.trainingDays, iso].sort((a, b) => a - b),
-    }));
-  }
+  const timezones = TIMEZONES.some((tz) => tz.value === initial.timezone)
+    ? TIMEZONES
+    : [...TIMEZONES, { value: initial.timezone, label: initial.timezone }];
 
   function savePrefs() {
     startTransition(async () => {
       const result = await saveSettingsAction(prefs);
-      if (!result.ok) return showToast(result.error);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
       setSavedPrefs(prefs);
-      showToast("Preferências salvas");
+      toast.success("Preferências salvas");
     });
   }
 
   function deleteAccount() {
     startTransition(async () => {
       const result = await deleteAccountAction();
-      if (!result.ok) return showToast(result.error);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
       router.replace("/");
     });
   }
 
   return (
     <div className="mt-10 grid gap-6">
-            {/* Preferences */}
+      {/* Preferences */}
       <Card>
         <CardTitle title="Dias e horário de treino" subtitle="Avisamos no Telegram na hora do seu treino, nos dias escolhidos." />
 
         <div className="mt-6 grid gap-8">
           <fieldset>
             <legend className="text-[15px] font-semibold">Dias de treino</legend>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {WEEKDAYS.map((d) => {
-                const on = prefs.trainingDays.includes(d.iso);
-                return (
-                  <button
-                    key={d.iso}
-                    type="button"
-                    aria-pressed={on}
-                    aria-label={d.long}
-                    onClick={() => toggleDay(d.iso)}
-                    className={`h-11 w-14 rounded-full text-[15px] font-semibold transition-colors ${
-                      on ? "bg-black text-white" : "border border-[#e5e7eb] bg-white text-[#3f3f46] hover:bg-[#f3f4f6]"
-                    }`}
-                  >
-                    {d.short}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="mt-2 text-[13px] text-[#8a8a94]">{prefs.trainingDays.length} dias por semana</p>
+            <ToggleGroup
+              type="multiple"
+              variant="pill"
+              size="xl"
+              spacing={2}
+              className="mt-3 flex-wrap"
+              value={prefs.trainingDays.map(String)}
+              onValueChange={(days) => setPrefs((p) => ({ ...p, trainingDays: days.map(Number).sort((a, b) => a - b) }))}
+            >
+              {WEEKDAYS.map((d) => (
+                <ToggleGroupItem key={d.iso} value={String(d.iso)} aria-label={d.long} className="w-14">
+                  {d.short}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            <p className="mt-2 text-[13px] text-subtle">{prefs.trainingDays.length} dias por semana</p>
           </fieldset>
 
           <div className="grid gap-6 sm:grid-cols-2">
-            <label className="grid gap-2">
-              <span className="text-[15px] font-semibold">Horário do treino</span>
-              <input
+            <div className="grid gap-2">
+              <Label htmlFor="reminder-time" className="text-[15px] font-semibold">
+                Horário do treino
+              </Label>
+              <Input
+                id="reminder-time"
                 type="time"
                 value={prefs.reminderTime}
                 onChange={(e) => setPrefs({ ...prefs, reminderTime: e.target.value })}
-                className={inputBase}
               />
-            </label>
-            <label className="grid gap-2">
-              <span className="text-[15px] font-semibold">Fuso horário</span>
-              <select value={prefs.timezone} onChange={(e) => setPrefs({ ...prefs, timezone: e.target.value })} className={inputBase}>
-                {(TIMEZONES.some((tz) => tz.value === initial.timezone)
-                  ? TIMEZONES
-                  : [...TIMEZONES, { value: initial.timezone, label: initial.timezone }]
-                ).map((tz) => (
-                  <option key={tz.value} value={tz.value}>
-                    {tz.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="timezone" className="text-[15px] font-semibold">
+                Fuso horário
+              </Label>
+              <Select value={prefs.timezone} onValueChange={(timezone) => setPrefs({ ...prefs, timezone })}>
+                <SelectTrigger id="timezone" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {timezones.map((tz) => (
+                    <SelectItem key={tz.value} value={tz.value}>
+                      {tz.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           <fieldset>
             <legend className="text-[15px] font-semibold">Incremento de carga</legend>
-            <p className="mt-1 text-[13px] text-[#8a8a94]">Quanto a carga sobe quando você chega a 12 repetições.</p>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <p className="mt-1 text-[13px] text-subtle">Quanto a carga sobe quando você chega a 12 repetições.</p>
+            <ToggleGroup
+              type="single"
+              variant="pill"
+              size="xl"
+              spacing={2}
+              className="mt-3 flex-wrap"
+              value={String(prefs.weightIncrementKg)}
+              // Radix emits "" when the active item is clicked again; an increment must always be chosen.
+              onValueChange={(kg) => kg && setPrefs({ ...prefs, weightIncrementKg: Number(kg) })}
+            >
               {INCREMENTS.map((kg) => (
-                <button
-                  key={kg}
-                  type="button"
-                  aria-pressed={prefs.weightIncrementKg === kg}
-                  onClick={() => setPrefs({ ...prefs, weightIncrementKg: kg })}
-                  className={`h-11 rounded-full px-5 text-[15px] font-semibold transition-colors ${
-                    prefs.weightIncrementKg === kg ? "bg-black text-white" : "border border-[#e5e7eb] bg-white text-[#3f3f46] hover:bg-[#f3f4f6]"
-                  }`}
-                >
+                <ToggleGroupItem key={kg} value={String(kg)}>
                   +{String(kg).replace(".", ",")} kg
-                </button>
+                </ToggleGroupItem>
               ))}
-            </div>
+            </ToggleGroup>
           </fieldset>
         </div>
 
-        <div className="mt-8 flex flex-wrap gap-3 border-t border-[#f1f1f4] pt-6">
-          <button type="button" disabled={!dirty || pending || prefs.trainingDays.length === 0} onClick={savePrefs} className={buttonPrimary}>
+        <div className="mt-8 flex flex-wrap gap-3 border-t border-hairline pt-6">
+          <Button disabled={!dirty || pending || prefs.trainingDays.length === 0} onClick={savePrefs}>
             Salvar alterações
-          </button>
+          </Button>
           {dirty && (
-            <button type="button" onClick={() => setPrefs(savedPrefs)} className={buttonSecondary}>
+            <Button variant="outline" onClick={() => setPrefs(savedPrefs)}>
               Descartar
-            </button>
+            </Button>
           )}
         </div>
       </Card>
@@ -167,54 +185,47 @@ export function SettingsForm({ initial, linkedSince, checkout }: { initial: Sett
       <Card>
         <CardTitle title="Privacidade e termos" subtitle="Como tratamos seus dados e as regras de uso do Iron AI." />
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link href={PRIVACY_URL} className={buttonSecondary}>
-            Política de privacidade
-          </Link>
-          <Link href={TERMS_URL} className={buttonSecondary}>
-            Termos de serviço
-          </Link>
+          <Button variant="outline" asChild>
+            <Link href={PRIVACY_URL}>Política de privacidade</Link>
+          </Button>
+          <Button variant="outline" asChild>
+            <Link href={TERMS_URL}>Termos de serviço</Link>
+          </Button>
         </div>
       </Card>
 
       {/* Danger zone */}
-      <Card className="border border-[#fecdd3]">
+      <Card className="border border-danger-border">
         <CardTitle title="Excluir conta" subtitle="Apaga de forma definitiva seus treinos, histórico, metas e o vínculo com o Telegram." />
-        {confirmDelete ? (
-          <div className="mt-6 grid gap-3 sm:max-w-[420px]">
-            <label className="grid gap-2">
-              <span className="text-[14px] text-[#3f3f46]">
-                Digite <span className="font-semibold text-[#111]">{CONFIRM_WORD}</span> para confirmar
-              </span>
-              <input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} className={inputBase} autoFocus />
-            </label>
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                disabled={pending || confirmText.trim().toUpperCase() !== CONFIRM_WORD}
-                onClick={deleteAccount}
-                className={buttonDanger}
-              >
-                Excluir definitivamente
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setConfirmDelete(false);
-                  setConfirmText("");
-                }}
-                className={buttonSecondary}
-              >
-                Cancelar
-              </button>
+        <AlertDialog onOpenChange={(open) => !open && setConfirmText("")}>
+          <AlertDialogTrigger asChild>
+            <Button variant="outline" className="mt-6 border-danger-border text-danger hover:text-danger">
+              Excluir minha conta
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Excluir sua conta?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Seus treinos, histórico, metas e o vínculo com o Telegram serão apagados de forma definitiva. Não dá para desfazer.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <div className="grid gap-2">
+              <Label htmlFor="confirm-delete" className="text-[14px] font-normal text-strong">
+                Digite <span className="font-semibold text-foreground">{CONFIRM_WORD}</span> para confirmar
+              </Label>
+              <Input id="confirm-delete" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} autoComplete="off" />
             </div>
-          </div>
-        ) : (
-          <button type="button" onClick={() => setConfirmDelete(true)} className={`${buttonSecondary} mt-6 border-[#fecdd3]! text-[#be123c]`}>
-            Excluir minha conta
-          </button>
-        )}
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              {/* A plain button, not AlertDialogAction: the dialog must stay open while the deletion runs. */}
+              <Button variant="destructive" disabled={pending || confirmText.trim().toUpperCase() !== CONFIRM_WORD} onClick={deleteAccount}>
+                Excluir definitivamente
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </Card>
-      {toast}
     </div>
   );
 }

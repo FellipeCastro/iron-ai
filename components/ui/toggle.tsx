@@ -13,8 +13,12 @@ const toggleVariants = cva(
         default: "bg-transparent",
         outline:
           "border border-input bg-transparent shadow-xs hover:bg-accent hover:text-accent-foreground",
+        // Iron AI selection pill: outlined when off, solid black when on.
+        pill:
+          "rounded-full border border-border bg-background text-[15px] font-semibold text-strong hover:bg-accent hover:text-strong data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground",
       },
       size: {
+        xl: "h-11 min-w-11 px-5",
         default: "h-9 min-w-9 px-2",
         sm: "h-8 min-w-8 px-1.5",
         lg: "h-10 min-w-10 px-2.5",

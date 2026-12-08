@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useMemo, useState, useTransition } from "react";
@@ -24,7 +25,6 @@ import { IconButton } from "./icon-button";
 import { GripIcon, MinusIcon, PlusIcon, TrashIcon } from "./icons";
 import { NameField } from "./name-field";
 import { SortableRow } from "./sortable-row";
-import { useToast } from "./toast";
 import { Badge, Card, buttonPrimary, buttonSecondary } from "./ui";
 
 export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog: ExerciseRef[] }) {
@@ -35,7 +35,6 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
   const [version, setVersion] = useState(initial.version);
   const [selected, setSelected] = useState<DayLetter>(initial.nextLetter);
   const [query, setQuery] = useState("");
-  const [toast, showToast] = useToast();
   const [saving, startTransition] = useTransition();
 
   const day = days.find((d) => d.letter === selected) ?? days[0];
@@ -121,12 +120,15 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
     startTransition(async () => {
       // The editor is disabled while this runs (fieldset below), so `days` is still the draft when it returns.
       const result = await saveRoutineAction(routineSavePayload(days, saved), { baseVersion: version });
-      if (!result.ok) return showToast(result.error);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
       const next = withoutRemovals(applyRenamed(days, result.data.renamed));
       setDays(next);
       setSaved(next);
       setVersion(result.data.version);
-      showToast("Treinos salvos");
+      toast.success("Treinos salvos");
     });
   }
 
@@ -330,7 +332,6 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
           </div>
         </div>
       )}
-      {toast}
     </>
   );
 }

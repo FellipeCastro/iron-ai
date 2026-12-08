@@ -1,9 +1,9 @@
 "use client";
 
+import { toast } from "sonner";
 import { useRef, useState, useTransition } from "react";
 import { startCheckoutAction } from "@/app/(app)/actions";
 import { ANNUAL_PRICE, MONTHLY_PRICE } from "@/lib/pricing";
-import { useToast } from "./toast";
 import { buttonPrimary } from "./ui";
 
 type Plan = "monthly" | "annual";
@@ -25,7 +25,6 @@ const plans: { plan: Plan; name: string; price: string; period: string; note: st
 /** Pick monthly or annual, then continue to Stripe Checkout (the first charge happens there). */
 export function PlanPicker({ initial }: { initial: Plan }) {
   const [selected, setSelected] = useState<Plan>(initial);
-  const [toast, showToast] = useToast();
   const [pending, startTransition] = useTransition();
   // Idempotency-Key of the current checkout attempt: one UUID v4 per plan choice, resent on every retry (double
   // click, retry after an error), so the server opens Checkout once and answers every repeat the same way.
@@ -40,7 +39,7 @@ export function PlanPicker({ initial }: { initial: Plan }) {
       else {
         // The saved Session expired: the next click starts a new attempt with a fresh key.
         if (result.code === "checkout_expired") attempt.current = null;
-        showToast(result.error);
+        toast.error(result.error);
       }
     });
   }
@@ -100,7 +99,6 @@ export function PlanPicker({ initial }: { initial: Plan }) {
           Cobrança imediata no cartão. Você pode cancelar a qualquer momento.
         </p>
       </div>
-      {toast}
     </div>
   );
 }

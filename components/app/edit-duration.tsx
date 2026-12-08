@@ -1,9 +1,9 @@
 "use client";
 
+import { toast } from "sonner";
 import { useState, useTransition } from "react";
 import { updateSessionDurationAction } from "@/app/(app)/actions";
 import { MAX_DURATION_MIN } from "@/lib/engine/duration";
-import { useToast } from "./toast";
 import { inputBase } from "./ui";
 
 /** Inline editor for the duration of a finished workout, in minutes. */
@@ -11,7 +11,6 @@ export function EditDuration({ sessionId, minutes }: { sessionId: string; minute
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(String(minutes));
   const [error, setError] = useState<string | null>(null);
-  const [toast, showToast] = useToast();
   const [pending, startTransition] = useTransition();
 
   function save() {
@@ -22,7 +21,7 @@ export function EditDuration({ sessionId, minutes }: { sessionId: string; minute
       if (!result.ok) return setError(result.error);
       setEditing(false);
       setError(null);
-      showToast("Duração atualizada");
+      toast.success("Duração atualizada");
     });
   }
 
@@ -78,7 +77,6 @@ export function EditDuration({ sessionId, minutes }: { sessionId: string; minute
           Editar duração
         </button>
       )}
-      {toast}
     </>
   );
 }
