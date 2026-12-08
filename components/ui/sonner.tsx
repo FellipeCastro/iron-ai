@@ -16,8 +16,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme="light"
       position="bottom-center"
-      offset={{ bottom: 24 }}
-      mobileOffset={{ bottom: 96 }}
+      // Sonner's mobileOffset only applies below 600px, but the bottom nav shows up to 1024px: the CSS variable
+      // (app/globals.css) switches between 96px and 24px at the lg breakpoint.
+      offset={{ bottom: "var(--toaster-offset-bottom)" }}
+      mobileOffset={{ bottom: "var(--toaster-offset-bottom)" }}
+      containerAriaLabel="Notificações"
       duration={3000}
       className="toaster group"
       icons={{

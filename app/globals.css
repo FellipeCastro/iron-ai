@@ -52,6 +52,15 @@
   --pr-bg: #fff7e0;
   --info: #0b6fa4;
   --info-bg: #e8f6fd;
+
+  /* Toast bottom offset: clears the mobile bottom nav (app-nav.tsx, hidden from lg up). */
+  --toaster-offset-bottom: 96px;
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --toaster-offset-bottom: 24px;
+  }
 }
 
 /* Dark mode is not enabled yet: no `.dark` class is ever applied. Fill these in when it is. */

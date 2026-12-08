@@ -9,7 +9,7 @@ const ENV_FILE = resolve(process.cwd(), ".env.test");
 
 export function loadTestEnv(): Record<string, string> {
   if (!existsSync(ENV_FILE)) {
-    throw new Error("`.env.test` não encontrado. Crie-o com DATABASE_URL e TEST_DB_HOST da branch de teste do Neon.");
+    throw new Error("`.env.test` não encontrado. Crie-o com DATABASE_URL, TEST_DB_HOST e CI_TEST_DB_HOST (veja a seção de testes do README).");
   }
   // parseEnv trata comentários no fim da linha e preserva `#` dentro de valores entre aspas.
   return parseEnv(readFileSync(ENV_FILE, "utf8")) as Record<string, string>;
@@ -53,11 +53,18 @@ function normalizeNeonHost(host: string): string {
 
 /**
  * O CI e as execuções locais usam branches diferentes do Neon: duas suítes no mesmo banco se atropelam (uma faz
- * TRUNCATE/drop schema no meio da outra). Fora do CI, se `.env.test` declarar `CI_TEST_DB_HOST` (o host da branch do
- * CI), a suíte local se recusa a rodar contra ele.
+ * TRUNCATE/drop schema no meio da outra). Fora do CI, `.env.test` precisa declarar `CI_TEST_DB_HOST` (o host da
+ * branch do CI), e a suíte local se recusa a rodar contra ele.
  */
 export function assertNotCiDatabase(env: Record<string, string | undefined>, isCi = Boolean(process.env.CI)) {
-  if (isCi || !env.CI_TEST_DB_HOST || !env.DATABASE_URL) return;
+  if (isCi) return;
+  if (!env.CI_TEST_DB_HOST) {
+    throw new Error(
+      "[testes] CI_TEST_DB_HOST ausente em .env.test. Declare o host da branch do Neon usada pelo CI " +
+        "para a suíte local confirmar que não vai rodar contra ela.",
+    );
+  }
+  if (!env.DATABASE_URL) return;
   const host = normalizeNeonHost(new URL(env.DATABASE_URL).hostname);
   if (host === normalizeNeonHost(env.CI_TEST_DB_HOST)) {
     throw new Error(

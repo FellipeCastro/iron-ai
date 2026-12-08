@@ -295,9 +295,14 @@ npm run test:integration   # banco real + serviços externos simulados (usa o .e
 npm run test:all           # unitários + integração
 ```
 
-Os testes de integração leem só o `.env.test` (nunca o `.env`) e fazem `TRUNCATE` nas tabelas a cada teste. Use uma branch de teste do Neon em `DATABASE_URL` e coloque o host dela em `TEST_DB_HOST`: a suíte aborta se os dois não baterem. Os outros segredos podem ser falsos, porque Stripe, Clerk, OpenAI e Telegram são simulados.
+Os testes de integração leem só o `.env.test` (nunca o `.env`) e recriam o schema e fazem `TRUNCATE` nas tabelas a cada execução. Por isso, em `.env.test`:
 
-O CI (`.github/workflows/ci.yml`) roda lint, typecheck, `db:check`, testes unitários, build e testes de integração em cada push e PR.
+- `DATABASE_URL`: uma branch **descartável do Neon só para execuções locais**, separada da branch usada pelo CI (duas suítes no mesmo banco apagam os dados uma da outra no meio da execução).
+- `TEST_DB_HOST`: o host dessa branch local. A suíte aborta se não for o host de `DATABASE_URL` ou se for o de algum banco em `.env*`.
+- `CI_TEST_DB_HOST`: o host da branch de teste do CI (o mesmo do secret `TEST_DATABASE_URL`). Obrigatório fora do CI: a suíte aborta sem ele ou se `DATABASE_URL` apontar para esse host.
+- As demais variáveis exigidas pelo app, com valores falsos (Stripe, Clerk, OpenAI e Telegram são simulados): `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `CLERK_WEBHOOK_SIGNING_SECRET`, `TRIGGER_SECRET_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_ANNUAL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` e `OPENAI_API_KEY`. A lista completa, com valores de exemplo, está no passo "Criar .env.test" de `.github/workflows/ci.yml`.
+
+O CI (`.github/workflows/ci.yml`) roda lint, typecheck, `db:check`, testes unitários, build e testes de integração em cada push na `main` e em cada PR. Em PRs vindos de forks, que não recebem os secrets, os testes de integração são pulados.
 
 ### Avaliação do parser de IA
 ```bash

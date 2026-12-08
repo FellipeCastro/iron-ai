@@ -14,6 +14,7 @@ import { ExerciseSearch } from "./exercise-search";
 import { PlusIcon, TrashIcon } from "./icons";
 
 const compactInput = "h-9 px-3 text-[14px]";
+const REQUEST_FAILED = "Não foi possível concluir. Verifique a conexão e tente de novo.";
 
 /** Reps and weight form that appends a set of `exercise` to the session. */
 function SetForm({
@@ -136,13 +137,19 @@ export function DeleteExercise({ sessionId, exercise }: { sessionId: string; exe
 
   async function remove() {
     setPending(true);
-    const result = await deleteExerciseFromSessionAction({ sessionId, exerciseId: exercise.id });
-    setPending(false);
-    if (!result.ok) {
-      toast.error(result.error);
+    try {
+      const result = await deleteExerciseFromSessionAction({ sessionId, exerciseId: exercise.id });
+      if (!result.ok) {
+        toast.error(result.error);
+        return false;
+      }
+      if (result.data.sessionEmpty) router.push(HISTORY_URL);
+    } catch {
+      toast.error(REQUEST_FAILED);
       return false;
+    } finally {
+      setPending(false);
     }
-    if (result.data.sessionEmpty) router.push(HISTORY_URL);
   }
 
   return (
@@ -173,13 +180,19 @@ export function DeleteSession({ sessionId }: { sessionId: string }) {
 
   async function remove() {
     setPending(true);
-    const result = await deleteSessionAction({ sessionId });
-    setPending(false);
-    if (!result.ok) {
-      toast.error(result.error);
+    try {
+      const result = await deleteSessionAction({ sessionId });
+      if (!result.ok) {
+        toast.error(result.error);
+        return false;
+      }
+      router.push(HISTORY_URL);
+    } catch {
+      toast.error(REQUEST_FAILED);
       return false;
+    } finally {
+      setPending(false);
     }
-    router.push(HISTORY_URL);
   }
 
   return (
