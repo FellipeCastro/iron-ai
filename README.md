@@ -85,6 +85,10 @@ Telegram → POST /api/telegram/webhook   valida o secret, aplica os limites (60
 - **`tick`** (a cada 15 min): fecha sessões paradas há 90 min e envia os lembretes.
 - **`periodic-reports`** (de hora em hora): no domingo, a partir das 18h no fuso de cada usuário, envia o resumo da semana (segunda a domingo) com séries por grupo muscular, todos os recordes e a variação da carga total em relação à semana anterior. No primeiro domingo do mês envia também o resumo do mês anterior. Só para quem tem acesso ativo; semanas sem treino não geram mensagem.
 - **`cart-recovery`** (de hora em hora, no minuto 10): e-mails (Resend) para quem criou conta e nunca assinou, 1h, 24h e 72h após o cadastro, com link para `/assinar`. Etapas perdidas são puladas (quem tem entre 72h e 30 dias de conta recebe só a última); contas com mais de 30 dias, com assinatura em qualquer status, cortesia ou descadastradas não recebem. Cada e-mail traz o descadastro em um clique (`List-Unsubscribe`, rota `/api/email/unsubscribe`).
+- **`lifecycle-emails`** (de hora em hora, no minuto 40), para clientes:
+  - **Ativação**: assinou (`trialing`/`active`) e não conectou o Telegram. 1h, 24h e 72h após o início da assinatura, com link para o painel. E-mail de serviço: sem descadastro, enviado mesmo para quem se descadastrou do marketing.
+  - **Inatividade**: assinante (ou cortesia) com Telegram conectado e sem treino há 7, 14 e 21 dias (contados do último treino, ou do vínculo se nunca treinou), com o próximo treino da rotina e link para o bot. Marketing: respeita o descadastro e traz o link. Treinar de novo encerra a sequência; a próxima pausa recomeça do zero.
+  - **Pagamento recusado**: assinatura `past_due`, logo que a renovação falha e de novo após 4 dias (dentro da carência de 7), com link para a fatura em aberto (ou para as configurações). E-mail de serviço. Se as notificações de pagamento recusado do próprio Stripe estiverem ligadas (Settings → Billing → Subscriptions and emails), desligue-as para não duplicar.
 - **`purge`** (diário): apaga o texto bruto das mensagens após 30 dias, tokens usados ou expirados e contadores antigos.
 
 ### Controle de custos
@@ -209,7 +213,7 @@ Além do **Node.js** (20 ou mais recente) e do **Git**, o ambiente local usa dua
    NEXT_PUBLIC_SENTRY_ENVIRONMENT=      # ex.: production / preview; padrão = NODE_ENV
    SENTRY_AUTH_TOKEN=                   # só no build (Vercel/CI) para enviar source maps
    EMAIL_REPLY_TO=                      # caixa que recebe as respostas aos e-mails (padrão: o próprio EMAIL_FROM)
-   EMAIL_SEND_INTERVAL_MS=600           # pausa entre e-mails da cart-recovery (limite do Resend: 2 req/s)
+   EMAIL_SEND_INTERVAL_MS=600           # pausa entre e-mails automáticos (limite do Resend: 2 req/s)
    ```
    </details>
 
@@ -245,9 +249,9 @@ Além do **Node.js** (20 ou mais recente) e do **Git**, o ambiente local usa dua
      Com o domínio fixo do ngrok, isso e o webhook do Clerk só precisam ser feitos uma vez.
 
 ### Trigger.dev em produção
-No Trigger.dev Cloud (ambiente **prod**), cadastre as variáveis usadas pelas tasks: `DATABASE_URL`, `OPENAI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `STRIPE_SECRET_KEY` (chave `live`, usada pela task `stripe-event`), `CLERK_SECRET_KEY`, `RESEND_API_KEY`, `EMAIL_FROM` e `EMAIL_UNSUBSCRIBE_SECRET` (task `cart-recovery`; o segredo de descadastro tem de ser o mesmo da Vercel, que valida os links), `NEXT_PUBLIC_SITE_URL`, as opcionais da OpenAI e `NEXT_PUBLIC_SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_ENVIRONMENT`. Em dev, o `trigger.dev dev` lê o `.env` local.
+No Trigger.dev Cloud (ambiente **prod**), cadastre as variáveis usadas pelas tasks: `DATABASE_URL`, `OPENAI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `STRIPE_SECRET_KEY` (chave `live`, usada pela task `stripe-event`), `CLERK_SECRET_KEY`, `RESEND_API_KEY`, `EMAIL_FROM` e `EMAIL_UNSUBSCRIBE_SECRET` (tasks `cart-recovery` e `lifecycle-emails`; o segredo de descadastro tem de ser o mesmo da Vercel, que valida os links), `NEXT_PUBLIC_SITE_URL`, as opcionais da OpenAI e `NEXT_PUBLIC_SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_ENVIRONMENT`. Em dev, o `trigger.dev dev` lê o `.env` local.
 
-### Resend (e-mails de recuperação de carrinho)
+### Resend (e-mails de recuperação de carrinho e de ciclo de vida)
 No Resend, adicione e verifique o domínio do remetente (Domains → Add Domain) publicando no DNS os registros SPF e DKIM que ele mostra, e crie um registro DMARC (ex.: `_dmarc` TXT `v=DMARC1; p=none; rua=mailto:<seu-email>`). Sem domínio verificado o Resend só entrega para o e-mail da própria conta. Cadastre `RESEND_API_KEY`, `EMAIL_FROM` e `EMAIL_UNSUBSCRIBE_SECRET` na Vercel (a rota de descadastro valida o link) e no Trigger.dev prod (a task envia). Para testar em dev, defina `NEXT_PUBLIC_SITE_URL` com a URL de um túnel HTTPS público para o app local (o "Cancelar inscrição" do Gmail faz um `POST` nela) antes de rodar `npm run trigger:dev`, crie uma conta sem pagar e dispare `cart-recovery` pelo dashboard do Trigger.dev com um `timestamp` 1h depois do cadastro.
 
 ### Stripe

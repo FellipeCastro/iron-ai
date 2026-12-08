@@ -44,6 +44,7 @@ export async function syncSubscription(subscriptionId: string): Promise<string |
       currentPeriodStart: new Date(item.current_period_start * 1000),
       currentPeriodEnd: new Date(item.current_period_end * 1000),
       trialEnd: sub.trial_end ? new Date(sub.trial_end * 1000) : null,
+      startedAt: new Date(sub.created * 1000),
       cancelAtPeriodEnd: sub.cancel_at_period_end,
       // Strictly greater than the stamp we read, so the next compare-and-swap never sees a value it saw before.
       syncedFrom: new Date(Math.max(Date.now(), (saved?.syncedFrom?.getTime() ?? 0) + 1)),
