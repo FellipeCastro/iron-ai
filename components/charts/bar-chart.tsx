@@ -73,7 +73,7 @@ export function BarChart({ data, unit, label }: { data: BarDatum[]; unit?: strin
       )}
       {current && active !== null && (
         <div
-          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-[12px] bg-[#1e1a24] px-3 py-2 text-[12px] whitespace-nowrap text-white shadow-[0_6px_20px_rgba(0,0,0,0.18)]"
+          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-[12px] bg-surface-dark px-3 py-2 text-[12px] whitespace-nowrap text-white shadow-[0_6px_20px_rgba(0,0,0,0.18)]"
           style={{ left: PAD.left + band * active + band / 2, top: y(current.value) - 8 }}
         >
           <p className="text-[15px] font-semibold">{formatValue(current.value, unit)}</p>

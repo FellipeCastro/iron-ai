@@ -31,12 +31,12 @@ type PlanProps = {
 };
 
 function Plan({ plan, name, price, period, note, highlight = false }: PlanProps) {
-  const tone = highlight ? "bg-[#1e1a24] text-white shadow-[0_20px_50px_rgba(0,0,0,0.28)]" : "bg-white text-[#111] shadow-[0_8px_30px_rgba(0,0,0,0.06)]";
-  const muted = highlight ? "text-[#d4d4d8]" : "text-[#5b5b66]";
+  const tone = highlight ? "bg-surface-dark text-white shadow-[0_20px_50px_rgba(0,0,0,0.28)]" : "bg-white text-foreground shadow-[0_8px_30px_rgba(0,0,0,0.06)]";
+  const muted = highlight ? "text-[#d4d4d8]" : "text-muted-foreground";
   return (
     <article className={`relative flex flex-col rounded-[28px] px-8 pt-9 pb-8 ${tone}`}>
       {highlight && (
-        <span className="absolute -top-3.5 left-8 rounded-full bg-[#f43f5e] px-3.5 py-1 text-[12px] font-semibold tracking-wide text-white uppercase">
+        <span className="absolute -top-3.5 left-8 rounded-full bg-brand px-3.5 py-1 text-[12px] font-semibold tracking-wide text-white uppercase">
           Melhor valor
         </span>
       )}
@@ -49,14 +49,14 @@ function Plan({ plan, name, price, period, note, highlight = false }: PlanProps)
       <Link
         href={signUpForPlan(plan)}
         className={`mt-7 inline-flex h-12 items-center justify-center rounded-full text-[17px] font-semibold transition-opacity hover:opacity-85 ${
-          highlight ? "bg-white text-[#111]" : "bg-black text-white"
+          highlight ? "bg-white text-foreground" : "bg-black text-white"
         }`}
       >
         Assinar agora
       </Link>
       <ul className="mt-8 flex flex-col gap-3.5">
         {features.map((feature) => (
-          <li key={feature} className={`flex items-start gap-3 text-[15px] leading-5 ${highlight ? "text-white" : "text-[#3f3f46]"}`}>
+          <li key={feature} className={`flex items-start gap-3 text-[15px] leading-5 ${highlight ? "text-white" : "text-strong"}`}>
             <CheckIcon className={`mt-0.5 size-5 shrink-0 ${highlight ? "text-[#4ade80]" : "text-[#16a34a]"}`} />
             {feature}
           </li>
@@ -88,7 +88,7 @@ export function Pricing() {
           highlight
         />
       </div>
-      <p className="mt-8 text-center text-[14px] text-[#5b5b66]">Cancele quando quiser, sem fidelidade em nenhum dos planos.</p>
+      <p className="mt-8 text-center text-[14px] text-muted-foreground">Cancele quando quiser, sem fidelidade em nenhum dos planos.</p>
     </section>
   );
 }

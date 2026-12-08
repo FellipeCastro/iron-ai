@@ -3,7 +3,8 @@ import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
 import { ChevronLeftIcon, PencilIcon } from "@/components/app/icons";
 import { Badge, Card, CardTitle, DayBadge, PageHeader } from "@/components/app/ui";
-import { ChevronDownIcon } from "@/components/landing/icons";
+import { Button } from "@/components/ui/button";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { getHistory, type CloseReason, type WorkoutSession } from "@/lib/data";
 import { WEEKDAYS, formatDate, formatDuration, formatKcal, formatKg, formatNumber, formatTime } from "@/lib/format";
 import { ROUTINE_URL, exerciseUrl, sessionUrl } from "@/lib/routes";
@@ -28,7 +29,7 @@ export default async function HistoryPage() {
 
   return (
     <>
-      <Link href={ROUTINE_URL} className="mb-6 inline-flex items-center gap-1 text-[14px] font-medium text-[#5b5b66] hover:text-[#111]">
+      <Link href={ROUTINE_URL} className="mb-6 inline-flex items-center gap-1 text-[14px] font-medium text-muted-foreground hover:text-foreground">
         <ChevronLeftIcon className="size-4" /> Treinos
       </Link>
       <PageHeader eyebrow="Histórico" title="Seus treinos" description="Tudo o que você registrou pelo Telegram, treino a treino." />
@@ -43,7 +44,7 @@ export default async function HistoryPage() {
               ["Duração média", `${stats.avgMinutes} min`],
             ].map(([label, value]) => (
               <div key={label}>
-                <dt className="text-[13px] text-[#5b5b66]">{label}</dt>
+                <dt className="text-[13px] text-muted-foreground">{label}</dt>
                 <dd className="text-[24px] font-semibold">{value}</dd>
               </div>
             ))}
@@ -54,7 +55,7 @@ export default async function HistoryPage() {
           {/* Weeks stretch to fill the card, down to phone width. */}
           <div className="grid min-w-[300px] grid-flow-col grid-cols-[auto_repeat(12,minmax(0,1fr))] grid-rows-7 gap-1 sm:gap-1.5">
             {WEEKDAYS.map((d) => (
-              <span key={d.iso} className="flex h-6 items-center pr-2 text-[11px] sm:h-9 sm:text-[12px] text-[#8a8a94]">
+              <span key={d.iso} className="flex h-6 items-center pr-2 text-[11px] sm:h-9 sm:text-[12px] text-subtle">
                 {d.short}
               </span>
             ))}
@@ -63,7 +64,7 @@ export default async function HistoryPage() {
                 key={cell.key}
                 title={`${formatDate(`${cell.key}T12:00:00Z`, "UTC", { weekday: "short", day: "2-digit", month: "short" })}${cell.letter ? ` · Treino ${cell.letter}` : ""}`}
                 className={`flex h-6 items-center justify-center rounded-[6px] text-[10px] font-bold sm:h-9 sm:rounded-[8px] sm:text-[12px] ${
-                  cell.future ? "border border-dashed border-[#e5e7eb]" : cell.letter ? "bg-[#3b82f6] text-white" : "bg-[#f1f1f4]"
+                  cell.future ? "border border-dashed border-border" : cell.letter ? "bg-[#3b82f6] text-white" : "bg-hairline"
                 }`}
               >
                 {cell.letter}
@@ -71,30 +72,30 @@ export default async function HistoryPage() {
             ))}
           </div>
         </div>
-        <div className="mt-4 flex items-center gap-5 text-[13px] text-[#5b5b66]">
+        <div className="mt-4 flex items-center gap-5 text-[13px] text-muted-foreground">
           <span className="flex items-center gap-2">
             <span className="size-3 rounded-[4px] bg-[#3b82f6]" /> Treinou (letra do treino)
           </span>
           <span className="flex items-center gap-2">
-            <span className="size-3 rounded-[4px] bg-[#f1f1f4]" /> Sem treino
+            <span className="size-3 rounded-[4px] bg-hairline" /> Sem treino
           </span>
         </div>
       </Card>
 
       {sessions.length === 0 && (
-        <Card className="mt-6 text-center text-[15px] text-[#5b5b66]">Nenhum treino ainda. Registre sua primeira série pelo Telegram.</Card>
+        <Card className="mt-6 text-center text-[15px] text-muted-foreground">Nenhum treino ainda. Registre sua primeira série pelo Telegram.</Card>
       )}
 
       {[...months].map(([month, list]) => (
         <section key={month} className="mt-10">
           <h2 className="mb-4 text-[18px] font-semibold capitalize">
-            {month} <span className="font-normal text-[#8a8a94]">· {list.length} treinos</span>
+            {month} <span className="font-normal text-subtle">· {list.length} treinos</span>
           </h2>
-          <div className="grid gap-3">
+          <Accordion type="multiple" className="grid gap-3">
             {list.map((s) => (
               <SessionCard key={s.id} session={s} timeZone={timeZone} />
             ))}
-          </div>
+          </Accordion>
         </section>
       ))}
     </>
@@ -103,27 +104,24 @@ export default async function HistoryPage() {
 
 function SessionCard({ session: s, timeZone }: { session: WorkoutSession; timeZone: string }) {
   return (
-    <details className="group rounded-[24px] bg-white shadow-[0_8px_30px_rgba(0,0,0,0.04)]">
-      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-4 px-5 py-4 sm:px-6 [&::-webkit-details-marker]:hidden">
+    <AccordionItem value={s.id} className="rounded-[24px] border-b-0 bg-card shadow-card">
+      <AccordionTrigger className="flex-wrap items-center gap-4 px-5 py-4 text-base font-normal sm:px-6">
         <DayBadge letter={s.letter} />
-        <div className="min-w-0 flex-1">
-          <p className="text-[16px] font-semibold">{s.title}</p>
-          <p className="text-[14px] text-[#5b5b66] capitalize">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[16px] font-semibold">{s.title}</span>
+          <span className="block text-[14px] text-muted-foreground capitalize">
             {formatDate(s.startedAt, timeZone, { weekday: "short", day: "2-digit", month: "short" })} · {formatTime(s.startedAt, timeZone)}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+          </span>
+        </span>
+        <span className="flex flex-wrap items-center gap-2">
           <Badge>{formatDuration(s.startedAt, s.endedAt)}</Badge>
           <Badge>{s.setCount} séries</Badge>
           <Badge>{formatKcal(s.calories)}</Badge>
           {s.prCount > 0 && <Badge tone="pr">🏆 {s.prCount} {s.prCount === 1 ? "recorde" : "recordes"}</Badge>}
-        </div>
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#f3f4f6] transition-transform group-open:rotate-180">
-          <ChevronDownIcon className="size-3.5" />
         </span>
-      </summary>
+      </AccordionTrigger>
 
-      <div className="border-t border-[#f1f1f4] px-5 pt-4 pb-5 sm:px-6">
+      <AccordionContent className="border-t border-hairline px-5 pt-4 pb-5 text-base sm:px-6">
         <ul className="grid gap-3">
           {s.exercises.map((e) => (
             <li key={e.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
@@ -136,11 +134,11 @@ function SessionCard({ session: s, timeZone }: { session: WorkoutSession; timeZo
                   <span
                     key={set.position}
                     title={set.corrected ? "Série corrigida pelo chat" : undefined}
-                    className={`rounded-[10px] px-2.5 py-1 text-[13px] tabular-nums ${set.isPr ? "bg-[#fff7e0] font-semibold text-[#92400e]" : "bg-[#f5f5f8] text-[#3f3f46]"}`}
+                    className={`rounded-[10px] px-2.5 py-1 text-[13px] tabular-nums ${set.isPr ? "bg-pr-bg font-semibold text-pr" : "bg-muted text-strong"}`}
                   >
                     {formatKg(set.weight)} × {set.reps}
                     {set.isPr && " 🏆"}
-                    {set.corrected && <span className="ml-1 text-[#8a8a94]">✎</span>}
+                    {set.corrected && <span className="ml-1 text-subtle">✎</span>}
                   </span>
                 ))}
               </div>
@@ -148,19 +146,16 @@ function SessionCard({ session: s, timeZone }: { session: WorkoutSession; timeZo
           ))}
         </ul>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[13px] text-[#8a8a94]">
+          <p className="text-[13px] text-subtle">
             {closeLabel[s.closeReason]} · calorias estimadas {formatKcal(s.calories)}
           </p>
-          <Link
-            href={sessionUrl(s.id)}
-            aria-label="Editar treino"
-            title="Editar treino"
-            className="inline-flex h-9 items-center gap-2 rounded-full border border-[#e5e7eb] px-4 text-[13px] font-medium transition-colors hover:bg-[#f3f4f6]"
-          >
-            <PencilIcon className="size-3.5" /> Editar
-          </Link>
+          <Button variant="outline" size="compact" asChild>
+            <Link href={sessionUrl(s.id)} aria-label="Editar treino" title="Editar treino">
+              <PencilIcon /> Editar
+            </Link>
+          </Button>
         </div>
-      </div>
-    </details>
+      </AccordionContent>
+    </AccordionItem>
   );
 }

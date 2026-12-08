@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { LineChart } from "@/components/charts/line-chart";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Card } from "./ui";
 
 export type ExerciseChartPoint = { t: number; label: string; maxWeight: number; maxWeightReps: number; bestE1rm: number; calories: number };
@@ -40,7 +41,7 @@ export function ExerciseChart({ points, now }: { points: ExerciseChartPoint[]; n
         <Segmented options={Object.keys(metrics) as Metric[]} value={metric} onChange={setMetric} label={(k) => metrics[k].label} />
         <Segmented options={periods.map((p) => p.label)} value={period} onChange={setPeriod} label={(k) => k} />
       </div>
-      <p className="mt-4 text-[14px] text-[#5b5b66]">{m.help}</p>
+      <p className="mt-4 text-[14px] text-muted-foreground">{m.help}</p>
       <div className="mt-4">
         {visible.length >= 2 ? (
           <LineChart
@@ -51,7 +52,7 @@ export function ExerciseChart({ points, now }: { points: ExerciseChartPoint[]; n
             points={visible.map((p) => ({ label: p.label, value: p[metric], value2: secondary ? p[secondary.key] : undefined }))}
           />
         ) : (
-          <p className="flex h-[260px] items-center justify-center rounded-[20px] bg-[#f9f9fb] text-[14px] text-[#5b5b66]">
+          <p className="flex h-[260px] items-center justify-center rounded-[20px] bg-soft text-[14px] text-muted-foreground">
             Poucos treinos neste período. Escolha um período maior.
           </p>
         )}
@@ -72,21 +73,21 @@ function Segmented<T extends string>({
   label: (v: T) => string;
 }) {
   return (
-    <div className="flex w-full gap-1 overflow-x-auto rounded-full bg-[#f5f5f8] p-1 sm:w-auto" role="radiogroup">
+    <ToggleGroup
+      type="single"
+      variant="segmented"
+      size="auto"
+      spacing={1}
+      value={value}
+      // Radix emits "" when the active option is clicked again; one option must stay selected.
+      onValueChange={(v) => v && onChange(v as T)}
+      className="w-full overflow-x-auto rounded-full bg-muted p-1 sm:w-auto"
+    >
       {options.map((o) => (
-        <button
-          key={o}
-          type="button"
-          role="radio"
-          aria-checked={o === value}
-          onClick={() => onChange(o)}
-          className={`flex-1 rounded-full px-2 py-1.5 text-[13px] font-medium whitespace-nowrap transition-colors sm:flex-none sm:px-4 sm:text-[14px] ${
-            o === value ? "bg-white text-[#111] shadow-[0_2px_8px_rgba(0,0,0,0.08)]" : "text-[#5b5b66] hover:text-[#111]"
-          }`}
-        >
+        <ToggleGroupItem key={o} value={o} className="flex-1 sm:flex-none">
           {label(o)}
-        </button>
+        </ToggleGroupItem>
       ))}
-    </div>
+    </ToggleGroup>
   );
 }

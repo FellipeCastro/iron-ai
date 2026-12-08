@@ -23,7 +23,7 @@ export default async function ExercisePage({ params }: PageProps<"/exercises/[id
 
   return (
     <>
-      <Link href={EXERCISES_URL} className="mb-6 inline-flex items-center gap-1 text-[14px] font-medium text-[#5b5b66] hover:text-[#111]">
+      <Link href={EXERCISES_URL} className="mb-6 inline-flex items-center gap-1 text-[14px] font-medium text-muted-foreground hover:text-foreground">
         <ChevronLeftIcon className="size-4" /> Evolução
       </Link>
       <PageHeader
@@ -72,7 +72,7 @@ export default async function ExercisePage({ params }: PageProps<"/exercises/[id
             <ul className="mt-6 grid gap-4">
               {targets.map((t) => (
                 <li key={t.position} className="flex items-center gap-4">
-                  <span className="w-8 text-[14px] font-semibold text-[#8a8a94]">S{t.position}</span>
+                  <span className="w-8 text-[14px] font-semibold text-subtle">S{t.position}</span>
                   <span className="w-[140px] shrink-0 sm:w-[170px] text-[16px] font-semibold tabular-nums">
                     {formatLoad(t.weight, t.reps)}
                   </span>
@@ -92,14 +92,14 @@ export default async function ExercisePage({ params }: PageProps<"/exercises/[id
           <ul className="mt-5 grid gap-3">
             {data.recent.map((r) => (
               <li key={r.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-                <span className="w-[90px] shrink-0 text-[14px] text-[#5b5b66] capitalize">
+                <span className="w-[90px] shrink-0 text-[14px] text-muted-foreground capitalize">
                   {formatDate(r.date, timeZone, { weekday: "short", day: "2-digit", month: "short" })}
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {r.sets.map((s) => (
                     <span
                       key={s.position}
-                      className={`rounded-[10px] px-2.5 py-1 text-[13px] tabular-nums ${s.isPr ? "bg-[#fff7e0] font-semibold text-[#92400e]" : "bg-[#f5f5f8] text-[#3f3f46]"}`}
+                      className={`rounded-[10px] px-2.5 py-1 text-[13px] tabular-nums ${s.isPr ? "bg-pr-bg font-semibold text-pr" : "bg-muted text-strong"}`}
                     >
                       {formatLoad(s.weight, s.reps)}
                       {s.isPr && " 🏆"}

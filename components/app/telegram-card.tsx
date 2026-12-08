@@ -69,7 +69,7 @@ export function TelegramCard({ telegram: initialTelegram, linkedSince = null, us
           </Button>
         </div>
       ) : deepLink ? (
-        <div className="mt-6 rounded-[20px] bg-muted/60 p-5">
+        <div className="mt-6 rounded-[20px] bg-soft p-5">
           <p className="text-[14px] text-strong">
             Abra o link abaixo no celular e toque em “Começar”. Ele vale por 15 minutos e só pode ser usado uma vez.
           </p>

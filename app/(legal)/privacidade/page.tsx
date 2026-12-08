@@ -258,7 +258,7 @@ const sections: LegalSection[] = [
           </li>
           <li>
             <Strong>Desconectar o Telegram</Strong> — em{" "}
-            <Link href={SETTINGS_URL} className="font-medium text-[#111] underline underline-offset-2">
+            <Link href={SETTINGS_URL} className="font-medium text-foreground underline underline-offset-2">
               Configurações
             </Link>
             . Isso apaga o ID do chat, o @usuário e o estado da conversa.
@@ -318,7 +318,7 @@ const sections: LegalSection[] = [
       <p>
         Podemos atualizar esta política quando o serviço mudar. A data no topo indica a versão vigente; mudanças relevantes
         serão avisadas pelo site ou pelo bot antes de entrarem em vigor. Veja também os{" "}
-        <Link href={TERMS_URL} className="font-medium text-[#111] underline underline-offset-2">
+        <Link href={TERMS_URL} className="font-medium text-foreground underline underline-offset-2">
           Termos de serviço
         </Link>
         .

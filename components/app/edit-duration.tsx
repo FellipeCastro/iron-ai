@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import { useState, useTransition } from "react";
 import { updateSessionDurationAction } from "@/app/(app)/actions";
 import { MAX_DURATION_MIN } from "@/lib/engine/duration";
-import { inputBase } from "./ui";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 /** Inline editor for the duration of a finished workout, in minutes. */
 export function EditDuration({ sessionId, minutes }: { sessionId: string; minutes: number }) {
@@ -41,9 +42,9 @@ export function EditDuration({ sessionId, minutes }: { sessionId: string; minute
             save();
           }}
         >
-          <label className="flex items-center gap-2 text-[13px] text-[#5b5b66]">
+          <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
             Duração
-            <input
+            <Input
               type="number"
               inputMode="numeric"
               min={1}
@@ -51,31 +52,22 @@ export function EditDuration({ sessionId, minutes }: { sessionId: string; minute
               value={value}
               onChange={(e) => setValue(e.target.value)}
               autoFocus
-              className={`${inputBase} h-9 w-20 px-3 text-[14px]`}
+              className="h-9 w-20 px-3 text-[14px]"
             />
             min
           </label>
-          <button type="submit" disabled={pending} className="h-9 rounded-full bg-black px-4 text-[13px] font-semibold text-white disabled:opacity-40">
+          <Button type="submit" size="compact" disabled={pending}>
             Salvar
-          </button>
-          <button
-            type="button"
-            onClick={() => setEditing(false)}
-            disabled={pending}
-            className="h-9 rounded-full px-3 text-[13px] font-medium text-[#5b5b66] hover:bg-[#f3f4f6]"
-          >
+          </Button>
+          <Button type="button" variant="ghost" size="compact" onClick={() => setEditing(false)} disabled={pending} className="px-3 text-muted-foreground">
             Cancelar
-          </button>
-          {error && <span className="w-full text-[13px] text-[#be123c]">{error}</span>}
+          </Button>
+          {error && <span className="w-full text-[13px] text-danger">{error}</span>}
         </form>
       ) : (
-        <button
-          type="button"
-          onClick={open}
-          className="h-10 rounded-full bg-black px-5 text-[14px] font-semibold text-white shadow-[0_4px_14px_rgba(0,0,0,0.18)] transition-colors hover:bg-[#2b2b33]"
-        >
+        <Button onClick={open} className="h-10 px-5 text-[14px] shadow-[0_4px_14px_rgba(0,0,0,0.18)]">
           Editar duração
-        </button>
+        </Button>
       )}
     </>
   );

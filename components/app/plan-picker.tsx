@@ -55,7 +55,7 @@ export function PlanPicker({ initial }: { initial: Plan }) {
               <label
                 key={p.plan}
                 className={`relative flex cursor-pointer flex-col rounded-[28px] bg-white px-7 pt-8 pb-7 shadow-[0_8px_30px_rgba(0,0,0,0.06)] transition-shadow has-focus-visible:ring-2 has-focus-visible:ring-black ${
-                  on ? "outline-2 outline-black" : "outline-1 outline-[#e5e7eb] hover:outline-[#a1a1aa]"
+                  on ? "outline-2 outline-black" : "outline-1 outline-border hover:outline-[#a1a1aa]"
                 }`}
               >
                 <input
@@ -67,7 +67,7 @@ export function PlanPicker({ initial }: { initial: Plan }) {
                   className="sr-only"
                 />
                 {p.badge && (
-                  <span className="absolute -top-3 left-7 rounded-full bg-[#f43f5e] px-3 py-0.5 text-[12px] font-semibold tracking-wide text-white uppercase">
+                  <span className="absolute -top-3 left-7 rounded-full bg-brand px-3 py-0.5 text-[12px] font-semibold tracking-wide text-white uppercase">
                     {p.badge}
                   </span>
                 )}
@@ -82,9 +82,9 @@ export function PlanPicker({ initial }: { initial: Plan }) {
                 </span>
                 <span className="mt-4 flex items-baseline gap-1.5">
                   <span className="text-[40px] leading-none font-semibold tracking-[-0.02em]">{p.price}</span>
-                  <span className="text-[16px] text-[#5b5b66]">{p.period}</span>
+                  <span className="text-[16px] text-muted-foreground">{p.period}</span>
                 </span>
-                <span className="mt-2 text-[14px] text-[#5b5b66]">{p.note}</span>
+                <span className="mt-2 text-[14px] text-muted-foreground">{p.note}</span>
               </label>
             );
           })}
@@ -95,7 +95,7 @@ export function PlanPicker({ initial }: { initial: Plan }) {
         <button type="button" disabled={pending} onClick={continueToCheckout} className={`${buttonPrimary} h-12! px-8! text-[17px]!`}>
           {pending ? "Abrindo pagamento…" : "Assinar agora"}
         </button>
-        <p className="text-center text-[14px] text-[#5b5b66]">
+        <p className="text-center text-[14px] text-muted-foreground">
           Cobrança imediata no cartão. Você pode cancelar a qualquer momento.
         </p>
       </div>

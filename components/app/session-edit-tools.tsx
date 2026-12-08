@@ -1,17 +1,19 @@
 "use client";
 
-import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
+import { toast } from "sonner";
 import { addSetAction, deleteExerciseFromSessionAction, deleteSessionAction } from "@/app/(app)/actions";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import type { ExerciseRef } from "@/lib/data/types";
 import { HISTORY_URL } from "@/lib/routes";
 import { searchByName } from "@/lib/search";
+import { ConfirmDialog } from "./confirm-dialog";
 import { ExerciseSearch } from "./exercise-search";
 import { PlusIcon, TrashIcon } from "./icons";
-import { inputBase } from "./ui";
 
-const ghostButton = "inline-flex h-9 items-center gap-1.5 rounded-full border border-[#e5e7eb] px-4 text-[13px] font-medium transition-colors hover:bg-[#f3f4f6]";
+const compactInput = "h-9 px-3 text-[14px]";
 
 /** Reps and weight form that appends a set of `exercise` to the session. */
 function SetForm({
@@ -52,37 +54,37 @@ function SetForm({
         save();
       }}
     >
-      <label className="flex items-center gap-1.5 text-[13px] text-[#5b5b66]">
-        <input
+      <label className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+        <Input
           type="text"
           inputMode="numeric"
           aria-label="Repetições"
           value={r}
           onChange={(e) => setR(e.target.value)}
           autoFocus
-          className={`${inputBase} h-9 w-16 px-3 text-[14px]`}
+          className={`${compactInput} w-16`}
         />
         reps
       </label>
-      <span className="text-[13px] text-[#5b5b66]">×</span>
-      <label className="flex items-center gap-1.5 text-[13px] text-[#5b5b66]">
-        <input
+      <span className="text-[13px] text-muted-foreground">×</span>
+      <label className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+        <Input
           type="text"
           inputMode="decimal"
           aria-label="Carga em kg"
           value={w}
           onChange={(e) => setW(e.target.value)}
-          className={`${inputBase} h-9 w-20 px-3 text-[14px]`}
+          className={`${compactInput} w-20`}
         />
         kg
       </label>
-      <button type="submit" disabled={pending} className="h-9 rounded-full bg-black px-4 text-[13px] font-semibold text-white disabled:opacity-40">
+      <Button type="submit" size="compact" disabled={pending}>
         {submitLabel}
-      </button>
-      <button type="button" onClick={onCancel} disabled={pending} className="h-9 rounded-full px-3 text-[13px] font-medium text-[#5b5b66] hover:bg-[#f3f4f6]">
+      </Button>
+      <Button type="button" variant="ghost" size="compact" onClick={onCancel} disabled={pending} className="px-3 text-muted-foreground">
         Cancelar
-      </button>
-      {error && <span className="w-full text-[13px] text-[#be123c]">{error}</span>}
+      </Button>
+      {error && <span className="w-full text-[13px] text-danger">{error}</span>}
     </form>
   );
 }
@@ -92,9 +94,9 @@ export function AddSet({ sessionId, exercise, last }: { sessionId: string; exerc
   const [open, setOpen] = useState(false);
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className={ghostButton}>
-        <PlusIcon className="size-3.5" /> Adicionar série
-      </button>
+      <Button variant="outline" size="compact" onClick={() => setOpen(true)}>
+        <PlusIcon /> Adicionar série
+      </Button>
     );
   }
   return <SetForm sessionId={sessionId} exercise={exercise} initial={last} submitLabel="Adicionar" onDone={() => setOpen(false)} onCancel={() => setOpen(false)} />;
@@ -108,7 +110,7 @@ export function AddExercise({ sessionId, catalog }: { sessionId: string; catalog
 
   if (picked) {
     return (
-      <div className="rounded-[20px] border border-[#ececec] bg-white p-4">
+      <div className="rounded-[20px] border border-divider bg-card p-4">
         <p className="mb-3 text-[15px] font-semibold">{picked.name}</p>
         <SetForm
           sessionId={sessionId}
@@ -130,88 +132,68 @@ export function AddExercise({ sessionId, catalog }: { sessionId: string; catalog
 /** Trash button that removes an exercise, with all its sets, from the session (asks first). */
 export function DeleteExercise({ sessionId, exercise }: { sessionId: string; exercise: ExerciseRef }) {
   const router = useRouter();
-  const [confirming, setConfirming] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, setPending] = useState(false);
 
-  function remove() {
-    startTransition(async () => {
-      const result = await deleteExerciseFromSessionAction({ sessionId, exerciseId: exercise.id });
-      if (!result.ok) return setError(result.error);
-      if (result.data.sessionEmpty) router.push(HISTORY_URL);
-    });
-  }
-
-  if (!confirming) {
-    return (
-      <button
-        type="button"
-        onClick={() => setConfirming(true)}
-        aria-label={`Excluir ${exercise.name}`}
-        title="Excluir exercício"
-        className="flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-[#fff1f3]"
-      >
-        <TrashIcon className="size-4 text-[#be123c]" />
-      </button>
-    );
+  async function remove() {
+    setPending(true);
+    const result = await deleteExerciseFromSessionAction({ sessionId, exerciseId: exercise.id });
+    setPending(false);
+    if (!result.ok) {
+      toast.error(result.error);
+      return false;
+    }
+    if (result.data.sessionEmpty) router.push(HISTORY_URL);
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2">
-      <span className="text-[13px] text-[#5b5b66]">Excluir exercício e suas séries?</span>
-      <button type="button" onClick={remove} disabled={pending} className="h-8 rounded-full bg-[#be123c] px-3 text-[13px] font-semibold text-white disabled:opacity-40">
-        Excluir
-      </button>
-      <button type="button" onClick={() => setConfirming(false)} disabled={pending} className="h-8 rounded-full px-3 text-[13px] font-medium text-[#5b5b66] hover:bg-[#f3f4f6]">
-        Cancelar
-      </button>
-      {error && <span className="w-full text-right text-[13px] text-[#be123c]">{error}</span>}
-    </div>
+    <ConfirmDialog
+      trigger={
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Excluir ${exercise.name}`}
+          title="Excluir exercício"
+          className="text-danger hover:bg-danger-bg hover:text-danger"
+        >
+          <TrashIcon className="size-4" />
+        </Button>
+      }
+      title={`Excluir ${exercise.name}?`}
+      description="O exercício e todas as suas séries neste treino serão apagados."
+      pending={pending}
+      onConfirm={remove}
+    />
   );
 }
 
-/** Two-step delete of the whole workout. */
+/** Delete of the whole workout, confirmed in a dialog. */
 export function DeleteSession({ sessionId }: { sessionId: string }) {
   const router = useRouter();
-  const [confirming, setConfirming] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, setPending] = useState(false);
 
-  function remove() {
-    startTransition(async () => {
-      const result = await deleteSessionAction({ sessionId });
-      if (!result.ok) return setError(result.error);
-      router.push(HISTORY_URL);
-    });
-  }
-
-  if (!confirming) {
-    return (
-      <button
-        type="button"
-        onClick={() => setConfirming(true)}
-        className="inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium text-[#be123c] hover:bg-[#fff1f3]"
-      >
-        <TrashIcon className="size-3.5" /> Excluir treino
-      </button>
-    );
+  async function remove() {
+    setPending(true);
+    const result = await deleteSessionAction({ sessionId });
+    setPending(false);
+    if (!result.ok) {
+      toast.error(result.error);
+      return false;
+    }
+    router.push(HISTORY_URL);
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="text-[13px] text-[#5b5b66]">Excluir este treino e todas as séries?</span>
-      <button type="button" onClick={remove} disabled={pending} className="h-9 rounded-full bg-[#be123c] px-4 text-[13px] font-semibold text-white disabled:opacity-40">
-        Excluir
-      </button>
-      <button
-        type="button"
-        onClick={() => setConfirming(false)}
-        disabled={pending}
-        className="h-9 rounded-full px-3 text-[13px] font-medium text-[#5b5b66] hover:bg-[#f3f4f6]"
-      >
-        Cancelar
-      </button>
-      {error && <span className="w-full text-[13px] text-[#be123c]">{error}</span>}
-    </div>
+    <ConfirmDialog
+      trigger={
+        <Button variant="ghost" size="compact" className="text-danger hover:bg-danger-bg hover:text-danger">
+          <TrashIcon /> Excluir treino
+        </Button>
+      }
+      title="Excluir este treino?"
+      description="O treino e todas as suas séries serão apagados. Não dá para desfazer."
+      confirmLabel="Excluir treino"
+      pending={pending}
+      onConfirm={remove}
+    />
   );
 }

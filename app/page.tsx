@@ -211,7 +211,7 @@ const jsonLd = {
  */
 export default function Home() {
   return (
-    <div className="bg-[linear-gradient(180deg,#ffffff_0px,#fffffc_400px,#fffff6_1500px,#fffff1_2500px,#fdfef2_3000px,#f7fbf7_4000px,#f1f8fd_5000px)] text-[#111]">
+    <div className="bg-[linear-gradient(180deg,#ffffff_0px,#fffffc_400px,#fffff6_1500px,#fffff1_2500px,#fdfef2_3000px,#f7fbf7_4000px,#f1f8fd_5000px)] text-foreground">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
@@ -258,7 +258,7 @@ export default function Home() {
             <br />
             os seus treinos
           </h1>
-          <p className="mt-6 max-w-[520px] text-[16px] leading-6 text-[#5b5b66]">
+          <p className="mt-6 max-w-[520px] text-[16px] leading-6 text-muted-foreground">
             Mande suas séries em texto livre. O Iron AI registra, calcula a meta da próxima série e
             mostra sua evolução em gráficos.
           </p>
@@ -382,9 +382,9 @@ export default function Home() {
         <div className="mx-auto mt-[84px] grid max-w-[1120px] gap-8 md:grid-cols-3">
           {reasons.map((reason) => (
             <article key={reason.title} className="rounded-[28px] bg-white px-8 pt-8 pb-10 shadow-[0_8px_30px_rgba(0,0,0,0.04)]">
-              <div className="flex size-16 items-center justify-center rounded-xl bg-[#f5f5f8]">{reason.icon}</div>
+              <div className="flex size-16 items-center justify-center rounded-xl bg-muted">{reason.icon}</div>
               <h3 className="mt-6 text-[20px] font-bold">{reason.title}</h3>
-              <p className="mt-6 text-[14px] leading-5 text-[#3f3f46]">{reason.text}</p>
+              <p className="mt-6 text-[14px] leading-5 text-strong">{reason.text}</p>
             </article>
           ))}
         </div>
@@ -393,7 +393,7 @@ export default function Home() {
       {/* Highlight */}
       <section id="progressao" className="mx-auto grid max-w-[1440px] scroll-mt-20 items-center gap-10 px-6 pt-[235px] pb-[260px] lg:grid-cols-[1fr_480px] lg:pl-[145px] lg:pr-[110px]">
         <div>
-          <p className="text-[14px] font-medium tracking-[0.08em] text-[#f43f5e] uppercase">Novo recurso</p>
+          <p className="text-[14px] font-medium tracking-[0.08em] text-brand uppercase">Novo recurso</p>
           <h2 className="mt-6 text-[34px] leading-[44px] font-semibold sm:text-[48px] sm:leading-[60px] tracking-[-0.01em] text-[#1f2433]">
             Progressão automática,
             <br /> 
@@ -413,7 +413,7 @@ export default function Home() {
       </section>
 
       {/* Conversations (dark) */}
-      <section id="conversas" className="scroll-mt-20 bg-[#1e1a24] px-6 pt-[157px] pb-[169px]">
+      <section id="conversas" className="scroll-mt-20 bg-surface-dark px-6 pt-[157px] pb-[169px]">
         <h2 className="text-center text-[32px] leading-tight sm:text-[44px] font-semibold tracking-[-0.01em] text-white lg:text-[48px]">
           Fale do seu jeito, ele entende
         </h2>
@@ -447,18 +447,18 @@ export default function Home() {
             <details key={faq.q} className="group rounded-[20px] bg-white px-6 py-[25px]">
               <summary className="flex cursor-pointer list-none items-start justify-between gap-6 text-[18px] leading-7 font-medium [&::-webkit-details-marker]:hidden">
                 {faq.q}
-                <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-[#f3f4f6] transition-transform group-open:rotate-180">
+                <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary transition-transform group-open:rotate-180">
                   <ChevronDownIcon className="size-3.5" />
                 </span>
               </summary>
-              <p className="mt-3 pr-12 text-[16px] leading-6 text-[#5b5b66]">{faq.a}</p>
+              <p className="mt-3 pr-12 text-[16px] leading-6 text-muted-foreground">{faq.a}</p>
             </details>
           ))}
         </div>
         <div className="mt-8 flex justify-center">
           <Link
             href="#faq"
-            className="inline-flex items-center gap-2 rounded-full border border-[#e5e7eb] bg-white px-6 py-[13px] text-[16px] font-medium hover:bg-[#f3f4f6]"
+            className="inline-flex items-center gap-2 rounded-full border border-border bg-white px-6 py-[13px] text-[16px] font-medium hover:bg-secondary"
           >
             Ver todas as dúvidas <ArrowRightIcon className="size-4" />
           </Link>
@@ -479,10 +479,10 @@ export default function Home() {
                 <StarIcon key={i} className="size-11" />
               ))}
             </div>
-            <h2 className="mt-1 max-w-[400px] text-[36px] leading-[40px] font-bold sm:text-[48px] sm:leading-[48px] tracking-[-0.01em] text-[#1e1a24]">
+            <h2 className="mt-1 max-w-[400px] text-[36px] leading-[40px] font-bold sm:text-[48px] sm:leading-[48px] tracking-[-0.01em] text-surface-dark">
               Registre seu próximo treino com uma mensagem
             </h2>
-            <div className="mt-6 flex items-center gap-4 text-[18px] text-[#3f3f46]">
+            <div className="mt-6 flex items-center gap-4 text-[18px] text-strong">
               <span className="flex items-center gap-2">
                 <TelegramIcon className="size-6 text-[#3b3842]" /> Conversa no chat
               </span>
@@ -502,7 +502,7 @@ export default function Home() {
         <div className="mx-auto grid max-w-[1280px] gap-10 px-6 pt-7 pb-4 md:grid-cols-3 lg:px-4">
           <div>
             <Logo className="[&_img:first-child]:h-[37px] [&_img:last-child]:h-[29px]" />
-            <p className="mt-6 text-[14px] text-[#3f3f46]">Treine com o Iron AI a partir de R$ 14,90 por mês</p>
+            <p className="mt-6 text-[14px] text-strong">Treine com o Iron AI a partir de R$ 14,90 por mês</p>
             <CtaBadges size="sm" className="mt-4" />
           </div>
           {footerColumns.map((column) => (
@@ -511,11 +511,11 @@ export default function Home() {
               <ul className="mt-5 flex flex-col gap-[11px]">
                 {column.links.map((link) => (
                   <li key={link.label} className="flex items-center gap-2">
-                    <Link href={link.href} className="text-[14px] text-[#3f3f46] hover:text-black">
+                    <Link href={link.href} className="text-[14px] text-strong hover:text-black">
                       {link.label}
                     </Link>
                     {"badge" in link && (
-                      <span className="rounded-full bg-[#1e1a24] px-2 py-0.5 text-[11px] font-semibold text-white">{link.badge}</span>
+                      <span className="rounded-full bg-surface-dark px-2 py-0.5 text-[11px] font-semibold text-white">{link.badge}</span>
                     )}
                   </li>
                 ))}
@@ -524,7 +524,7 @@ export default function Home() {
           ))}
         </div>
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 border-t border-[#e6e6dc] px-4 py-3">
-          <p className="text-[14px] text-[#3f3f46]">© Copyright 2026, Iron AI. Todos os direitos reservados</p>
+          <p className="text-[14px] text-strong">© Copyright 2026, Iron AI. Todos os direitos reservados</p>
           <div className="flex items-center gap-4">
             <Link href="#" aria-label="Telegram">
               <TelegramIcon className="size-6" />

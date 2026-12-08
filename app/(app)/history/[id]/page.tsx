@@ -25,7 +25,7 @@ export default async function EditSessionPage({ params }: PageProps<"/history/[i
 
   return (
     <>
-      <Link href={HISTORY_URL} className="mb-6 inline-flex items-center gap-1 text-[14px] font-medium text-[#5b5b66] hover:text-[#111]">
+      <Link href={HISTORY_URL} className="mb-6 inline-flex items-center gap-1 text-[14px] font-medium text-muted-foreground hover:text-foreground">
         <ChevronLeftIcon className="size-4" /> Histórico
       </Link>
 
@@ -33,7 +33,7 @@ export default async function EditSessionPage({ params }: PageProps<"/history/[i
         <DayBadge letter={s.letter} size="lg" />
         <div>
           <h1 className="text-[28px] leading-[36px] font-semibold tracking-[-0.01em] sm:text-[34px]">{s.title}</h1>
-          <p className="text-[15px] text-[#5b5b66] capitalize">
+          <p className="text-[15px] text-muted-foreground capitalize">
             {formatDate(s.startedAt, timeZone, { weekday: "long", day: "2-digit", month: "long" })} · {formatTime(s.startedAt, timeZone)}
           </p>
         </div>

@@ -17,7 +17,7 @@ export function CtaBadges({ size = "lg", className = "" }: { size?: BadgeSize; c
       <Link href={SIGN_UP_URL} className={`${box} bg-black text-white`}>
         Assinar agora
       </Link>
-      <Link href={SIGN_IN_URL} className={`${box} border border-[#d4d4d8] bg-white text-[#111]`}>
+      <Link href={SIGN_IN_URL} className={`${box} border border-[#d4d4d8] bg-white text-foreground`}>
         Entrar
       </Link>
     </div>

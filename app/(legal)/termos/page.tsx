@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 const brl = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-const linkClass = "font-medium text-[#111] underline underline-offset-2";
+const linkClass = "font-medium text-foreground underline underline-offset-2";
 
 const sections: LegalSection[] = [
   {
