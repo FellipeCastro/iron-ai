@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ANNUAL_PRICE, MONTHLY_PRICE } from "@/lib/pricing";
+import { Button } from "@/components/ui/button";
 import { signUpForPlan } from "@/lib/routes";
 
 const brl = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -31,10 +32,10 @@ type PlanProps = {
 };
 
 function Plan({ plan, name, price, period, note, highlight = false }: PlanProps) {
-  const tone = highlight ? "bg-surface-dark text-white shadow-[0_20px_50px_rgba(0,0,0,0.28)]" : "bg-white text-foreground shadow-[0_8px_30px_rgba(0,0,0,0.06)]";
-  const muted = highlight ? "text-[#d4d4d8]" : "text-muted-foreground";
+  const tone = highlight ? "bg-surface-dark text-white shadow-[0_20px_50px_rgba(0,0,0,0.28)]" : "bg-card text-foreground shadow-[0_8px_30px_rgba(0,0,0,0.06)]";
+  const muted = highlight ? "text-line" : "text-muted-foreground";
   return (
-    <article className={`relative flex flex-col rounded-[28px] px-8 pt-9 pb-8 ${tone}`}>
+    <article className={`relative flex flex-col rounded-card px-8 pt-9 pb-8 ${tone}`}>
       {highlight && (
         <span className="absolute -top-3.5 left-8 rounded-full bg-brand px-3.5 py-1 text-[12px] font-semibold tracking-wide text-white uppercase">
           Melhor valor
@@ -46,14 +47,9 @@ function Plan({ plan, name, price, period, note, highlight = false }: PlanProps)
         <span className={`text-[16px] ${muted}`}>{period}</span>
       </p>
       <p className={`mt-2 min-h-6 text-[14px] ${muted}`}>{note}</p>
-      <Link
-        href={signUpForPlan(plan)}
-        className={`mt-7 inline-flex h-12 items-center justify-center rounded-full text-[17px] font-semibold transition-opacity hover:opacity-85 ${
-          highlight ? "bg-white text-foreground" : "bg-black text-white"
-        }`}
-      >
-        Assinar agora
-      </Link>
+      <Button size="lg" variant={highlight ? "inverse" : "default"} asChild className="mt-7">
+        <Link href={signUpForPlan(plan)}>Assinar agora</Link>
+      </Button>
       <ul className="mt-8 flex flex-col gap-3.5">
         {features.map((feature) => (
           <li key={feature} className={`flex items-start gap-3 text-[15px] leading-5 ${highlight ? "text-white" : "text-strong"}`}>

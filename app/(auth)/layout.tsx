@@ -33,7 +33,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <br />
           começa aqui 💪
         </h2>
-        <ul className="mt-6 flex flex-col gap-3 text-[16px] text-[#d4d4d8]">
+        <ul className="mt-6 flex flex-col gap-3 text-[16px] text-line">
           {highlights.map((item) => (
             <li key={item} className="flex items-center gap-3">
               <span className="size-1.5 rounded-full bg-[#2AABEE]" />

@@ -41,6 +41,8 @@
   --divider: #ececec;
   --hairline: #f1f1f4;
   --soft: #f9f9fb;
+  --line: #d4d4d8;
+  --faint: #a1a1aa;
   --success: #15803d;
   --success-bg: #ecfdf3;
   --danger: #be123c;
@@ -94,6 +96,8 @@
   --color-divider: var(--divider);
   --color-hairline: var(--hairline);
   --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-faint: var(--faint);
   --color-success: var(--success);
   --color-success-bg: var(--success-bg);
   --color-danger: var(--danger);

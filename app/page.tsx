@@ -7,11 +7,12 @@ import { Logo } from "@/components/brand/logo";
 import { CtaBadges, SIGN_IN_URL } from "@/components/landing/cta-badges";
 import { FeatureShowcase } from "@/components/landing/feature-showcase";
 import { Pricing } from "@/components/landing/pricing";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Button } from "@/components/ui/button";
 import { ANNUAL_PRICE, MONTHLY_PRICE } from "@/lib/pricing";
 import {
   ArrowRightIcon,
   ChartUpIcon,
-  ChevronDownIcon,
   DumbbellIcon,
   GithubIcon,
   InstagramIcon,
@@ -381,7 +382,7 @@ export default function Home() {
         <p className="mt-2 text-center text-[18px] text-[#333]">Registre pelo chat e saiba exatamente quando subir a carga.</p>
         <div className="mx-auto mt-[84px] grid max-w-[1120px] gap-8 md:grid-cols-3">
           {reasons.map((reason) => (
-            <article key={reason.title} className="rounded-[28px] bg-white px-8 pt-8 pb-10 shadow-[0_8px_30px_rgba(0,0,0,0.04)]">
+            <article key={reason.title} className="rounded-card bg-card px-8 pt-8 pb-10 shadow-card">
               <div className="flex size-16 items-center justify-center rounded-xl bg-muted">{reason.icon}</div>
               <h3 className="mt-6 text-[20px] font-bold">{reason.title}</h3>
               <p className="mt-6 text-[14px] leading-5 text-strong">{reason.text}</p>
@@ -429,7 +430,7 @@ export default function Home() {
                 </span>
                 <h3 className="text-[20px] font-semibold text-white">{item.label}</h3>
               </div>
-              <p className="mt-5 text-[14px] leading-5 font-medium text-[#d4d4d8]">{item.text}</p>
+              <p className="mt-5 text-[14px] leading-5 font-medium text-line">{item.text}</p>
             </article>
           ))}
         </div>
@@ -442,26 +443,20 @@ export default function Home() {
       <section id="faq" className="scroll-mt-20 bg-[linear-gradient(180deg,#f4f9f9,#f9fcf5)] px-6 pt-[134px] pb-8">
         <h2 className="text-center text-[32px] leading-tight sm:text-[44px] font-medium tracking-[-0.01em] lg:text-[48px]">Perguntas frequentes</h2>
         <p className="mt-2 text-center text-[18px] text-[#333]">As dúvidas que mais recebemos.</p>
-        <div className="mx-auto mt-[52px] flex max-w-[768px] flex-col gap-3">
+        <Accordion type="multiple" className="mx-auto mt-[52px] flex max-w-[768px] flex-col gap-3">
           {faqs.map((faq) => (
-            <details key={faq.q} className="group rounded-[20px] bg-white px-6 py-[25px]">
-              <summary className="flex cursor-pointer list-none items-start justify-between gap-6 text-[18px] leading-7 font-medium [&::-webkit-details-marker]:hidden">
-                {faq.q}
-                <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary transition-transform group-open:rotate-180">
-                  <ChevronDownIcon className="size-3.5" />
-                </span>
-              </summary>
-              <p className="mt-3 pr-12 text-[16px] leading-6 text-muted-foreground">{faq.a}</p>
-            </details>
+            <AccordionItem key={faq.q} value={faq.q} className="rounded-[20px] border-b-0 bg-card px-6 py-[25px]">
+              <AccordionTrigger className="gap-6 py-0 text-[18px] leading-7 font-medium">{faq.q}</AccordionTrigger>
+              <AccordionContent className="pt-3 pr-12 pb-0 text-[16px] leading-6 text-muted-foreground">{faq.a}</AccordionContent>
+            </AccordionItem>
           ))}
-        </div>
+        </Accordion>
         <div className="mt-8 flex justify-center">
-          <Link
-            href="#faq"
-            className="inline-flex items-center gap-2 rounded-full border border-border bg-white px-6 py-[13px] text-[16px] font-medium hover:bg-secondary"
-          >
-            Ver todas as dúvidas <ArrowRightIcon className="size-4" />
-          </Link>
+          <Button variant="outline" asChild className="h-[50px] text-[16px]">
+            <Link href="#faq">
+              Ver todas as dúvidas <ArrowRightIcon className="size-4" />
+            </Link>
+          </Button>
         </div>
       </section>
 
@@ -486,7 +481,7 @@ export default function Home() {
               <span className="flex items-center gap-2">
                 <TelegramIcon className="size-6 text-[#3b3842]" /> Conversa no chat
               </span>
-              <span className="size-1 rounded-full bg-[#a1a1aa]" />
+              <span className="size-1 rounded-full bg-faint" />
               <span className="flex items-center gap-2">
                 <MonitorIcon className="size-6 text-[#3b3842]" /> Painel web
               </span>

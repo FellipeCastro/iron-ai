@@ -81,16 +81,3 @@ export function DayBadge({ letter, size = "md" }: { letter: DayLetter; size?: "s
     </span>
   );
 }
-
-/** @deprecated Use `<Button>` from `@/components/ui/button`. Kept while screens are migrated. */
-export const buttonPrimary =
-  "inline-flex h-11 items-center justify-center gap-2 rounded-full bg-primary px-6 text-[15px] font-semibold text-primary-foreground transition-opacity hover:opacity-85 disabled:opacity-40";
-/** @deprecated Use `<Button variant="outline">`. */
-export const buttonSecondary =
-  "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-border bg-background px-6 text-[15px] font-medium transition-colors hover:bg-accent disabled:opacity-40";
-/** @deprecated Use `<Button variant="destructive">`. */
-export const buttonDanger =
-  "inline-flex h-11 items-center justify-center gap-2 rounded-full bg-destructive px-6 text-[15px] font-semibold text-destructive-foreground transition-opacity hover:opacity-85 disabled:opacity-40";
-/** @deprecated Use `<Input>` from `@/components/ui/input`. */
-export const inputBase =
-  "h-11 rounded-[12px] border border-input bg-background px-4 text-[16px] outline-none sm:text-[15px] transition-colors focus:border-ring";

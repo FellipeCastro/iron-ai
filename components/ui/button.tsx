@@ -30,7 +30,7 @@ const buttonVariants = cva(
         sm: "h-9 gap-1.5 px-4 text-[14px] has-[>svg]:px-3",
         // Inline edit forms (history): small pill with 13px text.
         compact: "h-9 gap-1.5 px-4 text-[13px] [&_svg:not([class*='size-'])]:size-3.5",
-        lg: "h-12 px-7 text-[16px] has-[>svg]:px-6",
+        lg: "h-12 px-7 text-[17px] font-semibold has-[>svg]:px-6",
         icon: "size-11",
         "icon-xs": "size-7 [&_svg:not([class*='size-'])]:size-3",
         "icon-sm": "size-9",

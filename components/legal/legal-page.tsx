@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 // Building blocks for the legal pages (/termos, /privacidade), following the landing's visual language.
 
@@ -27,13 +28,13 @@ export function LegalPage({
 
       {/* Table of contents */}
       <nav aria-label="Nesta página" className="hidden lg:block">
-        <div className="sticky top-8 rounded-[28px] bg-white p-6 shadow-[0_8px_30px_rgba(0,0,0,0.04)]">
+        <div className="sticky top-8 rounded-card bg-card p-6 shadow-card">
           <p className="text-[13px] font-semibold tracking-[0.06em] text-subtle uppercase">Nesta página</p>
           <ol className="mt-4 flex flex-col gap-2.5">
             {sections.map((s, i) => (
               <li key={s.id}>
-                <Link href={`#${s.id}`} className="flex gap-2 text-[14px] leading-5 text-strong hover:text-black">
-                  <span className="text-[#a1a1aa] tabular-nums">{i + 1}.</span>
+                <Link href={`#${s.id}`} className="flex gap-2 text-[14px] leading-5 text-strong hover:text-foreground">
+                  <span className="text-faint tabular-nums">{i + 1}.</span>
                   {s.title}
                 </Link>
               </li>
@@ -42,7 +43,7 @@ export function LegalPage({
         </div>
       </nav>
 
-      <article className="min-w-0 rounded-[28px] bg-white p-6 shadow-[0_8px_30px_rgba(0,0,0,0.04)] sm:p-10">
+      <article className="min-w-0 rounded-card bg-card p-6 shadow-card sm:p-10">
         <div className="text-[16px] leading-7 text-strong">{intro}</div>
         {sections.map((s, i) => (
           <section key={s.id} id={s.id} className="mt-10 scroll-mt-8 border-t border-hairline pt-8">
@@ -58,7 +59,7 @@ export function LegalPage({
 }
 
 export function List({ children }: { children: React.ReactNode }) {
-  return <ul className="flex list-disc flex-col gap-2 pl-6 marker:text-[#a1a1aa]">{children}</ul>;
+  return <ul className="flex list-disc flex-col gap-2 pl-6 marker:text-faint">{children}</ul>;
 }
 
 export function Strong({ children }: { children: React.ReactNode }) {
@@ -76,29 +77,29 @@ export function Callout({ children }: { children: React.ReactNode }) {
 
 export function DataTable({ head, rows }: { head: string[]; rows: React.ReactNode[][] }) {
   return (
-    <div className="overflow-x-auto rounded-[20px] border border-hairline">
-      <table className="w-full min-w-[560px] text-left text-[14px] leading-6">
-        <thead className="bg-soft text-foreground">
-          <tr>
+    <div className="overflow-hidden rounded-[20px] border border-hairline">
+      <Table className="min-w-[560px] text-[14px] leading-6">
+        <TableHeader className="bg-soft [&_tr]:border-b-0">
+          <TableRow className="hover:bg-transparent">
             {head.map((h) => (
-              <th key={h} className="px-4 py-3 font-semibold">
+              <TableHead key={h} className="h-auto px-4 py-3 font-semibold">
                 {h}
-              </th>
+              </TableHead>
             ))}
-          </tr>
-        </thead>
-        <tbody>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {rows.map((row, i) => (
-            <tr key={i} className="border-t border-hairline align-top">
+            <TableRow key={i} className="border-t border-b-0 border-hairline align-top hover:bg-transparent">
               {row.map((cell, j) => (
-                <td key={j} className="px-4 py-3">
+                <TableCell key={j} className="px-4 py-3 align-top whitespace-normal">
                   {cell}
-                </td>
+                </TableCell>
               ))}
-            </tr>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }

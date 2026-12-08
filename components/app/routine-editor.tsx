@@ -168,7 +168,7 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
                 size="icon"
                 onClick={addDay}
                 aria-label="Adicionar treino"
-                className="ml-1 rounded-2xl border-dashed border-[#d4d4d8] text-muted-foreground hover:bg-muted sm:ml-2 sm:size-12"
+                className="ml-1 rounded-2xl border-dashed border-line text-muted-foreground hover:bg-muted sm:ml-2 sm:size-12"
               >
                 <PlusIcon className="size-5" />
               </Button>

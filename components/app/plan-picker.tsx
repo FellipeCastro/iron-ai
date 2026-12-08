@@ -4,7 +4,9 @@ import { toast } from "sonner";
 import { useRef, useState, useTransition } from "react";
 import { startCheckoutAction } from "@/app/(app)/actions";
 import { ANNUAL_PRICE, MONTHLY_PRICE } from "@/lib/pricing";
-import { buttonPrimary } from "./ui";
+import { Button } from "@/components/ui/button";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { cn } from "@/lib/utils";
 
 type Plan = "monthly" | "annual";
 
@@ -46,55 +48,42 @@ export function PlanPicker({ initial }: { initial: Plan }) {
 
   return (
     <div>
-      <fieldset>
-        <legend className="sr-only">Plano</legend>
-        <div className="grid gap-5 md:grid-cols-2">
-          {plans.map((p) => {
-            const on = selected === p.plan;
-            return (
-              <label
-                key={p.plan}
-                className={`relative flex cursor-pointer flex-col rounded-[28px] bg-white px-7 pt-8 pb-7 shadow-[0_8px_30px_rgba(0,0,0,0.06)] transition-shadow has-focus-visible:ring-2 has-focus-visible:ring-black ${
-                  on ? "outline-2 outline-black" : "outline-1 outline-border hover:outline-[#a1a1aa]"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="plan"
-                  value={p.plan}
-                  checked={on}
-                  onChange={() => setSelected(p.plan)}
-                  className="sr-only"
-                />
-                {p.badge && (
-                  <span className="absolute -top-3 left-7 rounded-full bg-brand px-3 py-0.5 text-[12px] font-semibold tracking-wide text-white uppercase">
-                    {p.badge}
-                  </span>
-                )}
-                <span className="flex items-center justify-between">
-                  <span className="text-[20px] font-bold">{p.name}</span>
-                  <span
-                    aria-hidden
-                    className={`flex size-6 items-center justify-center rounded-full border-2 ${on ? "border-black bg-black" : "border-[#d4d4d8]"}`}
-                  >
-                    {on && <span className="size-2 rounded-full bg-white" />}
-                  </span>
+      <RadioGroup aria-label="Plano" value={selected} onValueChange={(v) => setSelected(v as Plan)} className="grid gap-5 md:grid-cols-2">
+        {plans.map((p) => {
+          const on = selected === p.plan;
+          return (
+            <label
+              key={p.plan}
+              htmlFor={`plan-${p.plan}`}
+              className={cn(
+                "relative flex cursor-pointer flex-col rounded-card bg-card px-7 pt-8 pb-7 shadow-[0_8px_30px_rgba(0,0,0,0.06)] transition-shadow has-focus-visible:ring-2 has-focus-visible:ring-ring",
+                on ? "outline-2 outline-primary" : "outline-1 outline-border hover:outline-faint",
+              )}
+            >
+              {p.badge && (
+                <span className="absolute -top-3 left-7 rounded-full bg-brand px-3 py-0.5 text-[12px] font-semibold tracking-wide text-white uppercase">
+                  {p.badge}
                 </span>
-                <span className="mt-4 flex items-baseline gap-1.5">
-                  <span className="text-[40px] leading-none font-semibold tracking-[-0.02em]">{p.price}</span>
-                  <span className="text-[16px] text-muted-foreground">{p.period}</span>
-                </span>
-                <span className="mt-2 text-[14px] text-muted-foreground">{p.note}</span>
-              </label>
-            );
-          })}
-        </div>
-      </fieldset>
+              )}
+              <span className="flex items-center justify-between">
+                <span className="text-[20px] font-bold">{p.name}</span>
+                {/* The ring on the card shows focus, so the radio itself needs none. */}
+                <RadioGroupItem id={`plan-${p.plan}`} value={p.plan} aria-label={p.name} className="focus-visible:ring-0" />
+              </span>
+              <span className="mt-4 flex items-baseline gap-1.5">
+                <span className="text-[40px] leading-none font-semibold tracking-[-0.02em]">{p.price}</span>
+                <span className="text-[16px] text-muted-foreground">{p.period}</span>
+              </span>
+              <span className="mt-2 text-[14px] text-muted-foreground">{p.note}</span>
+            </label>
+          );
+        })}
+      </RadioGroup>
 
       <div className="mt-8 flex flex-col items-center gap-3">
-        <button type="button" disabled={pending} onClick={continueToCheckout} className={`${buttonPrimary} h-12! px-8! text-[17px]!`}>
+        <Button size="lg" disabled={pending} onClick={continueToCheckout} className="px-8">
           {pending ? "Abrindo pagamento…" : "Assinar agora"}
-        </button>
+        </Button>
         <p className="text-center text-[14px] text-muted-foreground">
           Cobrança imediata no cartão. Você pode cancelar a qualquer momento.
         </p>

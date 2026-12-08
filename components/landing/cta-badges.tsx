@@ -1,25 +1,27 @@
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { SIGN_IN_URL, SIGN_UP_URL } from "@/lib/routes";
+import { cn } from "@/lib/utils";
 
 export { SIGN_IN_URL, SIGN_UP_URL } from "@/lib/routes";
 
 type BadgeSize = "sm" | "lg";
 
+// "sm" is the header size (h-10), between the Button sizes "sm" and "default".
 const sizes: Record<BadgeSize, string> = {
-  sm: "h-10 px-5 text-[15px]",
-  lg: "h-12 px-7 text-[17px]",
+  sm: "h-10 px-5 text-[15px] font-semibold",
+  lg: "",
 };
 
 export function CtaBadges({ size = "lg", className = "" }: { size?: BadgeSize; className?: string }) {
-  const box = `inline-flex items-center justify-center rounded-full font-semibold transition-opacity hover:opacity-85 ${sizes[size]}`;
   return (
-    <div className={`flex flex-wrap items-center gap-3 ${className}`}>
-      <Link href={SIGN_UP_URL} className={`${box} bg-black text-white`}>
-        Assinar agora
-      </Link>
-      <Link href={SIGN_IN_URL} className={`${box} border border-[#d4d4d8] bg-white text-foreground`}>
-        Entrar
-      </Link>
+    <div className={cn("flex flex-wrap items-center gap-3", className)}>
+      <Button size="lg" asChild className={sizes[size]}>
+        <Link href={SIGN_UP_URL}>Assinar agora</Link>
+      </Button>
+      <Button variant="outline" size="lg" asChild className={cn("border-line hover:bg-background hover:opacity-85", sizes[size])}>
+        <Link href={SIGN_IN_URL}>Entrar</Link>
+      </Button>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Show, UserButton } from "@clerk/nextjs";
 import { Suspense } from "react";
 import { CtaBadges } from "@/components/landing/cta-badges";
+import { Button } from "@/components/ui/button";
 import { ArrowRightIcon } from "@/components/landing/icons";
 import { DASHBOARD_URL, SIGN_IN_URL } from "@/lib/routes";
 
@@ -16,12 +17,11 @@ export function HeaderAuth() {
           <CtaBadges size="sm" className="hidden md:flex" />
         </Show>
         <Show when="signed-in">
-          <Link
-            href={DASHBOARD_URL}
-            className="inline-flex h-10 items-center gap-2 rounded-full bg-black px-5 text-[15px] font-semibold text-white transition-opacity hover:opacity-85"
-          >
-            Abrir painel <ArrowRightIcon className="size-4" />
-          </Link>
+          <Button asChild className="h-10 px-5">
+            <Link href={DASHBOARD_URL}>
+              Abrir painel <ArrowRightIcon className="size-4" />
+            </Link>
+          </Button>
           <UserButton />
         </Show>
       </Suspense>
