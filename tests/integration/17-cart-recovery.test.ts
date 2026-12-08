@@ -31,6 +31,8 @@ async function lead(ageMs: number, now: number, overrides: Partial<typeof users.
 
 const run = (now: number) => runTask<{ timestamp: Date }, { sent: number; skipped: number; failed: number }>(cartRecovery, { timestamp: new Date(now) });
 const kinds = async (userId: string) => (await db.select().from(emailLog).where(eq(emailLog.userId, userId))).map((r) => r.kind).sort();
+const statuses = async (userId: string) =>
+  (await db.select().from(emailLog).where(eq(emailLog.userId, userId))).map((r) => `${r.kind}:${r.status}`).sort();
 
 describe("cart-recovery", () => {
   it("quando o lead tem 2h de conta, então recebe a etapa 1 com link para /assinar e cabeçalhos de descadastro", async () => {
@@ -50,7 +52,7 @@ describe("cart-recovery", () => {
     expect(call.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
     expect(call.headers?.["List-Unsubscribe"]).toContain(`/api/email/unsubscribe?u=${user.id}&t=`);
     const [row] = await db.select().from(emailLog).where(eq(emailLog.userId, user.id));
-    expect(row).toMatchObject({ kind: "cart_1", resendId: "re_email_1" });
+    expect(row).toMatchObject({ kind: "cart_1", status: "sent", resendId: "re_email_1" });
   });
 
   it("quando roda 2 vezes, então não reenvia", async () => {
@@ -116,20 +118,39 @@ describe("cart-recovery", () => {
     const user = await createUser({ createdAt: new Date(now - 2 * HOUR) });
 
     expect(await run(now)).toEqual({ sent: 0, skipped: 1, failed: 0 });
-    expect(await kinds(user.id)).toEqual(["cart_1"]);
+    expect(await statuses(user.id)).toEqual(["cart_1:skipped"]);
     expect(resendCalls).toHaveLength(0);
   });
 
-  it("quando o Resend falha de forma transitória, então libera o claim e a próxima run envia", async () => {
+  it("quando o Resend falha de forma transitória, então o claim fica pendente e a próxima run reenvia com a mesma chave", async () => {
     const now = Date.now();
     const user = await lead(2 * HOUR, now);
     resendState.fail.push({ status: 500, name: "internal_server_error" });
 
     expect(await run(now)).toEqual({ sent: 0, skipped: 0, failed: 1 });
-    expect(await kinds(user.id)).toEqual([]);
+    expect(await statuses(user.id)).toEqual(["cart_1:pending"]);
+    // Ainda dentro do prazo de uma run em andamento: não é retomado.
+    expect(await run(now + 5 * 60_000)).toEqual({ sent: 0, skipped: 0, failed: 0 });
 
     expect(await run(now + HOUR)).toEqual({ sent: 1, skipped: 0, failed: 0 });
-    expect(await kinds(user.id)).toEqual(["cart_1"]);
+    expect(await statuses(user.id)).toEqual(["cart_1:sent"]);
+    expect(resendCalls.map((c) => c.idempotencyKey)).toEqual([`cart-${user.id}-1`]);
+  });
+
+  it("quando uma run morreu depois do claim, então a próxima retoma; fora da janela de idempotência, fecha sem enviar", async () => {
+    const now = Date.now();
+    const recent = await lead(3 * HOUR, now);
+    const old = await lead(26 * HOUR, now);
+    await db.insert(emailLog).values([
+      { userId: recent.id, kind: "cart_1", sentAt: new Date(now - HOUR), attemptedAt: new Date(now - HOUR) },
+      { userId: old.id, kind: "cart_1", sentAt: new Date(now - 25 * HOUR), attemptedAt: new Date(now - 25 * HOUR) },
+    ]);
+
+    // O antigo fica com a etapa 1 encerrada como pulada e segue a sequência normal (etapa 2 já devida).
+    expect(await run(now)).toEqual({ sent: 2, skipped: 0, failed: 0 });
+    expect(await statuses(recent.id)).toEqual(["cart_1:sent"]);
+    expect(await statuses(old.id)).toEqual(["cart_1:skipped", "cart_2:sent"]);
+    expect(resendCalls.map((c) => c.idempotencyKey).sort()).toEqual([`cart-${old.id}-2`, `cart-${recent.id}-1`].sort());
   });
 
   it("quando o Resend recusa o endereço, então mantém o claim e não tenta de novo", async () => {
@@ -139,7 +160,7 @@ describe("cart-recovery", () => {
 
     expect(await run(now)).toEqual({ sent: 0, skipped: 0, failed: 1 });
     expect(await run(now + HOUR)).toEqual({ sent: 0, skipped: 0, failed: 0 });
-    expect(await kinds(user.id)).toEqual(["cart_1"]);
+    expect(await statuses(user.id)).toEqual(["cart_1:skipped"]);
   });
 });
 

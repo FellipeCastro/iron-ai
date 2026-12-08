@@ -131,7 +131,9 @@ jobs:
       - run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
 
   deploy-trigger:
-    needs: [check, integration, migrate-prod]
+    # Depois da Vercel: um cron novo (ex.: cart-recovery) pode rodar assim que é publicado, e os links que ele
+    # envia (descadastro em /api/email/unsubscribe) precisam já estar no ar.
+    needs: [check, integration, migrate-prod, deploy-vercel]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency: deploy-trigger

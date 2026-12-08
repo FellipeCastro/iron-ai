@@ -36,6 +36,11 @@ describe("dueStep", () => {
     expect(dueStep(25 * HOUR, [2])).toBeNull();
   });
 
+  it("sends nothing when a later step than the due one was recorded", () => {
+    expect(dueStep(2 * HOUR, [3])).toBeNull();
+    expect(dueStep(25 * HOUR, [3])).toBeNull();
+  });
+
   it("stops after 30 days", () => {
     expect(dueStep(30 * DAY, [])).toBe(3);
     expect(dueStep(31 * DAY, [])).toBeNull();

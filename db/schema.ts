@@ -434,8 +434,11 @@ export const reportLog = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.kind, t.period] })],
 ).enableRLS();
 
-// One row per marketing e-mail sent (or deliberately skipped): the claim that keeps a rerun from sending it twice.
+// One row per marketing e-mail: the claim that keeps a rerun from sending it twice.
 // Cart recovery steps are "cart_1".."cart_3" (lib/engine/cart-recovery.ts). Server-only (no app_runtime access).
+// `status`: "pending" = claimed, outcome not known yet (the run died, the save after the send failed, or Resend failed
+// transiently); a later run takes it over and resends with the same Resend idempotency key, only while that key is
+// still inside Resend's window, then closes it. "sent" and "skipped" (no address, refused, window over) are final.
 export const emailLog = pgTable(
   "email_log",
   {
@@ -443,8 +446,12 @@ export const emailLog = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     kind: text("kind", { enum: ["cart_1", "cart_2", "cart_3"] }).notNull(),
+    // When the step was first claimed (= the first send attempt): the Resend idempotency window counts from here.
     sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
-    // Resend's e-mail id, once the provider accepted the message. Null while claimed or when skipped.
+    status: text("status", { enum: ["pending", "sent", "skipped"] }).notNull().default("pending"),
+    // Last time a run claimed or took over the row; a pending row is abandoned once no run can still be on it.
+    attemptedAt: timestamp("attempted_at", { withTimezone: true }).notNull().defaultNow(),
+    // Resend's e-mail id, once the provider accepted the message.
     resendId: text("resend_id"),
   },
   (t) => [primaryKey({ columns: [t.userId, t.kind] })],

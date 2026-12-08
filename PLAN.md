@@ -20,7 +20,7 @@ Usuários criam conta no Clerk (o webhook `user.created` grava uma linha em `use
 ## Mudanças
 
 ### 1. Banco ([db/schema.ts](db/schema.ts) + `npm run db:generate`)
-- Nova tabela `email_log` (padrão do `reportLog`): `userId` (FK cascade), `kind` (`"cart_1" | "cart_2" | "cart_3"`), `sentAt`, `resendId` (nullable). PK `(userId, kind)` = claim contra envio duplo. `.enableRLS()`.
+- Nova tabela `email_log` (padrão do `reportLog`): `userId` (FK cascade), `kind` (`"cart_1" | "cart_2" | "cart_3"`), `sentAt` (primeiro claim), `status` (`pending` | `sent` | `skipped`), `attemptedAt` (último claim/retomada), `resendId` (nullable). PK `(userId, kind)` = claim contra envio duplo. `.enableRLS()`. Migrações `0029` + `0030`.
 - Coluna `users.marketing_opt_out_at timestamp null`.
 - Conferir as migrações de grants/RLS (`0011_least_privilege_grants.sql`, `0027_app_runtime_membership.sql`) e replicar os grants para a nova tabela/coluna no mesmo padrão.
 
@@ -40,7 +40,7 @@ Texto sempre de template (nunca LLM), como no resto do produto. Usar a skill `co
 - `lib/email/unsubscribe.ts`: token = HMAC-SHA256(`userId`) com `EMAIL_UNSUBSCRIBE_SECRET`; `verify` com `timingSafeEqual`.
 - `app/api/email/unsubscribe/route.ts`:
   - `POST` (one-click RFC 8058, exigido por Gmail/Yahoo) → seta `marketing_opt_out_at`, 200.
-  - `GET` → página simples "Você não receberá mais esses e-mails" (ou redireciona para uma página estática) e também grava.
+  - `GET` → só mostra a página de confirmação com um botão (formulário `POST`); **não grava** (scanners de link abrem o GET sozinhos). Quem grava é sempre o `POST`.
 - Headers em todo envio: `List-Unsubscribe: <https://.../api/email/unsubscribe?u=...&t=...>` e `List-Unsubscribe-Post: List-Unsubscribe=One-Click`.
 - Rota pública: [proxy.ts](proxy.ts) não bloqueia (cada rota se protege), então basta não chamar `auth.protect()`.
 
@@ -49,17 +49,18 @@ Carregar a skill `trigger-authoring-tasks` antes. Modelo: [trigger/reports.ts](t
 - `schedules.task({ id: "cart-recovery", cron: "10 * * * *", machine: "micro", maxDuration: 300 })`.
 - Query dos leads (left join `subscriptions` onde `subscriptions.userId is null`) + `email_log` enviados.
 - Para cada lead com `dueStep` ≠ null:
-  1. Rechecar acesso/assinatura.
-  2. Claim: `insert email_log ... onConflictDoNothing().returning()`; se vazio, pula.
+  1. Pausa entre envios (abaixo) **antes** da checagem final; rechecar acesso/assinatura/descadastro e o limite de 30 dias pela idade atual da conta (o timestamp do schedule só escolhe a etapa).
+  2. Claim: `insert email_log ... onConflictDoNothing().returning()` com `status = pending`; se vazio, pula. Sem e-mail ou recusa permanente → `skipped` (final).
   3. Buscar e-mail/nome no Clerk. Para reduzir chamadas, `clerk.users.getUserList({ userId: [...ids], limit: 100 })` em lote antes do laço. Usar `createClerkClient({ secretKey })` de `@clerk/backend` (a task roda fora do Next; conferir se o pacote já vem com `@clerk/nextjs`). Usuário inexistente no Clerk → mantém o claim e pula.
-  4. `sendEmail`; salvar `resendId`.
-  5. Falha transitória → apaga o claim (retenta na próxima hora). Permanente → mantém o claim.
-  6. Respeitar o limite do Resend (2 req/s no plano padrão): pausa ~600ms entre envios.
+  4. `sendEmail`; salvar `status = sent` e `resendId`. Se o Resend aceitou e só o salvamento falhou, o claim fica `pending` (nunca é apagado).
+  5. Falha transitória (resultado incerto) → o claim fica `pending`. Uma run seguinte retoma claims `pending` abandonados (>15 min) e reenvia com a mesma chave de idempotência, só dentro da janela do Resend (23h desde o claim); depois disso fecha como `skipped` sem enviar.
+  6. Respeitar o limite do Resend (2 req/s no plano padrão): pausa ~600ms entre envios, antes da checagem do passo 1 (um descadastro feito durante a pausa ainda impede o envio).
 - Logs só com `user_id`, `step` e contadores — **sem e-mail nem nome** (regra de Sentry sem PII).
 - Retornar `{ sent, skipped, failed }`, como `reports`.
 
 ### 6. Documentação e conformidade
 - README: novas variáveis `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_UNSUBSCRIBE_SECRET` (também no Trigger.dev prod e na Vercel); descrever a task `cart-recovery` junto de `tick`/`periodic-reports`; passo de verificar o domínio no Resend (SPF/DKIM/DMARC).
+- Deploy (`.github/workflows/ci.yml`): `deploy-trigger` passa a depender de `deploy-vercel` (além de `migrate-prod`, que segue antes dos dois), para o cron `cart-recovery` só ser ativado depois que a rota de descadastro está publicada na Vercel.
 - AGENTS.md: linha da task no mapa do projeto.
 - [app/(legal)/privacidade/page.tsx](app/(legal)/privacidade/page.tsx): informar que o e-mail é usado para lembretes de conclusão do cadastro, com opção de descadastro, e citar o Resend como operador.
 
@@ -70,5 +71,5 @@ Alterados: `db/schema.ts`, `package.json`, `README.md`, `AGENTS.md`, página de 
 ## Verificação
 1. `npm run lint && npm run typecheck && npm test` e `npm run db:check`.
 2. Teste unitário de `dueStep`: idades 30min/2h/25h/80h/31d, etapas já enviadas, etapas puladas.
-3. Teste de integração `17-cart-recovery` (padrão de `16-crons`, `runTask` com `payload.timestamp`, Resend mockado): lead novo recebe etapa 1; rodar de novo não reenvia; quem tem assinatura ou `complimentary` não recebe; opt-out não recebe; lead de 10 dias recebe só a etapa 3; erro transitório libera o claim; POST de descadastro com token inválido → 400, válido → grava.
-4. Manual: `npm run trigger:dev`, criar conta de teste sem pagar, disparar a task pelo dashboard do Trigger.dev com timestamp ajustado e conferir o e-mail recebido, o link para `/assinar` e o botão "Cancelar inscrição" do Gmail.
+3. Teste de integração `17-cart-recovery` (padrão de `16-crons`, `runTask` com `payload.timestamp`, Resend mockado): lead novo recebe etapa 1; rodar de novo não reenvia; quem tem assinatura ou `complimentary` não recebe; opt-out não recebe; lead de 10 dias recebe só a etapa 3; erro transitório deixa o claim `pending` e a run seguinte reenvia com a mesma chave; claim abandonado é retomado dentro da janela e fechado fora dela; POST de descadastro com token inválido → 400, válido → grava; GET válido só mostra a confirmação, sem gravar.
+4. Manual: expor o app local por um túnel HTTPS público (ex.: `cloudflared tunnel --url http://localhost:3000`) e definir `NEXT_PUBLIC_SITE_URL` com essa URL **antes** de iniciar `npm run trigger:dev` (é dela que saem os links e o `List-Unsubscribe`). Criar conta de teste sem pagar, disparar a task pelo dashboard do Trigger.dev com timestamp ajustado, conferir o e-mail, o link para `/assinar`, e clicar em "Cancelar inscrição" do Gmail: conferir que o `POST` chegou pelo túnel e gravou `marketing_opt_out_at`.

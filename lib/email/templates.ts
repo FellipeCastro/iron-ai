@@ -34,7 +34,7 @@ const COPY: Record<CartStep, (hi: string) => Copy> = {
     paragraphs: [
       hi,
       "Uma explicação rápida de como o Iron AI decide a carga de cada série.",
-      "Ele olha o que você registrou. Se você bateu as repetições da meta, a próxima série pede uma a mais. Quando chega a 12, a carga sobe e as repetições voltam para 6. Você não precisa lembrar o que fez na semana passada.",
+      "Ele olha o que você registrou em cada série. Se bateu as repetições da meta, no próximo treino essa mesma série pede uma a mais. Quando chega a 12, a carga dela sobe e as repetições voltam para 6. Você não precisa lembrar o que fez na semana passada.",
       "Para registrar, você manda mensagem no Telegram entre uma série e outra, do jeito que escreveria para um amigo. Se errar o peso, manda “errei, foi 25kg” e ele corrige.",
       { link: ["Sua conta continua lá. Para começar, é só ", "escolher o plano", "."] },
     ],
