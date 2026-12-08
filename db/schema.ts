@@ -94,6 +94,8 @@ export const subscriptions = pgTable("subscriptions", {
   currentPeriodStart: timestamp("current_period_start", { withTimezone: true }),
   currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }).notNull(),
   trialEnd: timestamp("trial_end", { withTimezone: true }),
+  // When the Stripe subscription was created: the activation e-mails count from here. Null on rows synced before it existed.
+  startedAt: timestamp("started_at", { withTimezone: true }),
   cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
   // Version stamp of the snapshot saved here: it only ever grows (each write is strictly greater than the one it
   // replaces), and syncSubscription writes only if the stamp is still the one it read before asking Stripe.
@@ -434,8 +436,10 @@ export const reportLog = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.kind, t.period] })],
 ).enableRLS();
 
-// One row per marketing e-mail: the claim that keeps a rerun from sending it twice.
-// Cart recovery steps are "cart_1".."cart_3" (lib/engine/cart-recovery.ts). Server-only (no app_runtime access).
+// One row per automatic e-mail: the claim that keeps a rerun from sending it twice. Kinds are "<sequence>_<step>"
+// (lib/engine/email-sequences.ts). `ref` names the episode the sequence runs for: '' for once-per-user sequences
+// (cart recovery, activation); the start of the inactivity or of the unpaid period otherwise, so a later episode
+// starts the sequence over. Server-only (no app_runtime access).
 // `status`: "pending" = claimed, outcome not known yet (the run died, the save after the send failed, or Resend failed
 // transiently); a later run takes it over and resends with the same Resend idempotency key, only while that key is
 // still inside Resend's window, then closes it. "sent" and "skipped" (no address, refused, window over) are final.
@@ -445,7 +449,10 @@ export const emailLog = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    kind: text("kind", { enum: ["cart_1", "cart_2", "cart_3"] }).notNull(),
+    kind: text("kind", {
+      enum: ["cart_1", "cart_2", "cart_3", "activation_1", "activation_2", "activation_3", "inactive_1", "inactive_2", "inactive_3", "payment_1", "payment_2"],
+    }).notNull(),
+    ref: text("ref").notNull().default(""),
     // When the step was first claimed (= the first send attempt): the Resend idempotency window counts from here.
     sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
     status: text("status", { enum: ["pending", "sent", "skipped"] }).notNull().default("pending"),
@@ -454,7 +461,7 @@ export const emailLog = pgTable(
     // Resend's e-mail id, once the provider accepted the message.
     resendId: text("resend_id"),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.kind] })],
+  (t) => [primaryKey({ columns: [t.userId, t.kind, t.ref] })],
 ).enableRLS();
 
 export const usageCounters = pgTable(

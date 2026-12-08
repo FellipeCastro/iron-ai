@@ -1,31 +1,26 @@
 // Cart recovery: which reminder e-mail a signed-up user who never subscribed is due. Pure: the caller passes the
-// account age (now − created_at) and the steps already sent.
+// account age (now − created_at) and the steps already sent. A thin view over the generic sequence engine.
+
+import { dueSequenceStep, SEQUENCES } from "./email-sequences";
 
 export type CartStep = 1 | 2 | 3;
 
-const HOUR = 3_600_000;
+const timing = SEQUENCES.cart;
 
 /** Delay after sign-up for each step, in order. */
-export const CART_STEP_DELAYS: Record<CartStep, number> = { 1: HOUR, 2: 24 * HOUR, 3: 72 * HOUR };
+export const CART_STEP_DELAYS: Record<CartStep, number> = { 1: timing.delays[0], 2: timing.delays[1], 3: timing.delays[2] };
 
 /** Accounts older than this are no longer e-mailed. */
-export const CART_MAX_AGE_MS = 30 * 24 * HOUR;
+export const CART_MAX_AGE_MS = timing.maxAgeMs;
 
 /** Youngest account age that can be due anything (the first step's delay). */
 export const CART_MIN_AGE_MS = CART_STEP_DELAYS[1];
-
-const STEPS: CartStep[] = [1, 2, 3];
 
 /**
  * The step to send now, or null. The due step is the last one whose delay has passed; it is sent only when neither
  * it nor a later step went out. Missed steps (a stopped cron, an old lead) are skipped, never sent in a burst.
  */
-export function dueStep(ageMs: number, sentSteps: readonly number[]): CartStep | null {
-  if (ageMs > CART_MAX_AGE_MS) return null;
-  const due = STEPS.filter((s) => ageMs >= CART_STEP_DELAYS[s]).at(-1);
-  if (!due) return null;
-  return sentSteps.some((s) => s >= due) ? null : due;
-}
+export const dueStep = (ageMs: number, sentSteps: readonly number[]) => dueSequenceStep(timing, ageMs, sentSteps) as CartStep | null;
 
 export const cartKind = (step: CartStep) => `cart_${step}` as const;
 export type CartKind = ReturnType<typeof cartKind>;
