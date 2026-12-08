@@ -63,6 +63,8 @@ export const users = pgTable("users", {
   stripeCustomerId: text("stripe_customer_id").unique(),
   // Free access without a subscription: granted to every account that existed before billing launched (migration 0004).
   complimentary: boolean("complimentary").notNull().default(false),
+  // Set when the user unsubscribed from marketing e-mails (cart recovery). Written by the unsubscribe route only.
+  marketingOptOutAt: timestamp("marketing_opt_out_at", { withTimezone: true }),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
@@ -430,6 +432,29 @@ export const reportLog = pgTable(
     sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.kind, t.period] })],
+).enableRLS();
+
+// One row per marketing e-mail: the claim that keeps a rerun from sending it twice.
+// Cart recovery steps are "cart_1".."cart_3" (lib/engine/cart-recovery.ts). Server-only (no app_runtime access).
+// `status`: "pending" = claimed, outcome not known yet (the run died, the save after the send failed, or Resend failed
+// transiently); a later run takes it over and resends with the same Resend idempotency key, only while that key is
+// still inside Resend's window, then closes it. "sent" and "skipped" (no address, refused, window over) are final.
+export const emailLog = pgTable(
+  "email_log",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["cart_1", "cart_2", "cart_3"] }).notNull(),
+    // When the step was first claimed (= the first send attempt): the Resend idempotency window counts from here.
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+    status: text("status", { enum: ["pending", "sent", "skipped"] }).notNull().default("pending"),
+    // Last time a run claimed or took over the row; a pending row is abandoned once no run can still be on it.
+    attemptedAt: timestamp("attempted_at", { withTimezone: true }).notNull().defaultNow(),
+    // Resend's e-mail id, once the provider accepted the message.
+    resendId: text("resend_id"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.kind] })],
 ).enableRLS();
 
 export const usageCounters = pgTable(

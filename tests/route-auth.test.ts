@@ -156,6 +156,7 @@ const PUBLIC: Record<string, string> = {
   "api/webhooks/clerk/route.ts": "assinatura verificada (verifyWebhook)",
   "api/webhooks/stripe/route.ts": "assinatura verificada (constructEvent)",
   "api/telegram/webhook/route.ts": "secret token do Telegram",
+  "api/email/unsubscribe/route.ts": "token HMAC do link de descadastro (verifyUnsubscribeToken)",
 };
 
 const ROOT = join(process.cwd(), "app");
@@ -217,6 +218,7 @@ describe("proteção de rotas", () => {
       "api/webhooks/clerk/route.ts": /verifyWebhook\(/,
       "api/webhooks/stripe/route.ts": /constructEvent\(/,
       "api/telegram/webhook/route.ts": /x-telegram-bot-api-secret-token/,
+      "api/email/unsubscribe/route.ts": /verifyUnsubscribeToken\(/,
     };
     for (const [rel, re] of Object.entries(check)) {
       expect(files.find((f) => f.rel === rel)?.src, rel).toMatch(re);

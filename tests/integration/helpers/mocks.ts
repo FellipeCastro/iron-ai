@@ -26,7 +26,15 @@ export const clerkMock = {
   deleteUser: vi.fn(async (_id: string) => {
     if (clerkState.deleteUserError) throw clerkState.deleteUserError;
   }),
+  /** Como a Clerk: ids sem perfil em `clerkState.profiles` não existem (ficam fora da lista). */
+  getUserList: vi.fn(async ({ userId = [] }: { userId?: string[]; limit?: number } = {}) => {
+    const data = await Promise.all(userId.filter((id) => clerkState.profiles.has(id)).map((id) => clerkMock.getUser(id)));
+    return { data, totalCount: data.length };
+  }),
 };
+
+/** `@clerk/backend` (usado pelas tasks do Trigger, fora do Next). */
+export const clerkBackendModule = { createClerkClient: () => ({ users: clerkMock }) };
 
 /** Como o `auth.protect()` do Clerk: sem sessão, interrompe a action/rota. */
 export class UnauthorizedError extends Error {
@@ -392,6 +400,7 @@ const realFetch = globalThis.fetch;
 export function installFetchStub() {
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (url === "https://api.resend.com/emails") return resendFetch(init);
     const match = url.match(/^https:\/\/api\.telegram\.org\/bot[^/]+\/(\w+)/);
     if (!match) return realFetch(input, init);
     const method = match[1];
@@ -402,6 +411,33 @@ export function installFetchStub() {
       : { ok: true, result: { message_id: telegramCalls.length, chat: { id: 0 } } };
     return new Response(JSON.stringify(payload), { status: failure?.code ?? 200, headers: { "content-type": "application/json" } });
   }) as typeof fetch;
+}
+
+// ---------- Resend (fetch para api.resend.com) ----------
+
+export type ResendCall = {
+  to: string[];
+  subject: string;
+  html: string;
+  text: string;
+  headers?: Record<string, string>;
+  idempotencyKey: string | null;
+};
+export const resendCalls: ResendCall[] = [];
+/** Próximas respostas de erro, em ordem: `resendState.fail.push({ status: 500, name: "internal_server_error" })`. */
+export const resendState = { fail: [] as { status: number; name: string }[] };
+
+function resendFetch(init?: RequestInit) {
+  const failure = resendState.fail.shift();
+  if (failure) {
+    return new Response(JSON.stringify({ statusCode: failure.status, name: failure.name, message: failure.name }), {
+      status: failure.status,
+      headers: { "content-type": "application/json" },
+    });
+  }
+  const headers = new Headers(init?.headers);
+  resendCalls.push({ ...JSON.parse(String(init?.body)), idempotencyKey: headers.get("idempotency-key") });
+  return new Response(JSON.stringify({ id: `re_email_${resendCalls.length}` }), { status: 200, headers: { "content-type": "application/json" } });
 }
 
 /** Textos enviados pelo bot, em ordem. */
@@ -454,6 +490,8 @@ export function resetMocks() {
   stripeState.seq = 0;
   telegramCalls.length = 0;
   telegramState.fail.clear();
+  resendCalls.length = 0;
+  resendState.fail.length = 0;
   openaiState.parsed = null;
   openaiState.error = null;
   nextHeadersState.headers = new Headers();

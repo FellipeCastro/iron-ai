@@ -3,6 +3,7 @@ import { assertTestDatabase } from "./env";
 import { truncateAll } from "./helpers/db";
 import { drainInFlight } from "./helpers/in-flight";
 import {
+  clerkBackendModule,
   clerkModule,
   FakeOpenAI,
   installFetchStub,
@@ -18,6 +19,7 @@ import {
 // lógica de acesso rodam de verdade.
 
 vi.mock("@clerk/nextjs/server", () => clerkModule);
+vi.mock("@clerk/backend", () => clerkBackendModule);
 vi.mock("@trigger.dev/sdk", () => triggerSdkModule);
 vi.mock("@sentry/nextjs", () => sentryMock);
 vi.mock("@sentry/node", () => sentryMock);

@@ -204,6 +204,20 @@
       "when": 1796303689392,
       "tag": "0028_set_position_removals",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796736530786,
+      "tag": "0029_email_log",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796741861621,
+      "tag": "0030_email_log_status",
+      "breakpoints": true
     }
   ]
 }
