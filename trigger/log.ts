@@ -28,5 +28,7 @@ export const log = {
 export function errorAttrs(err: unknown): Attributes {
   if (!(err instanceof Error)) return { error_type: typeof err };
   const code = (err as { code?: unknown; status?: unknown }).code ?? (err as { status?: unknown }).status;
-  return { error_type: err.constructor.name, error_code: typeof code === "number" ? code : undefined };
+  // Provider error names (Resend's `validation_error`, `invalid_from_address`...) are fixed identifiers, safe to log.
+  const name = (err as { errorName?: unknown }).errorName;
+  return { error_type: err.constructor.name, error_code: typeof code === "number" ? code : undefined, error_name: typeof name === "string" ? name : undefined };
 }
