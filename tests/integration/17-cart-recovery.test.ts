@@ -80,14 +80,37 @@ describe("cart-recovery", () => {
     expect(resendCalls[2].html).toContain("plan=annual");
   });
 
-  it("quando o lead tem 10 dias de conta, então recebe só a etapa 3", async () => {
+  it("quando o lead tem 10 dias de conta e nunca recebeu nada, então segue a sequência inteira a partir da etapa 1", async () => {
     const now = Date.now();
     const user = await lead(10 * DAY, now);
 
     await run(now);
+    expect(await kinds(user.id)).toEqual(["cart_1"]);
+    await run(now + 22 * HOUR); // ainda não: a etapa 2 conta a partir da etapa 1
+    expect(await kinds(user.id)).toEqual(["cart_1"]);
+    // +1 min: o claim da etapa 1 grava a hora real do banco, um instante depois de `now`.
+    await run(now + 23 * HOUR + 60_000);
+    await run(now + 71 * HOUR + 60_000);
 
-    expect(await kinds(user.id)).toEqual(["cart_3"]);
-    expect(resendCalls).toHaveLength(1);
+    expect(await kinds(user.id)).toEqual(["cart_1", "cart_2", "cart_3"]);
+    expect(resendCalls).toHaveLength(3);
+  });
+
+  it("quem já começou a sequência continua mesmo depois dos 30 dias de conta", async () => {
+    const now = Date.now();
+    const user = await lead(31 * DAY, now);
+    await db.insert(emailLog).values({ userId: user.id, kind: "cart_1", status: "sent", sentAt: new Date(now - 2 * DAY) });
+
+    expect(await run(now)).toEqual({ sent: 1, skipped: 0, failed: 0 });
+    expect(await kinds(user.id)).toEqual(["cart_1", "cart_2"]);
+  });
+
+  it("quem já recebeu uma etapa posterior pela regra antiga não volta para a etapa 1", async () => {
+    const now = Date.now();
+    const user = await lead(10 * DAY, now);
+    await db.insert(emailLog).values({ userId: user.id, kind: "cart_3", status: "sent", sentAt: new Date(now - 5 * DAY) });
+
+    expect(await run(now)).toEqual({ sent: 0, skipped: 0, failed: 0 });
   });
 
   it("não envia para quem tem menos de 1h ou mais de 30 dias de conta", async () => {
