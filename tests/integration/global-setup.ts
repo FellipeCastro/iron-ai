@@ -3,9 +3,29 @@ import { drizzle } from "drizzle-orm/neon-http";
 import { migrate } from "drizzle-orm/neon-http/migrator";
 import { assertNotCiDatabase, assertTestDatabase, loadTestEnv } from "./env";
 
+// Descreve um erro sem tocar em `.stack`: o vite 8 instala um `prepareStackTrace` que às vezes quebra
+// (`code.charCodeAt is not a function`) ao mapear o stack, e o vitest então mostra só "No test files found"
+// seguido desse crash, escondendo a causa real.
+function describeError(err: unknown, depth = 0): string {
+  if (!(err instanceof Error)) return String(err);
+  const code = (err as { code?: unknown }).code;
+  const line = `${err.name}${code ? ` [${String(code)}]` : ""}: ${err.message}`;
+  if (err.cause && depth < 5) return `${line}\n  caused by: ${describeError(err.cause, depth + 1)}`;
+  return line;
+}
+
 // Roda uma vez antes da suíte: confirma que o banco é o de teste e aplica as migrations.
 // Usa o migrator do drizzle direto (e não `drizzle-kit migrate`) porque o drizzle-kit lê o `.env`.
 export default async function setup() {
+  try {
+    await prepareDatabase();
+  } catch (err) {
+    console.error(`\n[global-setup] falhou: ${describeError(err)}\n`);
+    throw err;
+  }
+}
+
+async function prepareDatabase() {
   const env = loadTestEnv();
   assertTestDatabase(env.DATABASE_URL, env.TEST_DB_HOST);
   assertNotCiDatabase(env);
