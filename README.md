@@ -1,18 +1,13 @@
 # 🏋️‍♂️ Iron AI
 
-> O contato inteligente que organiza os seus treinos. Você conta o treino em texto livre, o código cuida da progressão.
-
-## Sobre o Projeto
-
-Um contato na sua lista de conversas que organiza os seus treinos. Para quem treina musculação e quer parar de anotar série em planilha, é só mandar mensagem em linguagem natural ("supino 3x10 20kg", "terminei") e o contato registra, calcula a próxima meta, lembra do treino e mostra a evolução. O canal da conversa é o Telegram, e o site Next.js entrega painel, treinos, histórico e gráficos de evolução.
-
-Não é um chatbot que "opina" sobre treino: o Iron organiza, não aconselha. A IA tem uma única função: **interpretar** o que o usuário escreveu. Progressão de carga, recordes, rodízio de treinos e respostas são código determinístico e templates em pt-BR, o que torna o resultado previsível e barato. A saída do modelo passa por Structured Outputs (via schemas Zod) antes de tocar no banco.
+Um contato inteligênte que organiza os seus treinos. Para quem treina musculação e quer parar de anotar série em planilha, é só mandar mensagem em linguagem natural e o contato registra, calcula a próxima meta, lembra do treino e mostra a evolução. O canal da conversa é o Telegram, e o site Next.js entrega painel, treinos, histórico e gráficos de evolução.
 
 ## 🛠️ Stack Tecnológica
 
 ### Core & Frontend
-- **Framework:** Next.js 16 (App Router + Turbopack) com React 19
-- **Estilização:** Tailwind CSS 4
+- **Framework:** Next.js 16 com React 19
+- **Estilização:** Tailwind CSS 4 com design tokens em `app/globals.css`
+- **Componentes:** shadcn/ui, ícones Lucide e toasts com Sonner
 - **Gráficos:** componentes próprios em SVG (linha, barra, sparkline)
 - **Drag and drop:** dnd-kit (edição da rotina)
 
@@ -22,8 +17,9 @@ Não é um chatbot que "opina" sobre treino: o Iron organiza, não aconselha. A 
 - **Jobs em background:** Trigger.dev 4 (processamento do bot, lembretes e limpeza agendada)
 - **Banco de dados:** Neon (Postgres serverless) com Drizzle ORM
 - **Autenticação:** Clerk
+- **E-mail:** Resend (API REST, sem SDK)
 - **Pagamentos:** Stripe (Checkout, Customer Portal e webhooks)
-- **Observabilidade:** Sentry, sem PII
+- **Observabilidade:** Sentry, sem PII, e Vercel Analytics
 - **Testes:** Vitest
 
 ## ⚡ Módulos do Produto
@@ -34,6 +30,7 @@ A plataforma é dividida em módulos, cada um com responsabilidade única:
 O registro do treino acontece na conversa.
 
 - **Texto livre:** entende "supino 3x10 20kg", correções e remoção de séries.
+- **Mensagens de voz:** áudios de até 60 s são transcritos (`gpt-4o-mini-transcribe`) e seguem o mesmo caminho do texto; a transcrição nunca é devolvida ao usuário, só a intenção interpretada.
 - **Confirmação inteligente:** com baixa confiança (< 0,7) ou exercício ambíguo, o contato pergunta com botões e não grava nada antes.
 - **Atalho sem LLM:** mensagens simples são resolvidas por regra, sem custo de modelo (`FAST_PATH`).
 - **Comandos:** `/treino`, `/terminei`, `/semana` e `/ajuda`.
@@ -83,13 +80,16 @@ Telegram → POST /api/telegram/webhook   valida o secret, aplica os limites (60
 
 ### Tarefas agendadas
 - **`tick`** (a cada 15 min): fecha sessões paradas há 90 min e envia os lembretes.
+- **`release-reservations`** (a cada 15 min): libera reservas de orçamento de IA que ficaram presas (processo que morreu ou liberação que falhou). Roda separada do `tick` para que uma falha em uma não afete a outra.
 - **`periodic-reports`** (de hora em hora): no domingo, a partir das 18h no fuso de cada usuário, envia o resumo da semana (segunda a domingo) com séries por grupo muscular, todos os recordes e a variação da carga total em relação à semana anterior. No primeiro domingo do mês envia também o resumo do mês anterior. Só para quem tem acesso ativo; semanas sem treino não geram mensagem.
 - **`cart-recovery`** (de hora em hora, no minuto 10): e-mails (Resend) para quem criou conta e nunca assinou, 1h, 24h e 72h após o cadastro, com link para `/assinar`. Etapas perdidas são puladas (quem tem entre 72h e 30 dias de conta recebe só a última); contas com mais de 30 dias, com assinatura em qualquer status, cortesia ou descadastradas não recebem. Cada e-mail traz o descadastro em um clique (`List-Unsubscribe`, rota `/api/email/unsubscribe`).
 - **`lifecycle-emails`** (de hora em hora, no minuto 40), para clientes:
   - **Ativação**: assinou (`trialing`/`active`) e não conectou o Telegram. 1h, 24h e 72h após o início da assinatura, com link para o painel. E-mail de serviço: sem descadastro, enviado mesmo para quem se descadastrou do marketing.
   - **Inatividade**: assinante (ou cortesia) com Telegram conectado e sem treino há 7, 14 e 21 dias (contados do último treino, ou do vínculo se nunca treinou), com o próximo treino da rotina e link para o bot. Marketing: respeita o descadastro e traz o link. Treinar de novo encerra a sequência; a próxima pausa recomeça do zero.
   - **Pagamento recusado**: assinatura `past_due`, logo que a renovação falha e de novo após 4 dias (dentro da carência de 7), com link para a fatura em aberto (ou para as configurações). E-mail de serviço. Se as notificações de pagamento recusado do próprio Stripe estiverem ligadas (Settings → Billing → Subscriptions and emails), desligue-as para não duplicar.
-- **`purge`** (diário): apaga o texto bruto das mensagens após 30 dias, tokens usados ou expirados e contadores antigos.
+- **`purge`** (diário, às 4h de Brasília): apaga o texto bruto das mensagens após 30 dias, tokens usados ou expirados, contadores e logs de lembretes/relatórios com mais de 90 dias, eventos do Stripe já processados após 90 dias e registros de idempotência após 1 dia.
+
+Além das agendadas, há tasks disparadas pelo app: `telegram-handle-update`, `stripe-event`, `clerk-user-created|updated|deleted`, `close-inactive-session` e `rebuild-targets` (recalcula as metas a partir do histórico).
 
 ### Controle de custos
 - Cada chamada é registrada em `ai_usage` (global) e `ai_usage_user` (por usuário), com o preço do modelo que respondeu.
@@ -200,6 +200,7 @@ Além do **Node.js** (22 ou mais recente, veja `.nvmrc`) e do **Git**, o ambient
    ```bash
    OPENAI_PARSER_MODEL=gpt-5.4-mini     # modelo do parser (precisa de Structured Outputs)
    OPENAI_FALLBACK_MODEL=gpt-5.5        # usado se o principal estiver fora do ar
+   OPENAI_TRANSCRIBE_MODEL=gpt-4o-mini-transcribe   # transcrição das mensagens de voz
    OPENAI_DAILY_BUDGET_USD=5            # teto global de gasto/dia; acima disso o bot pausa a leitura
    OPENAI_USER_DAILY_BUDGET_USD=0.25    # teto de gasto/dia por usuário
    OPENAI_FALLBACK_DAILY_BUDGET_USD=1   # quanto do teto global o fallback (~7x mais caro) pode gastar/dia
@@ -214,6 +215,8 @@ Além do **Node.js** (22 ou mais recente, veja `.nvmrc`) e do **Git**, o ambient
    SENTRY_AUTH_TOKEN=                   # só no build (Vercel/CI) para enviar source maps
    EMAIL_REPLY_TO=                      # caixa que recebe as respostas aos e-mails (padrão: o próprio EMAIL_FROM)
    EMAIL_SEND_INTERVAL_MS=600           # pausa entre e-mails automáticos (limite do Resend: 2 req/s)
+   GOOGLE_ANALYTICS_ID=                 # G-...; vazio = Google Analytics desligado
+   GOOGLE_SITE_VERIFICATION=            # token de verificação do Google Search Console
    ```
    </details>
 
@@ -269,6 +272,16 @@ No Resend, adicione e verifique o domínio do remetente (Domains → Add Domain)
 Crie no produto do Iron AI um preço recorrente mensal de R$ 14,90 e um anual de R$ 139,90 (em teste e em `live`) e copie os IDs `price_...` para `STRIPE_PRICE_MONTHLY` e `STRIPE_PRICE_ANNUAL`. Os valores em `lib/pricing.ts` precisam bater com os do Stripe (o teste `tests/stripe-prices.test.ts` confere quando `STRIPE_SECRET_KEY` está definida). Ative o Customer Portal no Dashboard. Em dev, teste com o cartão `4242 4242 4242 4242`.
 
 Em produção, crie o endpoint `https://<dominio>/api/webhooks/stripe` com os eventos `customer.subscription.created|updated|deleted`, `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `charge.dispute.created`, `charge.refunded` e `radar.early_fraud_warning.created`. Use as chaves `live` e cadastre as variáveis `STRIPE_*` no host do site.
+
+## 🎨 UI e Design System
+
+A interface usa shadcn/ui (`components/ui/*`) customizado para o visual do Iron AI, mais os blocos do app em `components/app/ui.tsx` (`PageHeader`, `Card`, `StatTile`, `Badge`...).
+
+- **Cores** vêm dos tokens de `app/globals.css` (`text-muted-foreground`, `bg-surface-dark`, `text-brand`...), nunca de classes com hex. A exceção é `lib/clerk-appearance.ts`, que mantém hex porque o Clerk define as próprias variáveis CSS.
+- **Feedback:** toasts com `toast.success()` / `toast.error()` do Sonner e confirmações destrutivas com `ConfirmDialog` (`components/app/confirm-dialog.tsx`).
+- **Novo componente:** `npx shadcn@latest add <nome>`. Confira se ele importa `cn` de `@/lib/utils` e se não adicionou `next-themes`, `postcss.config` nem reescreveu o `globals.css` (o Tailwind 4 roda pelo loader do Turbopack em `next.config.ts` e ainda não há modo escuro).
+
+As convenções completas (variantes de `Button`, `Badge`, `Toggle`, raios de borda) estão no `CLAUDE.md`.
 
 ## 🗄️ Banco de Dados (Drizzle)
 
