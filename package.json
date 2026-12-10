@@ -21,6 +21,7 @@
     "db:studio": "drizzle-kit studio",
     "db:seed": "tsx db/seed/index.ts",
     "db:seed-demo": "tsx scripts/seed-demo-user.ts",
+    "db:backfill-started-at": "tsx scripts/backfill-started-at.ts",
     "db:setup": "npm run db:migrate && npm run db:seed",
     "telegram:webhook": "tsx scripts/telegram-webhook.ts",
     "ai:export-golden": "tsx scripts/export-golden.ts",
