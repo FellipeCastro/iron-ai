@@ -7,10 +7,11 @@ import { deleteSetAction, updateSetAction } from "@/app/(app)/actions";
 import { HISTORY_URL } from "@/lib/routes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Trophy } from "lucide-react";
 import { TrashIcon } from "./icons";
 
 /** One logged set, editable in place: load, reps, and removal. */
-export function EditSetRow({ setId, position, weight, reps }: { setId: string; position: number; weight: number; reps: number }) {
+export function EditSetRow({ setId, position, weight, reps, isPr = false }: { setId: string; position: number; weight: number; reps: number; isPr?: boolean }) {
   const router = useRouter();
   const [w, setW] = useState(String(weight));
   const [r, setR] = useState(String(reps));
@@ -41,8 +42,9 @@ export function EditSetRow({ setId, position, weight, reps }: { setId: string; p
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="w-8 text-[13px] text-muted-foreground sm:w-[72px]">
+      <span className="inline-flex w-12 items-center gap-1 text-[13px] text-muted-foreground sm:w-[92px]">
         {position}ª<span className="max-sm:sr-only"> série</span>
+        {isPr && <Trophy className="size-3.5 text-record-foreground" aria-label="recorde" />}
       </span>
       <label className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
         <Input

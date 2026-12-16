@@ -98,8 +98,8 @@ export function BillingCard({ billing, timezone, checkout }: { billing: Billing;
         icon={CreditCard}
         subtitle={
           billing.status
-            ? "Sua assinatura terminou. Assine de novo para continuar usando o Iron AI."
-            : "Todos os recursos liberados. Cancele quando quiser."
+            ? "Assinatura encerrada"
+            : "Tudo liberado. Cancele quando quiser."
         }
       />
       {checkout === "error" && (

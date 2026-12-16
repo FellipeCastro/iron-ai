@@ -23,6 +23,7 @@ const badgeVariants = cva(
         brand: "border border-brand/20 bg-brand/10 text-brand",
         warn: "border border-danger-border bg-danger-bg text-danger",
         good: "border border-success/20 bg-success-bg text-success",
+        record: "border border-record/30 bg-record-bg text-record-foreground",
       },
     },
     defaultVariants: {

@@ -84,7 +84,7 @@ export function SettingsForm({ initial, linkedSince, checkout }: { initial: Sett
     <div className="mt-8 grid gap-6">
       {/* Preferences */}
       <Card>
-        <CardTitle title="Dias e horário de treino" subtitle="Avisamos no Telegram na hora do seu treino, nos dias escolhidos." icon={Clock} />
+        <CardTitle title="Dias e horário de treino" subtitle="Lembrete no Telegram" icon={Clock} />
 
         <div className="mt-6 grid gap-8 border-t border-dashed pt-6">
           <fieldset>
@@ -140,7 +140,7 @@ export function SettingsForm({ initial, linkedSince, checkout }: { initial: Sett
 
           <fieldset>
             <legend className="text-[15px] font-semibold">Incremento de carga</legend>
-            <p className="mt-1 text-[13px] text-subtle">Quanto a carga sobe quando você chega a 12 repetições.</p>
+            <p className="mt-1 text-[13px] text-subtle">Ao chegar em 12 reps.</p>
             <ToggleGroup
               type="single"
               variant="pill"
@@ -172,19 +172,19 @@ export function SettingsForm({ initial, linkedSince, checkout }: { initial: Sett
         </div>
       </Card>
 
-      <BillingCard billing={initial.billing} timezone={initial.timezone} checkout={checkout} />
-
       <TelegramCard telegram={initial.telegram} linkedSince={linkedSince} usage={initial.usage} />
 
+      <BillingCard billing={initial.billing} timezone={initial.timezone} checkout={checkout} />
+
       <Card>
-        <CardTitle title="Feedback" subtitle="Encontrou um problema ou tem uma ideia? Conte pra gente, cada mensagem é lida." icon={MessageSquare} />
+        <CardTitle title="Feedback" subtitle="Problemas e ideias" icon={MessageSquare} />
         <div className="mt-6">
           <FeedbackButton />
         </div>
       </Card>
 
       <Card>
-        <CardTitle title="Privacidade e termos" subtitle="Como tratamos seus dados e as regras de uso do Iron AI." icon={ShieldCheck} />
+        <CardTitle title="Privacidade e termos" subtitle="Dados e regras de uso" icon={ShieldCheck} />
         <div className="mt-6 flex flex-wrap gap-3">
           <Button variant="outline" asChild>
             <Link href={PRIVACY_URL}>Política de privacidade</Link>
@@ -199,7 +199,7 @@ export function SettingsForm({ initial, linkedSince, checkout }: { initial: Sett
       <Card className="border-danger-border">
         <CardTitle
           title="Excluir conta"
-          subtitle="Apaga de forma definitiva seus treinos, histórico, metas e o vínculo com o Telegram."
+          subtitle="Apaga tudo, sem volta"
           icon={Trash2}
           tone="warn"
         />
@@ -213,7 +213,7 @@ export function SettingsForm({ initial, linkedSince, checkout }: { initial: Sett
             <AlertDialogHeader>
               <AlertDialogTitle>Excluir sua conta?</AlertDialogTitle>
               <AlertDialogDescription>
-                Seus treinos, histórico, metas e o vínculo com o Telegram serão apagados de forma definitiva. Não dá para desfazer.
+                Todos os seus dados serão apagados. Não dá para desfazer.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <div className="grid gap-2">

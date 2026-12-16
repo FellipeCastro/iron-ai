@@ -48,6 +48,7 @@ export type ExercisePoint = {
   maxWeightReps: number; // reps done at maxWeight (best of ties)
   bestE1rm: number;
   calories: number;
+  isPr: boolean; // a personal record was set in this session
 };
 
 export type ExerciseSummary = ExerciseRef & {

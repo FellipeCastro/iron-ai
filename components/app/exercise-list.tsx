@@ -119,8 +119,8 @@ export function ExerciseList({ exercises, timeZone }: { exercises: ExerciseSumma
                       <Sparkline values={e.trend} values2={e.trendReps} className="h-8 w-24" />
                     </span>
                     <span className="flex items-center justify-end gap-2 text-right text-[14px] text-muted-foreground max-sm:hidden">
-                      {latest && <span className="size-1.5 rounded-full bg-brand" aria-label="último treino" />}
-                      <span className={cn(latest && "font-semibold text-brand")}>{formatDate(e.lastTrainedAt, timeZone)}</span>
+                      {latest && <span className="size-1.5 rounded-full bg-activity" aria-label="último treino" />}
+                      <span className={cn(latest && "font-semibold text-activity")}>{formatDate(e.lastTrainedAt, timeZone)}</span>
                     </span>
                   </Link>
                 </li>

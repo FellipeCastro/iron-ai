@@ -33,7 +33,7 @@
   --input: #e5e7eb;
   --ring: #111111;
 
-  /* Iron AI palette: neutrals + black primary + surface-dark + the brand rose (highlights, records, chart data).
+  /* Iron AI palette: neutrals + black primary + surface-dark + the brand rose (highlights, chart data).
      success/danger are for status only (active, failed, attention), never decoration. */
   --brand: #f43f5e;
   --surface-dark: #1e1a24;
@@ -49,6 +49,13 @@
   --danger: #be123c;
   --danger-bg: #fff1f3;
   --danger-border: #fecdd3;
+
+  /* Accents with one fixed meaning each, never decoration: record (amber) = personal records (trophies, PR sets,
+     the Recorde stat); activity (blue) = a day or workout done (frequency calendar, weekly progress). */
+  --record: #f59e0b;
+  --record-foreground: #b45309;
+  --record-bg: #fffbeb;
+  --activity: #2563eb;
 
   /* Toast bottom offset: clears the mobile bottom nav (app-nav.tsx, hidden from lg up). */
   --toaster-offset-bottom: 96px;
@@ -114,6 +121,10 @@
   --color-danger: var(--danger);
   --color-danger-bg: var(--danger-bg);
   --color-danger-border: var(--danger-border);
+  --color-record: var(--record);
+  --color-record-foreground: var(--record-foreground);
+  --color-record-bg: var(--record-bg);
+  --color-activity: var(--activity);
 }
 
 html {

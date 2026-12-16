@@ -68,7 +68,7 @@ export default async function HistoryPage() {
                 key={cell.key}
                 title={`${formatDate(`${cell.key}T12:00:00Z`, "UTC", { weekday: "short", day: "2-digit", month: "short" })}${cell.letter ? ` · Treino ${cell.letter}` : ""}`}
                 className={`flex h-6 items-center justify-center rounded-sm text-[10px] font-bold sm:h-9 sm:rounded-md sm:text-[12px] ${
-                  cell.future ? "border border-dashed border-white/15" : cell.letter ? "bg-brand text-white" : "bg-white/10"
+                  cell.future ? "border border-dashed border-white/15" : cell.letter ? "bg-activity text-white" : "bg-white/10"
                 }`}
               >
                 {cell.letter}
@@ -78,7 +78,7 @@ export default async function HistoryPage() {
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-white/60">
           <span className="flex items-center gap-2">
-            <span className="size-3 rounded-sm bg-brand" /> Treinou (letra do treino)
+            <span className="size-3 rounded-sm bg-activity" /> Treinou (letra do treino)
           </span>
           <span className="flex items-center gap-2">
             <span className="size-3 rounded-sm bg-white/10" /> Sem treino
@@ -122,7 +122,7 @@ function SessionCard({ session: s, timeZone }: { session: WorkoutSession; timeZo
           <Badge>{s.setCount} séries</Badge>
           <Badge>{formatKcal(s.calories)}</Badge>
           {s.prCount > 0 && (
-            <Badge tone="brand">
+            <Badge tone="record">
               <Trophy aria-hidden /> {s.prCount} {s.prCount === 1 ? "recorde" : "recordes"}
             </Badge>
           )}
@@ -142,7 +142,7 @@ function SessionCard({ session: s, timeZone }: { session: WorkoutSession; timeZo
                   <span
                     key={set.position}
                     title={set.corrected ? "Série corrigida pelo chat" : undefined}
-                    className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[13px] tabular-nums ${set.isPr ? "border-brand/20 bg-brand/10 font-semibold text-brand" : "border-transparent bg-muted text-strong"}`}
+                    className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[13px] tabular-nums ${set.isPr ? "border-record/30 bg-record-bg font-semibold text-record-foreground" : "border-transparent bg-muted text-strong"}`}
                   >
                     {formatKg(set.weight)} × {set.reps}
                     {set.isPr && <Trophy className="size-3.5" aria-label="recorde" />}

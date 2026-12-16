@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { CHART as CHART_LIGHT, CHART_DARK, formatAxis, formatValue, niceTicks, useElementWidth } from "./scale";
 
-export type LinePoint = { label: string; value: number; value2?: number; detail?: string };
+/** `record`: a personal record was set at this point; drawn as an amber marker. */
+export type LinePoint = { label: string; value: number; value2?: number; detail?: string; record?: boolean };
 
 const HEIGHT = 260;
 const PAD = { top: 16, right: 16, bottom: 28, left: 44 };
@@ -57,6 +58,8 @@ export function LineChart({
   const labelStep = Math.max(1, Math.ceil(points.length / Math.max(2, Math.floor(plotW / 80))));
   const last = points.length - 1;
   const current = active === null ? null : points[active];
+  const hasRecords = points.some((p) => p.record);
+  const dotFill = (i: number) => (points[i].record ? CHART.record : CHART.series);
 
   function onPointerMove(e: React.PointerEvent<SVGSVGElement>) {
     const box = e.currentTarget.getBoundingClientRect();
@@ -71,16 +74,26 @@ export function LineChart({
 
   return (
     <div ref={ref} className="relative">
-      {dual && (
+      {(dual || hasRecords) && (
         <div className={`mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] ${dark ? "text-white/60" : "text-muted-foreground"}`}>
-          <span className="inline-flex items-center gap-2">
-            <span className="h-[3px] w-4 rounded-full" style={{ background: CHART.series }} />
-            {name ?? "Carga"}
-          </span>
-          <span className="inline-flex items-center gap-2">
-            <span className="h-[3px] w-4 rounded-full" style={{ background: CHART.series2 }} />
-            {secondary.name}
-          </span>
+          {dual && (
+            <>
+              <span className="inline-flex items-center gap-2">
+                <span className="h-[3px] w-4 rounded-full" style={{ background: CHART.series }} />
+                {name ?? "Carga"}
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <span className="h-[3px] w-4 rounded-full" style={{ background: CHART.series2 }} />
+                {secondary.name}
+              </span>
+            </>
+          )}
+          {hasRecords && (
+            <span className="inline-flex items-center gap-2">
+              <span className="size-2.5 rounded-full" style={{ background: CHART.record }} />
+              Recorde
+            </span>
+          )}
         </div>
       )}
       {width > 0 && points.length > 0 && (
@@ -121,20 +134,20 @@ export function LineChart({
           <path d={area} fill={CHART.series} opacity={0.1} />
           <path d={line} fill="none" stroke={CHART.series} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           {s2 && <path d={line2} fill="none" stroke={CHART.series2} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
-          {dots &&
-            points.map((p, i) => (
-              <circle key={i} cx={x(i)} cy={y(p.value)} r={4} fill={CHART.series} stroke={CHART.surface} strokeWidth={2} />
-            ))}
+          {points.map(
+            (p, i) =>
+              (dots || p.record) && <circle key={i} cx={x(i)} cy={y(p.value)} r={p.record ? 5 : 4} fill={dotFill(i)} stroke={CHART.surface} strokeWidth={2} />,
+          )}
           {active !== null && (
             <>
               <line x1={x(active)} x2={x(active)} y1={PAD.top} y2={PAD.top + plotH} stroke={ink} strokeOpacity={0.25} />
-              <circle cx={x(active)} cy={y(points[active].value)} r={5} fill={CHART.series} stroke={CHART.surface} strokeWidth={2} />
+              <circle cx={x(active)} cy={y(points[active].value)} r={6} fill={dotFill(active)} stroke={CHART.surface} strokeWidth={2} />
               {s2 && <circle cx={x(active)} cy={y2(points[active].value2 ?? 0)} r={5} fill={CHART.series2} stroke={CHART.surface} strokeWidth={2} />}
             </>
           )}
           {active === null && (
             <>
-              <circle cx={x(last)} cy={y(points[last].value)} r={5} fill={CHART.series} stroke={CHART.surface} strokeWidth={2} />
+              <circle cx={x(last)} cy={y(points[last].value)} r={5} fill={dotFill(last)} stroke={CHART.surface} strokeWidth={2} />
               {s2 && <circle cx={x(last)} cy={y2(points[last].value2 ?? 0)} r={5} fill={CHART.series2} stroke={CHART.surface} strokeWidth={2} />}
               {!dual && (
                 <text x={x(last)} y={y(points[last].value) - 12} textAnchor="end" fontSize={13} fontWeight={600} fill={ink}>
@@ -159,6 +172,7 @@ export function LineChart({
             {current.label}
             {current.detail ? ` · ${current.detail}` : ""}
           </p>
+          {current.record && <p className="mt-0.5 font-semibold" style={{ color: CHART.record }}>Recorde</p>}
         </div>
       )}
     </div>

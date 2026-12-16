@@ -5,18 +5,22 @@ import { LineChart } from "@/components/charts/line-chart";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Card } from "./ui";
 
-export type ExerciseChartPoint = { t: number; label: string; maxWeight: number; maxWeightReps: number; bestE1rm: number; calories: number };
+export type ExerciseChartPoint = { t: number; label: string; maxWeight: number; maxWeightReps: number; bestE1rm: number; calories: number; isPr: boolean };
 
 const metrics = {
   maxWeight: {
     label: "Carga máxima",
     unit: "kg",
-    help: "A maior carga usada em cada treino e as repetições feitas com ela.",
+    help: "Maior carga de cada treino.",
     secondary: { key: "maxWeightReps", label: "Repetições", unit: "reps" },
+    records: true,
   },
-  bestE1rm: { label: "1RM estimado", unit: "kg", help: "Quanto você levantaria em 1 repetição, estimado pela melhor série." },
-  calories: { label: "Calorias", unit: "kcal", help: "Estimativa das calorias gastas neste exercício em cada treino." },
-} as const satisfies Record<string, { label: string; unit: string; help: string; secondary?: { key: keyof ExerciseChartPoint; label: string; unit: string } }>;
+  bestE1rm: { label: "1RM estimado", unit: "kg", help: "Máximo estimado para 1 rep.", records: true },
+  calories: { label: "Calorias", unit: "kcal", help: "Estimativa por treino.", records: false },
+} as const satisfies Record<
+  string,
+  { label: string; unit: string; help: string; records: boolean; secondary?: { key: keyof ExerciseChartPoint; label: string; unit: string } }
+>;
 
 const periods = [
   { label: "30 dias", days: 30 },
@@ -49,7 +53,7 @@ export function ExerciseChart({ points, now }: { points: ExerciseChartPoint[]; n
             name={m.label}
             unit={m.unit}
             secondary={secondary && { name: secondary.label, unit: secondary.unit }}
-            points={visible.map((p) => ({ label: p.label, value: p[metric], value2: secondary ? p[secondary.key] : undefined }))}
+            points={visible.map((p) => ({ label: p.label, value: p[metric], value2: secondary ? p[secondary.key] : undefined, record: m.records && p.isPr }))}
           />
         ) : (
           <p className="flex h-[260px] items-center justify-center rounded-md border border-dashed bg-soft text-[14px] text-muted-foreground">

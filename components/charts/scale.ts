@@ -6,6 +6,8 @@ export const CHART = {
   series: "#f43f5e",
   seriesMuted: "#fecdd3",
   series2: "#1e1a24",
+  /** Personal-record markers: the --record amber. */
+  record: "#f59e0b",
   grid: "#ececec",
   axis: "#8a8a94",
   surface: "#ffffff",

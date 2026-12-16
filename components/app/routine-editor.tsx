@@ -144,7 +144,7 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
       {/* Rotation */}
       <Card dark className="mt-8">
         <div className="flex flex-col gap-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
-          <CardTitle dark title="Rodízio" subtitle="Os treinos seguem esta ordem, independente do dia da semana." icon={Repeat} />
+          <CardTitle dark title="Rodízio" subtitle="Ordem fixa dos treinos" icon={Repeat} />
           <TabsList aria-label="Treinos" className="gap-1.5 bg-transparent p-0 pt-2 group-data-[orientation=horizontal]/tabs:h-auto sm:gap-2">
             {days.map((d, i) => (
               <div key={d.letter} className="flex items-center gap-1.5 sm:gap-2">
@@ -196,7 +196,7 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
           </label>
           {days.length > 1 && (
             <Button variant="outline" onClick={removeDay} className="h-10 shrink-0 px-3 sm:px-4">
-              <TrashIcon className="size-4 text-brand" aria-hidden /> <span className="sr-only sm:not-sr-only">Remover treino</span>
+              <TrashIcon className="size-4 text-danger" aria-hidden /> <span className="sr-only sm:not-sr-only">Remover treino</span>
             </Button>
           )}
         </div>
@@ -281,7 +281,7 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
                                   exercises: d.exercises.filter((x) => x.id !== e.id),
                                 }))
                               }
-                              className="text-subtle hover:text-brand"
+                              className="text-subtle hover:bg-danger-bg hover:text-danger"
                             >
                               <TrashIcon className="size-4" />
                             </Button>
@@ -293,7 +293,7 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
                             const t = e.targets.find((x) => x.position === s + 1);
                             return (
                               <div key={s} className="flex items-center gap-1">
-                                <Badge tone={t ? "neutral" : "brand"}>
+                                <Badge tone="neutral" className={t ? undefined : "border-dashed bg-transparent text-muted-foreground"}>
                                   {s + 1}ª série · {t ? `${t.reps} reps × ${formatKg(t.weight)}` : "meta a definir"}
                                 </Badge>
                                 {e.plannedSets > 1 && (
@@ -303,7 +303,7 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
                                     onClick={() => deleteSet(i, s)}
                                     aria-label={`Remover a ${s + 1}ª série de ${e.name}`}
                                     title="Remover série"
-                                    className="text-subtle hover:text-brand"
+                                    className="text-subtle hover:bg-danger-bg hover:text-danger"
                                   >
                                     <TrashIcon className="size-3.5" />
                                   </Button>

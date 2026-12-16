@@ -47,7 +47,7 @@ export default async function EditSessionPage({ params }: PageProps<"/history/[i
             <Badge dark>{s.setCount} séries</Badge>
             <Badge dark>{formatKcal(s.calories)}</Badge>
             {s.prCount > 0 && (
-              <Badge dark tone="brand">
+              <Badge dark tone="record">
                 <Trophy aria-hidden /> {s.prCount} {s.prCount === 1 ? "recorde" : "recordes"}
               </Badge>
             )}
@@ -72,7 +72,7 @@ export default async function EditSessionPage({ params }: PageProps<"/history/[i
             </div>
             <div className="mt-4 grid gap-3 border-t border-dashed pt-4">
               {e.sets.map((set) => (
-                <EditSetRow key={`${set.id}:${set.weight}:${set.reps}`} setId={set.id} position={set.position} weight={set.weight} reps={set.reps} />
+                <EditSetRow key={`${set.id}:${set.weight}:${set.reps}`} setId={set.id} position={set.position} weight={set.weight} reps={set.reps} isPr={set.isPr} />
               ))}
             </div>
             <div className="mt-4">

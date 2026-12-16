@@ -166,7 +166,7 @@ export function DeleteExercise({ sessionId, exercise }: { sessionId: string; exe
         </Button>
       }
       title={`Excluir ${exercise.name}?`}
-      description="O exercício e todas as suas séries neste treino serão apagados."
+      description="As séries dele neste treino serão apagadas."
       pending={pending}
       onConfirm={remove}
     />
@@ -203,7 +203,7 @@ export function DeleteSession({ sessionId }: { sessionId: string }) {
         </Button>
       }
       title="Excluir este treino?"
-      description="O treino e todas as suas séries serão apagados. Não dá para desfazer."
+      description="Não dá para desfazer."
       confirmLabel="Excluir treino"
       pending={pending}
       onConfirm={remove}

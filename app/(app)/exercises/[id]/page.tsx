@@ -48,7 +48,7 @@ export default async function ExercisePage({ params }: PageProps<"/exercises/[id
           delta={summary.weightChange30d > 0 ? { text: formatSigned(summary.weightChange30d, " kg"), good: true } : undefined}
           hint={summary.weightChange30d > 0 ? "em 30 dias" : "igual há 30 dias"}
         />
-        <StatTile dark label="Recorde" icon={Trophy} tone="brand" value={formatLoad(record.weight, record.reps)} hint={`em ${formatDate(record.date, timeZone)}`} />
+        <StatTile dark label="Recorde" icon={Trophy} tone="record" value={formatLoad(record.weight, record.reps)} hint={`em ${formatDate(record.date, timeZone)}`} />
         <StatTile dark label="1RM estimado" icon={Gauge} value={formatKg(data.bestE1rm)} hint="melhor série" />
         <StatTile dark
           label="Próxima meta"
@@ -68,6 +68,7 @@ export default async function ExercisePage({ params }: PageProps<"/exercises/[id
             maxWeightReps: p.maxWeightReps,
             bestE1rm: p.bestE1rm,
             calories: p.calories,
+            isPr: p.isPr,
           }))}
         />
       </div>
@@ -75,7 +76,7 @@ export default async function ExercisePage({ params }: PageProps<"/exercises/[id
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         {targets.length > 0 && (
           <Card>
-            <CardTitle title="Metas por série" subtitle="Faixa de 6 a 12 reps. Ao chegar em 12, a carga sobe." icon={Target} />
+            <CardTitle title="Metas por série" subtitle="6 a 12 reps, depois sobe a carga" icon={Target} />
             <ul className="mt-5 grid gap-4 border-t border-dashed pt-5">
               {targets.map((t) => (
                 <li key={t.position} className="flex items-center gap-4">
@@ -106,7 +107,7 @@ export default async function ExercisePage({ params }: PageProps<"/exercises/[id
                   {r.sets.map((s) => (
                     <span
                       key={s.position}
-                      className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[13px] tabular-nums ${s.isPr ? "border-brand/20 bg-brand/10 font-semibold text-brand" : "border-transparent bg-muted text-strong"}`}
+                      className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[13px] tabular-nums ${s.isPr ? "border-record/30 bg-record-bg font-semibold text-record-foreground" : "border-transparent bg-muted text-strong"}`}
                     >
                       {formatLoad(s.weight, s.reps)}
                       {s.isPr && <Trophy className="size-3.5" aria-label="recorde" />}

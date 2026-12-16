@@ -56,7 +56,7 @@ export function TelegramCard({ telegram: initialTelegram, linkedSince = null, us
             <p className="text-[14px] text-muted-foreground">
               {telegram.connected
                 ? `${telegram.username}${linkedSince ? ` · conectado desde ${linkedSince}` : ""}`
-                : "Conecte para registrar séries pelo chat."}
+                : "Registre séries pelo chat"}
             </p>
           </div>
         </div>
@@ -80,7 +80,7 @@ export function TelegramCard({ telegram: initialTelegram, linkedSince = null, us
       ) : deepLink ? (
         <div className="mt-6 rounded-md border border-dashed bg-soft p-5">
           <p className="text-[14px] text-muted-foreground">
-            Abra o link abaixo no celular e toque em “Começar”. Ele vale por 15 minutos e só pode ser usado uma vez.
+            Abra no celular e toque em “Começar”. Vale por 15 min.
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
             <Button variant="default" asChild>

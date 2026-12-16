@@ -62,7 +62,7 @@ export function EditDuration({ sessionId, minutes }: { sessionId: string; minute
           <Button type="button" variant="ghost" size="compact" onClick={() => setEditing(false)} disabled={pending} className="px-3 text-white/70 hover:bg-white/10 hover:text-white">
             Cancelar
           </Button>
-          {error && <span className="w-full text-[13px] text-brand">{error}</span>}
+          {error && <span className="w-full rounded-md border border-danger/40 bg-danger/30 px-2.5 py-1 text-[13px] text-white">{error}</span>}
         </form>
       ) : (
         <Button variant="inverse" onClick={open} className="h-10 px-5 text-[14px]">

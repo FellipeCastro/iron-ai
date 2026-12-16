@@ -36,6 +36,7 @@ function exercisePoints(sessions: WorkoutSession[], id: string): ExercisePoint[]
           maxWeightReps: Math.max(...ex.sets.filter((x) => x.weight === maxWeight).map((x) => x.reps)),
           bestE1rm: Math.max(...ex.sets.map((x) => estimate1rm(x.weight, x.reps))),
           calories: estimateCalories(ex.sets.reduce((sum, x) => sum + x.weight * x.reps, 0)),
+          isPr: ex.sets.some((x) => x.isPr),
         },
       ];
     })

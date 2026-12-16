@@ -90,9 +90,6 @@ export default async function DashboardPage() {
               </div>
               <p className="text-[14px] text-white/70">
                 {nextDay.exercises.length} exercícios · {totalSets} séries
-                {data.isTrainingDay && data.reminderTime && (
-                  <span className="block text-right text-white/50 max-sm:text-left">Lembrete no Telegram às {data.reminderTime}</span>
-                )}
               </p>
             </div>
 
@@ -129,7 +126,7 @@ export default async function DashboardPage() {
               <div className="flex items-center gap-3">
                 <div className="flex gap-1.5" aria-hidden>
                   {Array.from({ length: Math.max(week.planned, week.done) }, (_, i) => (
-                    <span key={i} className={`h-2 w-8 rounded-full ${i < week.done ? "bg-brand" : "bg-white/15"}`} />
+                    <span key={i} className={`h-2 w-8 rounded-full ${i < week.done ? "bg-activity" : "bg-white/15"}`} />
                   ))}
                 </div>
                 <span className="text-[14px] text-white/80">
@@ -167,7 +164,7 @@ export default async function DashboardPage() {
                 </div>
                 {lastSession.prCount > 0 && (
                   <span className="ml-auto">
-                    <Badge tone="brand">
+                    <Badge tone="record">
                       <Trophy aria-hidden /> {lastSession.prCount}
                     </Badge>
                   </span>
@@ -179,12 +176,12 @@ export default async function DashboardPage() {
           </Card>
 
           <Card>
-            <CardTitle title="Destaques" subtitle="Recordes recentes e pontos de atenção" icon={Sparkles} />
+            <CardTitle title="Recordes" subtitle="Recordes e alertas" icon={Sparkles} />
             <ul className="mt-5 grid gap-1 border-t border-dashed pt-4">
               {data.recentPrs.map((pr) => (
                 <li key={pr.id}>
                   <Link href={exerciseUrl(pr.id)} className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-muted">
-                    <IconTile icon={Trophy} tone="brand" />
+                    <IconTile icon={Trophy} tone="record" />
                     <span className="min-w-0">
                       <span className="block truncate text-[15px] font-semibold">{pr.name}</span>
                       <span className="text-[13px] text-muted-foreground">
@@ -219,14 +216,14 @@ export default async function DashboardPage() {
           label="Treinos neste mês"
           icon={CalendarCheck}
           value={String(stats.sessionsThisMonth)}
-          hint={`${stats.sessionsPrevMonth} no mês passado`}
+          hint={`${stats.sessionsPrevMonth} no mês anterior`}
           delta={monthDelta !== 0 ? { text: formatSigned(monthDelta), good: monthDelta > 0 } : undefined}
         />
         <StatTile
           label="Calorias em 7 dias"
           icon={Flame}
           value={`~${formatCompact(Math.round(stats.calories7d))} kcal`}
-          hint="vs. 7 dias anteriores"
+          hint="vs. semana anterior"
           delta={
             caloriesDelta !== null
               ? {
@@ -239,8 +236,9 @@ export default async function DashboardPage() {
         <StatTile
           label="Cargas aumentadas em 30 dias"
           icon={TrendingUp}
+          tone="good"
           value={String(stats.loadUps30d)}
-          hint={`de ${stats.trackedExercises} exercícios dos treinos`}
+          hint={`de ${stats.trackedExercises} exercícios`}
         />
       </div>
 
@@ -249,7 +247,7 @@ export default async function DashboardPage() {
           <CardTitle
             dark
             title="Calorias por semana"
-            subtitle="Estimativa das calorias gastas nos treinos. O último ponto é a semana atual."
+            subtitle="Estimativa por semana"
             icon={ChartLine}
           />
           <div className="mt-6">

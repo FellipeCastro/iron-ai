@@ -5,7 +5,8 @@ import { cn } from "@/lib/utils";
 
 // Building blocks for the (app) pages. Radius scale: rounded-lg (8px) for surfaces (panels, tiles, dialogs), rounded-md
 // (6px) for controls (buttons, inputs, badges, tabs); rounded-full only for dots, bars and avatars. Colors: neutrals,
-// black primary, surface-dark and the brand rose; green/red only for status.
+// black primary, surface-dark and the brand rose; green/red only for status; amber only for records, blue only for
+// days trained.
 
 export function PageHeader({
   eyebrow,
@@ -52,8 +53,9 @@ export function Card({
   return <section className={cn(panelClass, "p-5 sm:p-6", interactive && panelHoverClass, dark && panelDarkClass, className)}>{children}</section>;
 }
 
-// One palette: neutrals + brand rose. good/warn (green/red) are for status only (active, failed, attention).
-export type Tone = "brand" | "neutral" | "dark" | "good" | "warn";
+// One palette: neutrals + brand rose. good/warn (green/red) are for status only (active, failed, attention);
+// record (amber) only for personal records.
+export type Tone = "brand" | "neutral" | "dark" | "good" | "warn" | "record";
 
 const tileTones: Record<Tone, string> = {
   brand: "bg-brand/10 text-brand",
@@ -61,6 +63,7 @@ const tileTones: Record<Tone, string> = {
   warn: "bg-danger-bg text-danger",
   neutral: "bg-muted text-strong",
   dark: "bg-surface-dark text-white",
+  record: "bg-record-bg text-record-foreground",
 };
 
 // The same tones on a dark panel.
@@ -70,6 +73,7 @@ const tileTonesOnDark: Record<Tone, string> = {
   warn: "bg-danger/30 text-white",
   neutral: "bg-white/10 text-white",
   dark: "bg-white text-surface-dark",
+  record: "bg-record/20 text-record",
 };
 
 // Badge overrides on a dark panel (the light tints would glare there).
@@ -79,6 +83,7 @@ const badgeOnDark: Record<Tone, string> = {
   warn: "border-danger/40 bg-danger/30 text-white",
   neutral: "border-white/10 bg-white/5 text-white/80",
   dark: "border-white/10 bg-white text-surface-dark",
+  record: "border-record/30 bg-record/15 text-record",
 };
 
 /** A Lucide icon in a tinted rounded square, the marker of a panel or a list row. */
