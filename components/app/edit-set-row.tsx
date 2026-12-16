@@ -7,6 +7,7 @@ import { deleteSetAction, updateSetAction } from "@/app/(app)/actions";
 import { HISTORY_URL } from "@/lib/routes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { TrashIcon } from "./icons";
 
 /** One logged set, editable in place: load, reps, and removal. */
 export function EditSetRow({ setId, position, weight, reps }: { setId: string; position: number; weight: number; reps: number }) {
@@ -40,7 +41,9 @@ export function EditSetRow({ setId, position, weight, reps }: { setId: string; p
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="w-[72px] text-[13px] text-muted-foreground">{position}ª série</span>
+      <span className="w-8 text-[13px] text-muted-foreground sm:w-[72px]">
+        {position}ª<span className="max-sm:sr-only"> série</span>
+      </span>
       <label className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
         <Input
           type="text"
@@ -48,7 +51,7 @@ export function EditSetRow({ setId, position, weight, reps }: { setId: string; p
           aria-label={`Repetições da ${position}ª série`}
           value={r}
           onChange={(e) => setR(e.target.value)}
-          className="h-9 w-16 px-3 text-[14px]"
+          className="h-9 w-14 px-3 text-[14px] sm:w-16"
         />
         reps
       </label>
@@ -60,7 +63,7 @@ export function EditSetRow({ setId, position, weight, reps }: { setId: string; p
           aria-label={`Carga da ${position}ª série em kg`}
           value={w}
           onChange={(e) => setW(e.target.value)}
-          className="h-9 w-20 px-3 text-[14px]"
+          className="h-9 w-16 px-3 text-[14px] sm:w-20"
         />
         kg
       </label>
@@ -69,8 +72,16 @@ export function EditSetRow({ setId, position, weight, reps }: { setId: string; p
           Salvar
         </Button>
       )}
-      <Button variant="ghost" size="compact" onClick={remove} disabled={pending} className="px-3 text-danger hover:bg-danger-bg hover:text-danger">
-        Remover
+      <Button
+        variant="ghost"
+        size="compact"
+        onClick={remove}
+        disabled={pending}
+        aria-label={`Remover ${position}ª série`}
+        className="px-2 text-danger hover:bg-danger-bg hover:text-danger sm:px-3"
+      >
+        <TrashIcon className="size-4 sm:hidden" aria-hidden />
+        <span className="max-sm:hidden">Remover</span>
       </Button>
       {error && <span className="w-full text-[13px] text-danger">{error}</span>}
     </div>

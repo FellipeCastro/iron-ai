@@ -28,7 +28,7 @@ export function TelegramConnect() {
           size="sm"
           onClick={open}
           disabled={pending}
-          className="mt-5 border-transparent shadow-card hover:bg-background hover:opacity-80"
+          className="rounded-md bg-card shadow-xs hover:border-line hover:bg-muted"
         >
           <TelegramColorIcon className="size-5" />
           Conectar Telegram
@@ -36,7 +36,7 @@ export function TelegramConnect() {
         </Button>
       )}
       {deepLink && (
-        <div className="mt-5">
+        <div className="w-full basis-full">
           <TelegramCard telegram={{ connected: false, username: null, linkedAt: null }} initialDeepLink={deepLink} />
         </div>
       )}

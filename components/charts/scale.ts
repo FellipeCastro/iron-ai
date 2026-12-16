@@ -3,12 +3,21 @@
 import { useEffect, useRef, useState } from "react";
 
 export const CHART = {
-  series: "#3b82f6",
-  seriesMuted: "#bfdbfe",
-  series2: "#f97316",
+  series: "#f43f5e",
+  seriesMuted: "#fecdd3",
+  series2: "#1e1a24",
   grid: "#ececec",
   axis: "#8a8a94",
   surface: "#ffffff",
+};
+
+/** Same chart on a dark card (`bg-surface-dark`): the second series and labels turn white. */
+export const CHART_DARK: typeof CHART = {
+  ...CHART,
+  series2: "rgba(255,255,255,0.85)",
+  grid: "rgba(255,255,255,0.08)",
+  axis: "rgba(255,255,255,0.5)",
+  surface: "#1e1a24",
 };
 
 /** Round tick values covering [min, max] (about `count` ticks). */

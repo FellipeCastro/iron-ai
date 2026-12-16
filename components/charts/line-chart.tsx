@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CHART, formatAxis, formatValue, niceTicks, useElementWidth } from "./scale";
+import { CHART as CHART_LIGHT, CHART_DARK, formatAxis, formatValue, niceTicks, useElementWidth } from "./scale";
 
 export type LinePoint = { label: string; value: number; value2?: number; detail?: string };
 
@@ -24,6 +24,7 @@ export function LineChart({
   name,
   secondary,
   dots,
+  dark,
 }: {
   points: LinePoint[];
   unit?: string;
@@ -32,7 +33,11 @@ export function LineChart({
   secondary?: { name: string; unit?: string };
   /** Draws a marker on every point, not only the last/active one. */
   dots?: boolean;
+  /** Colors for a dark card. */
+  dark?: boolean;
 }) {
+  const CHART = dark ? CHART_DARK : CHART_LIGHT;
+  const ink = dark ? "#fff" : "#111";
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(null);
 
@@ -67,7 +72,7 @@ export function LineChart({
   return (
     <div ref={ref} className="relative">
       {dual && (
-        <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] text-muted-foreground">
+        <div className={`mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] ${dark ? "text-white/60" : "text-muted-foreground"}`}>
           <span className="inline-flex items-center gap-2">
             <span className="h-[3px] w-4 rounded-full" style={{ background: CHART.series }} />
             {name ?? "Carga"}
@@ -93,7 +98,8 @@ export function LineChart({
         >
           {ticks.map((t) => (
             <g key={t}>
-              <line x1={PAD.left} x2={width - padRight} y1={y(t)} y2={y(t)} stroke={CHART.grid} />
+              {/* Dark cards drop the grid lines: the axis labels are enough. */}
+              {!dark && <line x1={PAD.left} x2={width - padRight} y1={y(t)} y2={y(t)} stroke={CHART.grid} />}
               <text x={PAD.left - 10} y={y(t)} dy="0.32em" textAnchor="end" fontSize={12} fill={dual ? CHART.series : CHART.axis} className="tabular-nums">
                 {formatAxis(t)}
               </text>
@@ -121,7 +127,7 @@ export function LineChart({
             ))}
           {active !== null && (
             <>
-              <line x1={x(active)} x2={x(active)} y1={PAD.top} y2={PAD.top + plotH} stroke="#111" strokeOpacity={0.25} />
+              <line x1={x(active)} x2={x(active)} y1={PAD.top} y2={PAD.top + plotH} stroke={ink} strokeOpacity={0.25} />
               <circle cx={x(active)} cy={y(points[active].value)} r={5} fill={CHART.series} stroke={CHART.surface} strokeWidth={2} />
               {s2 && <circle cx={x(active)} cy={y2(points[active].value2 ?? 0)} r={5} fill={CHART.series2} stroke={CHART.surface} strokeWidth={2} />}
             </>
@@ -131,7 +137,7 @@ export function LineChart({
               <circle cx={x(last)} cy={y(points[last].value)} r={5} fill={CHART.series} stroke={CHART.surface} strokeWidth={2} />
               {s2 && <circle cx={x(last)} cy={y2(points[last].value2 ?? 0)} r={5} fill={CHART.series2} stroke={CHART.surface} strokeWidth={2} />}
               {!dual && (
-                <text x={x(last)} y={y(points[last].value) - 12} textAnchor="end" fontSize={13} fontWeight={600} fill="#111">
+                <text x={x(last)} y={y(points[last].value) - 12} textAnchor="end" fontSize={13} fontWeight={600} fill={ink}>
                   {formatValue(points[last].value, unit)}
                 </text>
               )}
@@ -141,7 +147,7 @@ export function LineChart({
       )}
       {current && active !== null && (
         <div
-          className={`pointer-events-none absolute z-10 rounded-[12px] bg-surface-dark px-3 py-2 text-[12px] whitespace-nowrap text-white shadow-[0_6px_20px_rgba(0,0,0,0.18)] ${dual ? "top-8" : "top-0"}`}
+          className={`pointer-events-none absolute z-10 rounded-md ${dark ? "bg-white text-surface-dark" : "bg-surface-dark text-white"} px-3 py-2 text-[12px] whitespace-nowrap shadow-[0_6px_20px_rgba(0,0,0,0.18)] ${dual ? "top-8" : "top-0"}`}
           style={{
             left: x(active),
             transform: `translateX(${x(active) > width / 2 ? "calc(-100% - 12px)" : "12px"})`,
@@ -149,7 +155,7 @@ export function LineChart({
         >
           <p className="text-[15px] font-semibold">{formatValue(current.value, unit)}</p>
           {dual && <p className="text-[15px] font-semibold">{formatValue(current.value2 ?? 0, secondary.unit)}</p>}
-          <p className="text-white/70">
+          <p className={dark ? "text-surface-dark/60" : "text-white/70"}>
             {current.label}
             {current.detail ? ` · ${current.detail}` : ""}
           </p>

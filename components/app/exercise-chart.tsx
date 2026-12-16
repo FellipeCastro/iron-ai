@@ -41,7 +41,7 @@ export function ExerciseChart({ points, now }: { points: ExerciseChartPoint[]; n
         <Segmented options={Object.keys(metrics) as Metric[]} value={metric} onChange={setMetric} label={(k) => metrics[k].label} />
         <Segmented options={periods.map((p) => p.label)} value={period} onChange={setPeriod} label={(k) => k} />
       </div>
-      <p className="mt-4 text-[14px] text-muted-foreground">{m.help}</p>
+      <p className="mt-4 border-t border-dashed pt-4 text-[14px] text-muted-foreground">{m.help}</p>
       <div className="mt-4">
         {visible.length >= 2 ? (
           <LineChart
@@ -52,7 +52,7 @@ export function ExerciseChart({ points, now }: { points: ExerciseChartPoint[]; n
             points={visible.map((p) => ({ label: p.label, value: p[metric], value2: secondary ? p[secondary.key] : undefined }))}
           />
         ) : (
-          <p className="flex h-[260px] items-center justify-center rounded-[20px] bg-soft text-[14px] text-muted-foreground">
+          <p className="flex h-[260px] items-center justify-center rounded-md border border-dashed bg-soft text-[14px] text-muted-foreground">
             Poucos treinos neste período. Escolha um período maior.
           </p>
         )}
@@ -81,7 +81,7 @@ function Segmented<T extends string>({
       value={value}
       // Radix emits "" when the active option is clicked again; one option must stay selected.
       onValueChange={(v) => v && onChange(v as T)}
-      className="w-full overflow-x-auto rounded-full bg-muted p-1 sm:w-auto"
+      className="w-full overflow-x-auto rounded-lg bg-muted p-1 sm:w-auto"
     >
       {options.map((o) => (
         <ToggleGroupItem key={o} value={o} className="flex-1 sm:flex-none">

@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Escolha seu plano", robots: { index:
 // have access skip it; everyone else picks a plan and continues to Stripe Checkout.
 export default function SubscribePage({ searchParams }: { searchParams: Promise<{ plan?: string }> }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-[linear-gradient(180deg,#ffffff_0px,#fffff6_600px,#f7fbf7_1400px)] text-foreground">
+    <div className="flex min-h-dvh flex-col bg-soft text-foreground">
       <header className="mx-auto flex h-20 w-full max-w-[1280px] items-center justify-between px-6">
         <Logo />
         <Suspense fallback={<span className="size-9 rounded-full bg-secondary" />}>
@@ -23,10 +23,7 @@ export default function SubscribePage({ searchParams }: { searchParams: Promise<
         </Suspense>
       </header>
       <main className="mx-auto w-full max-w-[880px] flex-1 px-6 pt-8 pb-20 sm:pt-14">
-        <h1 className="text-center text-[32px] leading-tight font-semibold tracking-[-0.01em] sm:text-[44px]">Escolha seu plano</h1>
-        <p className="mt-3 mb-12 text-center text-[18px] text-[#333]">
-          Os dois planos incluem todos os recursos.
-        </p>
+        <h1 className="mb-10 text-center text-[32px] leading-tight font-bold tracking-tight sm:text-[44px]">Escolha seu plano</h1>
         <Suspense>
           <Plans searchParams={searchParams} />
         </Suspense>

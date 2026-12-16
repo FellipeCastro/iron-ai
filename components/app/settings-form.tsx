@@ -23,6 +23,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { Settings } from "@/lib/data/types";
 import { WEEKDAYS } from "@/lib/format";
 import { PRIVACY_URL, TERMS_URL } from "@/lib/routes";
+import { Clock, MessageSquare, ShieldCheck, Trash2 } from "lucide-react";
 import { BillingCard } from "./billing-card";
 import { FeedbackButton } from "./feedback-button";
 import { TelegramCard } from "./telegram-card";
@@ -80,12 +81,12 @@ export function SettingsForm({ initial, linkedSince, checkout }: { initial: Sett
   }
 
   return (
-    <div className="mt-10 grid gap-6">
+    <div className="mt-8 grid gap-6">
       {/* Preferences */}
       <Card>
-        <CardTitle title="Dias e horário de treino" subtitle="Avisamos no Telegram na hora do seu treino, nos dias escolhidos." />
+        <CardTitle title="Dias e horário de treino" subtitle="Avisamos no Telegram na hora do seu treino, nos dias escolhidos." icon={Clock} />
 
-        <div className="mt-6 grid gap-8">
+        <div className="mt-6 grid gap-8 border-t border-dashed pt-6">
           <fieldset>
             <legend className="text-[15px] font-semibold">Dias de treino</legend>
             <ToggleGroup
@@ -93,12 +94,12 @@ export function SettingsForm({ initial, linkedSince, checkout }: { initial: Sett
               variant="pill"
               size="xl"
               spacing={2}
-              className="mt-3 flex-wrap"
+              className="mt-3 grid w-full grid-cols-7 gap-1.5 sm:flex sm:w-fit sm:flex-wrap sm:gap-2"
               value={prefs.trainingDays.map(String)}
               onValueChange={(days) => setPrefs((p) => ({ ...p, trainingDays: days.map(Number).sort((a, b) => a - b) }))}
             >
               {WEEKDAYS.map((d) => (
-                <ToggleGroupItem key={d.iso} value={String(d.iso)} aria-label={d.long} className="w-14">
+                <ToggleGroupItem key={d.iso} value={String(d.iso)} aria-label={d.long} className="w-full min-w-0 px-0 sm:w-14">
                   {d.short}
                 </ToggleGroupItem>
               ))}
@@ -159,7 +160,7 @@ export function SettingsForm({ initial, linkedSince, checkout }: { initial: Sett
           </fieldset>
         </div>
 
-        <div className="mt-8 flex flex-wrap gap-3 border-t border-hairline pt-6">
+        <div className="mt-8 flex flex-wrap gap-3 border-t border-dashed pt-6">
           <Button disabled={!dirty || pending || prefs.trainingDays.length === 0} onClick={savePrefs}>
             Salvar alterações
           </Button>
@@ -176,14 +177,14 @@ export function SettingsForm({ initial, linkedSince, checkout }: { initial: Sett
       <TelegramCard telegram={initial.telegram} linkedSince={linkedSince} usage={initial.usage} />
 
       <Card>
-        <CardTitle title="Feedback" subtitle="Encontrou um problema ou tem uma ideia? Conte pra gente, cada mensagem é lida." />
+        <CardTitle title="Feedback" subtitle="Encontrou um problema ou tem uma ideia? Conte pra gente, cada mensagem é lida." icon={MessageSquare} />
         <div className="mt-6">
           <FeedbackButton />
         </div>
       </Card>
 
       <Card>
-        <CardTitle title="Privacidade e termos" subtitle="Como tratamos seus dados e as regras de uso do Iron AI." />
+        <CardTitle title="Privacidade e termos" subtitle="Como tratamos seus dados e as regras de uso do Iron AI." icon={ShieldCheck} />
         <div className="mt-6 flex flex-wrap gap-3">
           <Button variant="outline" asChild>
             <Link href={PRIVACY_URL}>Política de privacidade</Link>
@@ -195,8 +196,13 @@ export function SettingsForm({ initial, linkedSince, checkout }: { initial: Sett
       </Card>
 
       {/* Danger zone */}
-      <Card className="border border-danger-border">
-        <CardTitle title="Excluir conta" subtitle="Apaga de forma definitiva seus treinos, histórico, metas e o vínculo com o Telegram." />
+      <Card className="border-danger-border">
+        <CardTitle
+          title="Excluir conta"
+          subtitle="Apaga de forma definitiva seus treinos, histórico, metas e o vínculo com o Telegram."
+          icon={Trash2}
+          tone="warn"
+        />
         <AlertDialog onOpenChange={(open) => !open && setConfirmText("")}>
           <AlertDialogTrigger asChild>
             <Button variant="outline" className="mt-6 border-danger-border text-danger hover:text-danger">

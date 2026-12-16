@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
+import { Dumbbell, Gauge, History, Target, TriangleAlert, Trophy } from "lucide-react";
 import { ExerciseChart } from "@/components/app/exercise-chart";
 import { ChevronLeftIcon } from "@/components/app/icons";
 import { Badge, Card, CardTitle, PageHeader, StatTile } from "@/components/app/ui";
@@ -28,24 +29,30 @@ export default async function ExercisePage({ params }: PageProps<"/exercises/[id
       </Link>
       <PageHeader
         eyebrow={MUSCLE_LABEL[exercise.muscleGroup]}
+        icon={Dumbbell}
         title={exercise.name}
-        description={
-          data.dayLetter ? `Faz parte do treino ${data.dayLetter} · ${targets.length} séries` : "Registrado como exercício extra, fora dos treinos."
+        actions={
+          summary.stagnant ? (
+            <Badge tone="warn">
+              <TriangleAlert aria-hidden /> Sem progresso nos últimos 3 treinos
+            </Badge>
+          ) : undefined
         }
-        actions={summary.stagnant ? <Badge tone="warn">⚠️ Sem progresso nos últimos 3 treinos</Badge> : undefined}
       />
 
-      <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile
+      <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <StatTile dark
           label="Carga atual"
+          icon={Dumbbell}
           value={formatKg(summary.currentWeight)}
           delta={summary.weightChange30d > 0 ? { text: formatSigned(summary.weightChange30d, " kg"), good: true } : undefined}
           hint={summary.weightChange30d > 0 ? "em 30 dias" : "igual há 30 dias"}
         />
-        <StatTile label="Recorde" value={formatLoad(record.weight, record.reps)} hint={`em ${formatDate(record.date, timeZone)}`} />
-        <StatTile label="1RM estimado" value={formatKg(data.bestE1rm)} hint="melhor série" />
-        <StatTile
+        <StatTile dark label="Recorde" icon={Trophy} tone="brand" value={formatLoad(record.weight, record.reps)} hint={`em ${formatDate(record.date, timeZone)}`} />
+        <StatTile dark label="1RM estimado" icon={Gauge} value={formatKg(data.bestE1rm)} hint="melhor série" />
+        <StatTile dark
           label="Próxima meta"
+          icon={Target}
           value={targets[0] ? formatLoad(targets[0].weight, targets[0].reps) : "—"}
           hint={targets[0] ? "na 1ª série" : "fora dos treinos"}
         />
@@ -68,8 +75,8 @@ export default async function ExercisePage({ params }: PageProps<"/exercises/[id
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         {targets.length > 0 && (
           <Card>
-            <CardTitle title="Metas por série" subtitle="Faixa de 6 a 12 reps. Ao chegar em 12, a carga sobe." />
-            <ul className="mt-6 grid gap-4">
+            <CardTitle title="Metas por série" subtitle="Faixa de 6 a 12 reps. Ao chegar em 12, a carga sobe." icon={Target} />
+            <ul className="mt-5 grid gap-4 border-t border-dashed pt-5">
               {targets.map((t) => (
                 <li key={t.position} className="flex items-center gap-4">
                   <span className="w-8 text-[14px] font-semibold text-subtle">S{t.position}</span>
@@ -78,7 +85,7 @@ export default async function ExercisePage({ params }: PageProps<"/exercises/[id
                   </span>
                   <div className="flex flex-1 gap-1" aria-label={`${t.reps} de 12 repetições`}>
                     {REP_RANGE.map((r) => (
-                      <span key={r} className={`h-2 flex-1 rounded-full ${r <= t.reps ? "bg-[#3b82f6]" : "bg-[#e8eefc]"}`} />
+                      <span key={r} className={`h-2 flex-1 rounded-full ${r <= t.reps ? "bg-brand" : "bg-muted"}`} />
                     ))}
                   </div>
                 </li>
@@ -88,8 +95,8 @@ export default async function ExercisePage({ params }: PageProps<"/exercises/[id
         )}
 
         <Card className={targets.length ? "" : "lg:col-span-2"}>
-          <CardTitle title="Últimos treinos" />
-          <ul className="mt-5 grid gap-3">
+          <CardTitle title="Últimos treinos" icon={History} />
+          <ul className="mt-5 grid gap-3 border-t border-dashed pt-5">
             {data.recent.map((r) => (
               <li key={r.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
                 <span className="w-[90px] shrink-0 text-[14px] text-muted-foreground capitalize">
@@ -99,10 +106,10 @@ export default async function ExercisePage({ params }: PageProps<"/exercises/[id
                   {r.sets.map((s) => (
                     <span
                       key={s.position}
-                      className={`rounded-[10px] px-2.5 py-1 text-[13px] tabular-nums ${s.isPr ? "bg-pr-bg font-semibold text-pr" : "bg-muted text-strong"}`}
+                      className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[13px] tabular-nums ${s.isPr ? "border-brand/20 bg-brand/10 font-semibold text-brand" : "border-transparent bg-muted text-strong"}`}
                     >
                       {formatLoad(s.weight, s.reps)}
-                      {s.isPr && " 🏆"}
+                      {s.isPr && <Trophy className="size-3.5" aria-label="recorde" />}
                     </span>
                   ))}
                 </div>

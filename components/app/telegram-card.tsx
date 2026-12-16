@@ -10,6 +10,7 @@ import { CopyIcon } from "./icons";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "./ui";
 
+
 type Props = {
   telegram: Settings["telegram"];
   linkedSince?: string | null;
@@ -49,9 +50,9 @@ export function TelegramCard({ telegram: initialTelegram, linkedSince = null, us
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-4">
-          <TelegramColorIcon className="size-12" />
+          <TelegramColorIcon className="size-10 shrink-0" />
           <div>
-            <h2 className="text-[20px] font-bold">Telegram</h2>
+            <h2 className="text-[18px] leading-6 font-semibold">Telegram</h2>
             <p className="text-[14px] text-muted-foreground">
               {telegram.connected
                 ? `${telegram.username}${linkedSince ? ` · conectado desde ${linkedSince}` : ""}`
@@ -59,22 +60,30 @@ export function TelegramCard({ telegram: initialTelegram, linkedSince = null, us
             </p>
           </div>
         </div>
-        {telegram.connected ? <Badge tone="good">● Conectado</Badge> : <Badge tone="warn">Não conectado</Badge>}
+        {telegram.connected ? (
+          <Badge tone="good">
+            ● Conectado
+          </Badge>
+        ) : (
+          <Badge tone="warn">
+            Não conectado
+          </Badge>
+        )}
       </div>
 
       {telegram.connected ? (
-        <div className="mt-6 flex flex-wrap items-center justify-start gap-4 rounded-[20px]">
+        <div className="mt-6 flex flex-wrap items-center justify-start gap-4 border-t border-dashed pt-6">
           <Button variant="outline" disabled={pending} onClick={disconnect}>
             Desconectar
           </Button>
         </div>
       ) : deepLink ? (
-        <div className="mt-6 rounded-[20px] bg-soft p-5">
-          <p className="text-[14px] text-strong">
+        <div className="mt-6 rounded-md border border-dashed bg-soft p-5">
+          <p className="text-[14px] text-muted-foreground">
             Abra o link abaixo no celular e toque em “Começar”. Ele vale por 15 minutos e só pode ser usado uma vez.
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
-            <Button asChild>
+            <Button variant="default" asChild>
               <a href={deepLink} target="_blank" rel="noreferrer">
                 Abrir no Telegram
               </a>
@@ -88,7 +97,7 @@ export function TelegramCard({ telegram: initialTelegram, linkedSince = null, us
           </div>
         </div>
       ) : (
-        <Button onClick={generateLink} disabled={pending} className="mt-6">
+        <Button variant="default" onClick={generateLink} disabled={pending} className="mt-6">
           Conectar Telegram
         </Button>
       )}

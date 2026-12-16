@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
+import { ListChecks } from "lucide-react";
 import { RoutineEditor } from "@/components/app/routine-editor";
 import { CalendarIcon } from "@/components/app/icons";
 import { PageHeader } from "@/components/app/ui";
@@ -18,12 +19,12 @@ export default async function RoutinePage() {
       <div className="relative">
         <PageHeader
           eyebrow="Treinos"
+          icon={ListChecks}
           title="Seus treinos"
-          description="Monte os treinos do rodízio, escolha os exercícios e quantas séries fazer em cada um."
         />
         <Link
           href={HISTORY_URL}
-          className="absolute top-0 right-0 inline-flex items-center gap-2 rounded-full bg-card px-4 py-2 text-[14px] font-medium shadow-card transition-colors hover:bg-secondary sm:px-5 sm:py-2.5 sm:text-[15px]"
+          className="absolute top-0 right-0 inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-[14px] font-medium shadow-xs transition-colors hover:border-line hover:bg-muted sm:px-5 sm:py-2.5 sm:text-[15px]"
         >
           <CalendarIcon className="size-5" />
           Histórico

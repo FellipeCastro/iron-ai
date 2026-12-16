@@ -42,7 +42,7 @@ export function EditDuration({ sessionId, minutes }: { sessionId: string; minute
             save();
           }}
         >
-          <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
+          <label className="flex items-center gap-2 text-[13px] text-white/60">
             Duração
             <Input
               type="number"
@@ -52,20 +52,20 @@ export function EditDuration({ sessionId, minutes }: { sessionId: string; minute
               value={value}
               onChange={(e) => setValue(e.target.value)}
               autoFocus
-              className="h-9 w-20 px-3 text-[14px]"
+              className="h-9 w-20 border-white/15 bg-white/5 px-3 text-[14px] text-white focus-visible:border-white/40"
             />
             min
           </label>
-          <Button type="submit" size="compact" disabled={pending}>
+          <Button type="submit" variant="inverse" size="compact" disabled={pending}>
             Salvar
           </Button>
-          <Button type="button" variant="ghost" size="compact" onClick={() => setEditing(false)} disabled={pending} className="px-3 text-muted-foreground">
+          <Button type="button" variant="ghost" size="compact" onClick={() => setEditing(false)} disabled={pending} className="px-3 text-white/70 hover:bg-white/10 hover:text-white">
             Cancelar
           </Button>
-          {error && <span className="w-full text-[13px] text-danger">{error}</span>}
+          {error && <span className="w-full text-[13px] text-brand">{error}</span>}
         </form>
       ) : (
-        <Button onClick={open} className="h-10 px-5 text-[14px] shadow-[0_4px_14px_rgba(0,0,0,0.18)]">
+        <Button variant="inverse" onClick={open} className="h-10 px-5 text-[14px]">
           Editar duração
         </Button>
       )}

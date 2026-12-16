@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque } from "next/font/google";
+import { Funnel_Display } from "next/font/google";
 import Script from "next/script";
 import { ClerkProvider } from "@clerk/nextjs";
 import { ptBR } from "@clerk/localizations";
@@ -10,8 +10,9 @@ import { Analytics } from "@vercel/analytics/next";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
-const bricolage = Bricolage_Grotesque({
-  variable: "--font-bricolage",
+// Same typeface as the Avvance reference design.
+const funnel = Funnel_Display({
+  variable: "--font-funnel",
   subsets: ["latin"],
 });
 
@@ -65,7 +66,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   const gaId = process.env.GOOGLE_ANALYTICS_ID;
   return (
-    <html lang="pt-BR" className={`${bricolage.variable} ${bricolage.className} h-full antialiased`}>
+    <html lang="pt-BR" className={`${funnel.variable} ${funnel.className} h-full antialiased`}>
       {/* Browser extensions (ColorZilla's cz-shortcut-listen, Grammarly, ...) add attributes to <body> before React
           hydrates. This only silences attribute mismatches on this one element, not in its children. */}
       <body className="min-h-full flex flex-col" suppressHydrationWarning>

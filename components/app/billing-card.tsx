@@ -6,6 +6,7 @@ import { openBillingPortalAction, startCheckoutAction } from "@/app/(app)/action
 import { ANNUAL_PRICE, MONTHLY_PRICE } from "@/lib/pricing";
 import type { Billing } from "@/lib/data/types";
 import { formatDate } from "@/lib/format";
+import { CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardTitle } from "./ui";
 
@@ -27,7 +28,7 @@ export function BillingCard({ billing, timezone, checkout }: { billing: Billing;
   if (billing.complimentary && !billing.status) {
     return (
       <Card>
-        <CardTitle title="Assinatura" subtitle="Iron AI" action={<Badge tone="good">Acesso gratuito</Badge>} />
+        <CardTitle title="Assinatura" subtitle="Iron AI" icon={CreditCard} action={<Badge tone="good">Acesso gratuito</Badge>} />
         <p className="mt-4 text-[14px] text-strong">Acesso total ao Iron Ai, aproveite!.</p>
       </Card>
     );
@@ -38,6 +39,7 @@ export function BillingCard({ billing, timezone, checkout }: { billing: Billing;
       <Card>
         <CardTitle
           title="Assinatura"
+          icon={CreditCard}
           subtitle={billing.plan ? `Plano ${PLAN_NAME[billing.plan]}` : "Iron AI"}
           action={
             billing.status === "past_due" ? (
@@ -70,6 +72,7 @@ export function BillingCard({ billing, timezone, checkout }: { billing: Billing;
       <Card>
         <CardTitle
           title="Assinatura"
+          icon={CreditCard}
           subtitle={billing.plan ? `Plano ${PLAN_NAME[billing.plan]}` : "Iron AI"}
           action={<Badge tone="warn">Acesso suspenso</Badge>}
         />
@@ -92,6 +95,7 @@ export function BillingCard({ billing, timezone, checkout }: { billing: Billing;
     <Card>
       <CardTitle
         title="Assinatura"
+        icon={CreditCard}
         subtitle={
           billing.status
             ? "Sua assinatura terminou. Assine de novo para continuar usando o Iron AI."
@@ -99,12 +103,12 @@ export function BillingCard({ billing, timezone, checkout }: { billing: Billing;
         }
       />
       {checkout === "error" && (
-        <p className="mt-4 rounded-[16px] bg-danger-bg px-4 py-3 text-[14px] text-danger">
+        <p className="mt-4 rounded-md border border-danger-border bg-danger-bg px-4 py-3 text-[14px] text-danger">
           Não foi possível abrir o pagamento agora. Escolha um plano abaixo para tentar de novo.
         </p>
       )}
       {checkout === "success" && (
-        <p className="mt-4 rounded-[16px] bg-success-bg px-4 py-3 text-[14px] text-success">
+        <p className="mt-4 rounded-md border border-success/20 bg-success-bg px-4 py-3 text-[14px] text-success">
           Pagamento recebido! Estamos ativando sua assinatura, atualize a página em alguns segundos.
         </p>
       )}

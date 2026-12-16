@@ -6,9 +6,9 @@ export const alt = "Iron AI — o contato inteligente que organiza seus treinos"
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-// The stacked logo is 472x541; scaled to a fixed height, keeping its aspect ratio.
+// The stacked logo is 792x970; scaled to a fixed height, keeping its aspect ratio.
 const LOGO_HEIGHT = 380;
-const LOGO_WIDTH = Math.round((472 / 541) * LOGO_HEIGHT);
+const LOGO_WIDTH = Math.round((792 / 970) * LOGO_HEIGHT);
 
 export default async function OpengraphImage() {
   const logo = await readFile(join(process.cwd(), "public", "assets", "logo-white.png"));

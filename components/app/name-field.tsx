@@ -46,10 +46,10 @@ export function NameField({
           if (ev.key === "Enter") ev.preventDefault();
           if (ev.key === "Escape") setTyping(false);
         }}
-        className="-mx-2 block w-[calc(100%+1rem)] resize-none overflow-hidden rounded-[10px] border border-transparent bg-transparent px-2 py-0.5 text-[16px] leading-[22px] font-semibold outline-none hover:border-border focus:border-foreground"
+        className="-mx-2 block w-[calc(100%+1rem)] resize-none overflow-hidden rounded-md border border-transparent bg-transparent px-2 py-0.5 text-[16px] leading-[22px] font-semibold outline-none hover:border-border focus:border-foreground"
       />
       {open && suggestions.length > 0 && (
-        <ul className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-[16px] border border-divider bg-white shadow-[0_10px_30px_rgba(0,0,0,0.08)]">
+        <ul className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-lg border bg-popover shadow-popover">
           {suggestions.map((r) => (
             <li key={r.id}>
               <button

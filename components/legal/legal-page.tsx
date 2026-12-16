@@ -68,16 +68,16 @@ export function Strong({ children }: { children: React.ReactNode }) {
 
 /** Highlights text still to be confirmed before publication. */
 export function Placeholder({ children }: { children: React.ReactNode }) {
-  return <span className="rounded-md bg-pr-bg px-1.5 py-0.5 font-medium text-pr">[{children}]</span>;
+  return <span className="rounded-md bg-brand/10 px-1.5 py-0.5 font-medium text-brand">[{children}]</span>;
 }
 
 export function Callout({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-[20px] bg-soft px-5 py-4 text-[15px] leading-6 text-strong">{children}</div>;
+  return <div className="rounded-lg bg-soft px-5 py-4 text-[15px] leading-6 text-strong">{children}</div>;
 }
 
 export function DataTable({ head, rows }: { head: string[]; rows: React.ReactNode[][] }) {
   return (
-    <div className="overflow-hidden rounded-[20px] border border-hairline">
+    <div className="overflow-hidden rounded-lg border border-hairline">
       <Table className="min-w-[560px] text-[14px] leading-6">
         <TableHeader className="bg-soft [&_tr]:border-b-0">
           <TableRow className="hover:bg-transparent">

@@ -26,8 +26,8 @@ function NavLinks({ pathname, className }: { pathname: string | null; className:
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={`rounded-full px-4 py-2 text-[15px] font-medium whitespace-nowrap transition-colors ${
-              active ? "bg-primary text-primary-foreground" : "text-strong hover:bg-secondary"
+            className={`px-4 py-2 text-[15px] font-medium whitespace-nowrap transition-colors ${
+              active ? "text-brand" : "text-muted-foreground hover:text-foreground"
             }`}
           >
             {item.label}
@@ -63,10 +63,10 @@ function TabLinks({ pathname }: { pathname: string | null }) {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={`flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
-                active ? "text-foreground" : "text-subtle active:text-foreground"
+                active ? "text-brand" : "text-subtle active:text-foreground"
               }`}
             >
-              <span className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${active ? "bg-primary text-primary-foreground" : ""}`}>
+              <span className="flex h-7 w-12 items-center justify-center">
                 <Icon className="size-5" />
               </span>
               {item.label}

@@ -56,25 +56,25 @@ export function PlanPicker({ initial }: { initial: Plan }) {
               key={p.plan}
               htmlFor={`plan-${p.plan}`}
               className={cn(
-                "relative flex cursor-pointer flex-col rounded-card bg-card px-7 pt-8 pb-7 shadow-[0_8px_30px_rgba(0,0,0,0.06)] transition-shadow has-focus-visible:ring-2 has-focus-visible:ring-ring",
-                on ? "outline-2 outline-primary" : "outline-1 outline-border hover:outline-faint",
+                "relative flex cursor-pointer flex-col overflow-hidden rounded-lg border bg-card px-7 pt-8 pb-7 shadow-panel transition duration-200 has-focus-visible:ring-2 has-focus-visible:ring-ring",
+                on ? "border-primary shadow-panel-hover ring-1 ring-primary" : "hover:-translate-y-1 hover:border-line hover:shadow-panel-hover",
               )}
             >
               {p.badge && (
-                <span className="absolute -top-3 left-7 rounded-full bg-brand px-3 py-0.5 text-[12px] font-semibold tracking-wide text-white uppercase">
+                <span className="absolute top-0 right-0 rounded-bl-md bg-brand px-3 py-1 text-[11px] font-bold tracking-wider text-white uppercase">
                   {p.badge}
                 </span>
               )}
-              <span className="flex items-center justify-between">
-                <span className="text-[20px] font-bold">{p.name}</span>
+              <span className="flex items-center justify-between gap-4">
+                <span className="text-[18px] font-bold">{p.name}</span>
                 {/* The ring on the card shows focus, so the radio itself needs none. */}
                 <RadioGroupItem id={`plan-${p.plan}`} value={p.plan} aria-label={p.name} className="focus-visible:ring-0" />
               </span>
               <span className="mt-4 flex items-baseline gap-1.5">
-                <span className="text-[40px] leading-none font-semibold tracking-[-0.02em]">{p.price}</span>
+                <span className="text-[40px] leading-none font-bold tracking-tight">{p.price}</span>
                 <span className="text-[16px] text-muted-foreground">{p.period}</span>
               </span>
-              <span className="mt-2 text-[14px] text-muted-foreground">{p.note}</span>
+              <span className="mt-4 border-t border-dashed pt-4 text-[14px] text-muted-foreground">{p.note}</span>
             </label>
           );
         })}
