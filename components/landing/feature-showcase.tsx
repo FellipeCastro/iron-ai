@@ -106,7 +106,7 @@ export function FeatureShowcase() {
               key={feature.title}
               type="button"
               onClick={() => goTo(i)}
-              className={`rounded-2xl border text-left transition-all ${
+              className={`rounded-lg border text-left transition-all ${
                 isActive
                   ? "mx-[14px] border-border bg-white px-6 py-[30px] lg:mx-0 lg:border-surface-dark lg:bg-secondary lg:px-[26px]"
                   : "mx-[14px] border-border bg-white px-6 py-[30px] hover:border-[#c8cad0]"

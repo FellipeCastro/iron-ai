@@ -236,7 +236,7 @@ export default function Home() {
       {/* Hero */}
       <section className="mx-auto grid max-w-[1440px] items-center gap-10 px-6 pt-10 pb-24 lg:min-h-[820px] lg:grid-cols-[1fr_700px] lg:px-0 lg:pt-0 lg:pb-0 lg:pl-[105px]">
         <div className="lg:-mt-[150px]">
-          <div className="hidden items-center gap-2.5 rounded-full sm:inline-flex border border-[#e3e3e3] bg-white py-1 pr-3 pl-2">
+          <div className="hidden items-center gap-2.5 rounded-md sm:inline-flex border border-[#e3e3e3] bg-white py-1 pr-3 pl-2">
             <div className="flex -space-x-2">
               {[
                 ["💪", "bg-[#fde68a]"],
@@ -352,9 +352,9 @@ export default function Home() {
                 <article
                   key={card.title}
                   style={{ backgroundImage: `linear-gradient(180deg, rgba(30,26,36,0.05) 30%, rgba(30,26,36,0.55) 100%), url(${card.photo})` }}
-                  className={`flex flex-col justify-end overflow-hidden rounded-[24px] bg-[#2d2935] bg-cover bg-bottom p-4 text-white shadow-[0_10px_30px_rgba(0,0,0,0.25)] ${card.height}`}
+                  className={`flex flex-col justify-end overflow-hidden rounded-lg bg-[#2d2935] bg-cover bg-bottom p-4 text-white shadow-[0_10px_30px_rgba(0,0,0,0.25)] ${card.height}`}
                 >
-                  <div className="rounded-[16px] border border-white/20 bg-white/10 px-6 pt-4 pb-5 backdrop-blur-xl backdrop-saturate-150">
+                  <div className="rounded-md border border-white/20 bg-white/10 px-6 pt-4 pb-5 backdrop-blur-xl backdrop-saturate-150">
                     <span className="block text-[30px] leading-6 font-black text-[#60a5fa]">&ldquo;</span>
                     <h3 className="mt-1 text-[20px] leading-6 font-bold">{card.title}</h3>
                     <p className="mt-1.5 text-[14px] leading-5 font-medium text-white/85">{card.text}</p>
@@ -382,8 +382,8 @@ export default function Home() {
         <p className="mt-2 text-center text-[18px] text-[#333]">Registre pelo chat e saiba exatamente quando subir a carga.</p>
         <div className="mx-auto mt-[84px] grid max-w-[1120px] gap-8 md:grid-cols-3">
           {reasons.map((reason) => (
-            <article key={reason.title} className="rounded-card bg-card px-8 pt-8 pb-10 shadow-card">
-              <div className="flex size-16 items-center justify-center rounded-xl bg-muted">{reason.icon}</div>
+            <article key={reason.title} className="rounded-card border bg-card px-8 pt-8 pb-10 shadow-panel">
+              <div className="flex size-16 items-center justify-center rounded-lg bg-muted">{reason.icon}</div>
               <h3 className="mt-6 text-[20px] font-bold">{reason.title}</h3>
               <p className="mt-6 text-[14px] leading-5 text-strong">{reason.text}</p>
             </article>
@@ -422,7 +422,7 @@ export default function Home() {
           {conversations.map((item) => (
             <article
               key={item.label}
-              className="min-h-[184px] w-full rounded-xl border border-white/10 bg-[#2d2935] px-8 pt-8 pb-8 shadow-[0_10px_30px_rgba(0,0,0,0.25)] sm:w-[320px]"
+              className="min-h-[184px] w-full rounded-lg border border-white/10 bg-[#2d2935] px-8 pt-8 pb-8 shadow-[0_10px_30px_rgba(0,0,0,0.25)] sm:w-[320px]"
             >
               <div className="flex items-center gap-4">
                 <span className={`flex size-[42px] items-center justify-center rounded-full text-[18px] font-bold text-white ${item.color}`}>
@@ -445,7 +445,7 @@ export default function Home() {
         <p className="mt-2 text-center text-[18px] text-[#333]">As dúvidas que mais recebemos.</p>
         <Accordion type="multiple" className="mx-auto mt-[52px] flex max-w-[768px] flex-col gap-3">
           {faqs.map((faq) => (
-            <AccordionItem key={faq.q} value={faq.q} className="rounded-[20px] border-b-0 bg-card px-6 py-[25px]">
+            <AccordionItem key={faq.q} value={faq.q} className="rounded-lg border-b-0 bg-card px-6 py-[25px]">
               <AccordionTrigger className="gap-6 py-0 text-[18px] leading-7 font-medium">{faq.q}</AccordionTrigger>
               <AccordionContent className="pt-3 pr-12 pb-0 text-[16px] leading-6 text-muted-foreground">{faq.a}</AccordionContent>
             </AccordionItem>
@@ -510,7 +510,7 @@ export default function Home() {
                       {link.label}
                     </Link>
                     {"badge" in link && (
-                      <span className="rounded-full bg-surface-dark px-2 py-0.5 text-[11px] font-semibold text-white">{link.badge}</span>
+                      <span className="rounded-md bg-surface-dark px-2 py-0.5 text-[11px] font-semibold text-white">{link.badge}</span>
                     )}
                   </li>
                 ))}

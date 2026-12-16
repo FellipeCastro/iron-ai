@@ -37,7 +37,7 @@ function Plan({ plan, name, price, period, note, highlight = false }: PlanProps)
   return (
     <article className={`relative flex flex-col rounded-card px-8 pt-9 pb-8 ${tone}`}>
       {highlight && (
-        <span className="absolute -top-3.5 left-8 rounded-full bg-brand px-3.5 py-1 text-[12px] font-semibold tracking-wide text-white uppercase">
+        <span className="absolute -top-3.5 left-8 rounded-md bg-brand px-3.5 py-1 text-[12px] font-semibold tracking-wide text-white uppercase">
           Melhor valor
         </span>
       )}
@@ -47,10 +47,7 @@ function Plan({ plan, name, price, period, note, highlight = false }: PlanProps)
         <span className={`text-[16px] ${muted}`}>{period}</span>
       </p>
       <p className={`mt-2 min-h-6 text-[14px] ${muted}`}>{note}</p>
-      <Button size="lg" variant={highlight ? "inverse" : "default"} asChild className="mt-7">
-        <Link href={signUpForPlan(plan)}>Assinar agora</Link>
-      </Button>
-      <ul className="mt-8 flex flex-col gap-3.5">
+      <ul className="mt-7 mb-8 flex flex-col gap-3.5">
         {features.map((feature) => (
           <li key={feature} className={`flex items-start gap-3 text-[15px] leading-5 ${highlight ? "text-white" : "text-strong"}`}>
             <CheckIcon className={`mt-0.5 size-5 shrink-0 ${highlight ? "text-[#4ade80]" : "text-[#16a34a]"}`} />
@@ -58,6 +55,9 @@ function Plan({ plan, name, price, period, note, highlight = false }: PlanProps)
           </li>
         ))}
       </ul>
+      <Button size="lg" variant={highlight ? "inverse" : "default"} asChild className="mt-auto">
+        <Link href={signUpForPlan(plan)}>Assinar agora</Link>
+      </Button>
     </article>
   );
 }

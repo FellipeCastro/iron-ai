@@ -243,7 +243,7 @@ function render(copy: Copy, { linkUrl, footer, unsubscribeUrl }: RenderOptions) 
 <tr><td style="padding:24px 16px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
 <tr><td style="padding:0 0 28px">
-<a href="${esc(siteUrl())}" style="text-decoration:none"><img src="${assets}/logo-icon-black.png" width="25" height="24" alt="" style="display:inline-block;vertical-align:middle;border:0"><img src="${assets}/logo-text-black.png" width="69" height="19" alt="Iron AI" style="display:inline-block;vertical-align:middle;margin-left:3px;border:0;color:#111;font-size:18px;font-weight:700"></a>
+<a href="${esc(siteUrl())}" style="text-decoration:none"><img src="${assets}/logo-icon-black.png" width="25" height="24" alt="" style="display:inline-block;vertical-align:middle;border:0"><img src="${assets}/logo-text-black.png" width="79" height="19" alt="Iron AI" style="display:inline-block;vertical-align:middle;margin-left:3px;border:0;color:#111;font-size:18px;font-weight:700"></a>
 </td></tr>
 <tr><td>
 ${copy.paragraphs.map(htmlParagraph).join("\n")}

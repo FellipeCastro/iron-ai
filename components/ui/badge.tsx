@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
 
 const badgeVariants = cva(
-  "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full px-2.5 py-0.5 text-[12px] font-semibold whitespace-nowrap transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3",
+  "inline-flex w-fit shrink-0 items-center justify-center gap-1.5 overflow-hidden rounded-md px-2.5 py-0.5 text-[12px] font-semibold whitespace-nowrap transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3",
   {
     variants: {
       variant: {
@@ -17,13 +17,12 @@ const badgeVariants = cva(
           "border border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         link: "text-primary underline-offset-4 [a&]:hover:underline",
-        // Iron AI tones (from the former `badgeTones` in components/app/ui.tsx).
-        neutral: "bg-muted text-strong",
-        dark: "bg-surface-dark text-white",
-        pr: "bg-pr-bg text-pr",
-        warn: "bg-danger-bg text-danger",
-        good: "bg-success-bg text-success",
-        blue: "bg-info-bg text-info",
+        // Iron AI tones: a tinted pill with a border in the same hue (tint · border /20 · text).
+        neutral: "border border-border bg-muted text-strong",
+        dark: "border border-surface-dark bg-surface-dark text-white",
+        brand: "border border-brand/20 bg-brand/10 text-brand",
+        warn: "border border-danger-border bg-danger-bg text-danger",
+        good: "border border-success/20 bg-success-bg text-success",
       },
     },
     defaultVariants: {

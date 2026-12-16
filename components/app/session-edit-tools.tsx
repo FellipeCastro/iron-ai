@@ -111,7 +111,7 @@ export function AddExercise({ sessionId, catalog }: { sessionId: string; catalog
 
   if (picked) {
     return (
-      <div className="rounded-[20px] border border-divider bg-card p-4">
+      <div className="rounded-lg border bg-card p-4 shadow-panel">
         <p className="mb-3 text-[15px] font-semibold">{picked.name}</p>
         <SetForm
           sessionId={sessionId}

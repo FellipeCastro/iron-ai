@@ -15,27 +15,30 @@ export function ExerciseSearch({
   results,
   onPick,
   className,
+  dark = false,
 }: {
   query: string;
   onQueryChange: (query: string) => void;
   results: ExerciseRef[];
   onPick: (ref: ExerciseRef) => void;
   className?: string;
+  /** On a surface-dark card (routine editor). */
+  dark?: boolean;
 }) {
   return (
     <div className={className ? `relative z-30 ${className}` : "relative z-30"}>
       <label className="relative block">
         <span className="sr-only">Adicionar exercício</span>
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-subtle" />
+        <SearchIcon className={`pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 ${dark ? "text-white/50" : "text-subtle"}`} />
         <Input
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
-          placeholder="Adicionar exercício (ex.: supino, remada, agachamento)"
-          className="pl-11"
+          placeholder="Adicionar exercício (ex.: supino)"
+          className={dark ? "border-white/10 bg-white/5 pl-11 text-white placeholder:text-white/50 focus-visible:border-white/40" : "pl-11"}
         />
       </label>
       {query.trim() && (
-        <ul className="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-[20px] border border-divider bg-popover shadow-[0_10px_30px_rgba(0,0,0,0.08)]">
+        <ul className="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-lg border bg-popover shadow-popover">
           {results.map((r) => (
             <li key={r.id}>
               <button

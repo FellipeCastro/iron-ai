@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { auth } from "@clerk/nextjs/server";
+import { Settings } from "lucide-react";
 import { SettingsForm } from "@/components/app/settings-form";
 import { PageHeader } from "@/components/app/ui";
 import { getSettings } from "@/lib/data";
@@ -17,7 +18,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader eyebrow="Configurações" title="Sua conta" description="Telegram, horário de treino e preferências de progressão." />
+      <PageHeader eyebrow="Configurações" icon={Settings} title="Sua conta" />
       <div className="max-w-[860px]">
         <SettingsForm initial={settings} linkedSince={linkedSince} checkout={checkout} />
       </div>

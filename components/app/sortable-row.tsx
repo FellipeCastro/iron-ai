@@ -10,7 +10,7 @@ export function SortableRow({ id, children }: { id: string; children: (handle: R
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={cn("rounded-[20px] border border-divider bg-card p-4 sm:p-5", isDragging && "relative z-10 shadow-[0_10px_30px_rgba(0,0,0,0.15)]")}
+      className={cn("rounded-lg border bg-card p-4 sm:p-5", isDragging && "relative z-10 shadow-panel-hover")}
     >
       {children({ ...attributes, ...listeners })}
     </li>

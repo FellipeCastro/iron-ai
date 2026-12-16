@@ -25,7 +25,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
 
       {/* Showcase */}
       <aside className="relative hidden overflow-hidden bg-surface-dark px-14 pt-20 text-white lg:flex lg:flex-col">
-        <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-[14px] font-medium">
+        <div className="inline-flex w-fit items-center gap-2 rounded-md border border-white/15 bg-white/5 px-3 py-1.5 text-[14px] font-medium">
           <StarIcon className="size-4" /> Direto no Telegram
         </div>
         <h2 className="mt-6 text-[40px] leading-[50px] font-semibold tracking-[-0.01em]">
@@ -36,7 +36,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <ul className="mt-6 flex flex-col gap-3 text-[16px] text-line">
           {highlights.map((item) => (
             <li key={item} className="flex items-center gap-3">
-              <span className="size-1.5 rounded-full bg-[#2AABEE]" />
+              <span className="size-1.5 rounded-full bg-brand" />
               {item}
             </li>
           ))}
