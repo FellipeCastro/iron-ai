@@ -1,0 +1,37 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Logo } from "@/components/brand/logo";
+import { Button } from "@/components/ui/button";
+
+export const metadata: Metadata = { title: "Página não encontrada", robots: { index: false, follow: true } };
+
+/** pt-BR 404 for unknown URLs: points visitors (and crawlers) back to the landing page sections. */
+export default function NotFound() {
+  return (
+    <div className="flex min-h-dvh flex-1 flex-col bg-[linear-gradient(180deg,#ffffff_0px,#fffff6_600px,#f7fbf7_1400px)] text-foreground">
+      <header className="mx-auto flex h-20 w-full max-w-[1180px] items-center px-4 sm:px-6">
+        <Logo />
+      </header>
+      <main className="mx-auto flex w-full max-w-[560px] flex-1 items-center px-4 pb-24">
+        <div className="w-full rounded-lg bg-card p-8 shadow-panel sm:p-10">
+          <p className="text-xs font-semibold tracking-[0.14em] text-brand uppercase">Erro 404</p>
+          <h1 className="mt-3 text-3xl font-semibold tracking-tight">Página não encontrada</h1>
+          <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+            O endereço pode ter mudado ou não existe mais. Veja como o Iron AI registra seus treinos pelo chat.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Button asChild>
+              <Link href="/">Voltar ao início</Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link href="/#precos">Ver preços</Link>
+            </Button>
+            <Button variant="ghost" asChild>
+              <Link href="/#faq">Perguntas frequentes</Link>
+            </Button>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}

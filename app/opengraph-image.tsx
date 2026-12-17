@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
-export const alt = "Iron AI — o contato inteligente que organiza seus treinos";
+export const alt = "Iron AI: registre seu treino no Telegram com uma mensagem";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -30,7 +30,7 @@ export default async function OpengraphImage() {
       >
         <img src={logoSrc} width={LOGO_WIDTH} height={LOGO_HEIGHT} alt="" />
         <div style={{ marginTop: 36, fontSize: 32, color: "#d4d4d8" }}>
-          O contato inteligente que organiza os seus treinos
+          Registre seu treino no Telegram com uma mensagem
         </div>
       </div>
     ),

@@ -12,5 +12,15 @@ export function numberEnv(name: string, fallback: number) {
   return Number.isFinite(value) ? value : fallback;
 }
 
-/** Public site URL, used for links sent in Telegram messages. */
-export const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+/**
+ * Public site URL, used for canonicals, sitemap, OG tags and links sent in Telegram messages and emails.
+ * A production Vercel build without NEXT_PUBLIC_SITE_URL falls back to the project's production domain,
+ * so canonicals never point at localhost.
+ */
+export const siteUrl = () => {
+  const vercelProduction =
+    process.env.VERCEL_ENV === "production" && process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : undefined;
+  return (process.env.NEXT_PUBLIC_SITE_URL ?? vercelProduction ?? "http://localhost:3000").replace(/\/$/, "");
+};
