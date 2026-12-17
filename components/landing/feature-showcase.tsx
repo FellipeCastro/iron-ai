@@ -9,24 +9,28 @@ const features = [
     description:
       "Escreva “supino reto 10 reps com 10kg” e o Iron AI entende exercício, carga e repetições. Errou? Mande a correção e tudo é recalculado.",
     image: "/assets/image-01.png",
+    alt: "Conversa no Telegram em que o Iron AI registra uma série de supino reto",
   },
   {
     title: "Seu treino do dia, no horário certo",
     description:
       "Lembretes no seu fuso e nos seus dias de treino, com o plano do dia já montado: exercícios, séries, faixa de reps e a carga de hoje.",
     image: "/assets/image-02.png",
+    alt: "Plano de treino do dia enviado pelo Iron AI com exercícios, séries, reps e carga",
   },
   {
     title: "Resumo ao fim do treino e relatórios sob demanda",
     description:
       "Ao terminar, você recebe o resumo da sessão. Quando quiser, peça um relatório por exercício ou grupo muscular.",
     image: "/assets/image-03.png",
+    alt: "Resumo da sessão de treino enviado pelo Iron AI ao terminar o treino",
   },
   {
     title: "Gráficos de evolução e recordes",
     description:
       "Acompanhe carga, 1RM estimado e calorias gastas em cada exercício. Seus PRs ficam registrados no chat e no painel web.",
     image: "/assets/image-04.png",
+    alt: "Gráfico de evolução de carga e 1RM estimado no supino reto enviado pelo Iron AI",
   },
 ];
 
@@ -57,16 +61,15 @@ export function FeatureShowcase() {
           onScroll={handleScroll}
           className="flex w-full snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden"
         >
-          {features.map((feature, i) => (
+          {features.map((feature) => (
             <div key={feature.image} className="flex w-full shrink-0 snap-center justify-center">
               <div className="relative aspect-[703/1440] w-full max-w-[360px]">
               <Image
                 src={feature.image}
-                alt=""
+                alt={feature.alt}
                 fill
                 sizes="360px"
                 className="object-contain"
-                priority={i === 0}
               />
               </div>
             </div>
@@ -77,11 +80,10 @@ export function FeatureShowcase() {
             <Image
               key={feature.image}
               src={feature.image}
-              alt=""
+              alt={feature.alt}
               fill
               sizes="360px"
               className={`object-contain transition-opacity duration-500 ${i === active ? "opacity-100" : "opacity-0"}`}
-              priority={i === 0}
             />
           ))}
         </div>

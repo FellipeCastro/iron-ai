@@ -8,14 +8,10 @@ import { CtaBadges, SIGN_IN_URL } from "@/components/landing/cta-badges";
 import { FeatureShowcase } from "@/components/landing/feature-showcase";
 import { Pricing } from "@/components/landing/pricing";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Button } from "@/components/ui/button";
 import { ANNUAL_PRICE, MONTHLY_PRICE } from "@/lib/pricing";
 import {
-  ArrowRightIcon,
   ChartUpIcon,
   DumbbellIcon,
-  GithubIcon,
-  InstagramIcon,
   LaurelIcon,
   MonitorIcon,
   StarIcon,
@@ -185,7 +181,7 @@ const jsonLd = {
       "@id": `${siteUrl()}/#app`,
       name: "Iron AI",
       description:
-        "Contato inteligente que organiza os seus treinos: registro de séries por mensagem, metas automáticas, lembretes e gráficos de evolução.",
+        "Registre seu treino no Telegram por mensagem: o Iron AI salva as séries, define metas automáticas, envia lembretes e mostra gráficos de evolução.",
       applicationCategory: "HealthApplication",
       operatingSystem: "Web, Telegram",
       inLanguage: "pt-BR",
@@ -233,6 +229,7 @@ export default function Home() {
         </div>
       </header>
 
+      <main>
       {/* Hero */}
       <section className="mx-auto grid max-w-[1440px] items-center gap-10 px-6 pt-10 pb-24 lg:min-h-[820px] lg:grid-cols-[1fr_700px] lg:px-0 lg:pt-0 lg:pb-0 lg:pl-[105px]">
         <div className="lg:-mt-[150px]">
@@ -253,32 +250,35 @@ export default function Home() {
             </span>
           </div>
           <h1 className="text-[44px] leading-[52px] font-medium sm:mt-6 sm:text-[48px] sm:leading-[64px] tracking-[-0.01em]">
-            <span className="font-bold">O contato inteligente</span>
-            <br />
-            que organiza
-            <br />
-            os seus treinos
+            {/* Fixed line breaks only on desktop; on narrow screens they left single words stranded on a line. */}
+            <span className="font-bold">Registre seu treino</span>{" "}
+            <br className="hidden lg:inline" />
+            no Telegram com{" "}
+            <br className="hidden lg:inline" />
+            uma mensagem
           </h1>
           <p className="mt-6 max-w-[520px] text-[16px] leading-6 text-muted-foreground">
-            Mande suas séries em texto livre. O Iron AI registra, calcula a meta da próxima série e
-            mostra sua evolução em gráficos.
+            Mande suas séries em texto livre no chat do Telegram. O Iron AI registra, calcula a meta da
+            próxima série e mostra sua evolução em gráficos.
           </p>
           <CtaBadges className="mt-6" />
         </div>
 
-        <div className="relative -mx-4 -mb-12 aspect-[1/1.12] overflow-x-clip lg:hidden">
+        {/* One set of images for every breakpoint (mobile layout first, lg: overrides), so each screenshot downloads
+            once. Only the first one is preloaded: it is the hero's largest image and the likely LCP on mobile. */}
+        <div className="relative -mx-4 -mb-12 aspect-[1/1.12] overflow-x-clip lg:mx-0 lg:mb-0 lg:aspect-auto lg:h-[640px] lg:overflow-x-visible">
           <Image
             src="/assets/image-01.png"
-            alt="Conversa com o Iron AI registrando uma série de supino"
+            alt="Conversa no Telegram em que o Iron AI registra uma série de supino"
             width={703}
             height={1440}
-            priority
-            sizes="46vw"
-            className="absolute top-8 left-[5%] w-[46%] -rotate-[3deg] drop-shadow-[0_20px_30px_rgba(0,0,0,0.18)]"
+            preload
+            sizes="(min-width: 1024px) 285px, 46vw"
+            className="absolute top-8 left-[5%] w-[46%] -rotate-[3deg] drop-shadow-[0_20px_30px_rgba(0,0,0,0.18)] lg:top-0 lg:left-0 lg:w-[285px]"
           />
           <svg
             viewBox="0 0 120 80"
-            className="absolute top-[150px] left-[40%] w-[52px]"
+            className="absolute top-[150px] left-[40%] w-[52px] lg:top-[200px] lg:left-[280px] lg:w-[115px]"
             fill="none"
             stroke="#111"
             strokeWidth={1.6}
@@ -290,52 +290,16 @@ export default function Home() {
           </svg>
           <Image
             src="/assets/image-02.png"
-            alt="Plano de treino do dia enviado pelo Iron AI"
+            alt="Plano de treino do dia enviado pelo Iron AI no Telegram"
             width={703}
             height={1440}
-            priority
-            sizes="48vw"
-            className="absolute top-2 right-[5%] w-[48%] rotate-[4deg] drop-shadow-[0_20px_30px_rgba(0,0,0,0.18)]"
+            loading="eager"
+            sizes="(min-width: 1024px) 290px, 48vw"
+            className="absolute top-2 right-[5%] w-[48%] rotate-[4deg] drop-shadow-[0_20px_30px_rgba(0,0,0,0.18)] lg:-top-[50px] lg:right-auto lg:left-[385px] lg:w-[290px]"
           />
-          <Chip title="Supino reto" value="25kg" className="top-0 right-[26%]" />
-          <Chip title="Meta" value="11 reps" className="top-[70px] left-[38%]" />
-          <Chip title="Séries" value="3" className="top-[40px] right-[3%]" />
-        </div>
-
-        <div className="relative hidden h-[640px] lg:block">
-          <Image
-            src="/assets/image-01.png"
-            alt="Conversa com o Iron AI registrando uma série de supino"
-            width={703}
-            height={1440}
-            priority
-            sizes="285px"
-            className="absolute top-0 left-0 w-[285px] -rotate-[3deg] drop-shadow-[0_20px_30px_rgba(0,0,0,0.18)]"
-          />
-          <svg
-            viewBox="0 0 120 80"
-            className="absolute top-[200px] left-[280px] w-[115px]"
-            fill="none"
-            stroke="#111"
-            strokeWidth={1.6}
-            strokeLinecap="round"
-            aria-hidden
-          >
-            <path d="M2 18c18 10 32 30 52 34 14 3 14-14 8-28-6-14-16-14-16 2 0 18 16 34 40 36 12 1 22-2 30-6" />
-            <path d="M108 50l9 5-9 5" />
-          </svg>
-          <Image
-            src="/assets/image-02.png"
-            alt="Plano de treino do dia enviado pelo Iron AI"
-            width={703}
-            height={1440}
-            priority
-            sizes="290px"
-            className="absolute -top-[50px] left-[385px] w-[290px] rotate-[4deg] drop-shadow-[0_20px_30px_rgba(0,0,0,0.18)]"
-          />
-          <Chip title="Supino reto" value="25kg" className="-top-[20px] left-[425px]" />
-          <Chip title="Meta" value="11 reps" className="top-[100px] left-[365px]" />
-          <Chip title="Séries" value="3" className="top-[60px] left-[600px]" />
+          <Chip title="Supino reto" value="25kg" className="top-0 right-[26%] lg:-top-[20px] lg:right-auto lg:left-[425px]" />
+          <Chip title="Meta" value="11 reps" className="top-[70px] left-[38%] lg:top-[100px] lg:left-[365px]" />
+          <Chip title="Séries" value="3" className="top-[40px] right-[3%] lg:top-[60px] lg:right-auto lg:left-[600px]" />
         </div>
       </section>
 
@@ -447,17 +411,13 @@ export default function Home() {
           {faqs.map((faq) => (
             <AccordionItem key={faq.q} value={faq.q} className="rounded-lg border-b-0 bg-card px-6 py-[25px]">
               <AccordionTrigger className="gap-6 py-0 text-[18px] leading-7 font-medium">{faq.q}</AccordionTrigger>
-              <AccordionContent className="pt-3 pr-12 pb-0 text-[16px] leading-6 text-muted-foreground">{faq.a}</AccordionContent>
+              {/* forceMount keeps closed answers in the HTML (Radix sets `hidden`), so crawlers see what the FAQPage schema claims. */}
+              <AccordionContent forceMount className="pt-3 pr-12 pb-0 text-[16px] leading-6 text-muted-foreground">
+                {faq.a}
+              </AccordionContent>
             </AccordionItem>
           ))}
         </Accordion>
-        <div className="mt-8 flex justify-center">
-          <Button variant="outline" asChild className="h-[52px] text-[16px]">
-            <Link href="#faq">
-              Ver todas as dúvidas <ArrowRightIcon className="size-4" />
-            </Link>
-          </Button>
-        </div>
       </section>
 
       {/* Ratings / CTA */}
@@ -491,6 +451,7 @@ export default function Home() {
           <LaurelIcon className="relative -top-[60px] hidden h-[122px] w-[44px] -scale-x-100 md:block" />
         </div>
       </section>
+      </main>
 
       {/* Footer */}
       <footer className="bg-[#fefff0]">
@@ -518,19 +479,9 @@ export default function Home() {
             </div>
           ))}
         </div>
+        {/* Social links go here (and into the Organization `sameAs` above) once the profiles exist. */}
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 border-t border-[#e6e6dc] px-4 py-3">
           <p className="text-[14px] text-strong">© Copyright 2026, Iron AI. Todos os direitos reservados</p>
-          <div className="flex items-center gap-4">
-            <Link href="#" aria-label="Telegram">
-              <TelegramIcon className="size-6" />
-            </Link>
-            <Link href="#" aria-label="Instagram">
-              <InstagramIcon className="size-6" />
-            </Link>
-            <Link href="#" aria-label="GitHub">
-              <GithubIcon className="size-6" />
-            </Link>
-          </div>
         </div>
       </footer>
     </div>
