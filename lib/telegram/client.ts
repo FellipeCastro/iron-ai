@@ -27,6 +27,20 @@ export class TelegramError extends Error {
   }
 }
 
+// The request never left: name resolution or the connection itself failed.
+const NOT_SENT_CODES = ["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH", "UND_ERR_CONNECT_TIMEOUT"];
+
+/**
+ * Whether the message surely did not reach the user: Telegram refused it, or there was no connection to send it on.
+ * False when the answer was lost (timeout, connection reset): Telegram may have delivered it, so sending again could
+ * repeat it.
+ */
+export function wasNotDelivered(err: unknown) {
+  if (err instanceof TelegramError) return true;
+  const { code, cause } = err as { code?: string; cause?: { code?: string } };
+  return NOT_SENT_CODES.includes(cause?.code ?? code ?? "");
+}
+
 export async function callTelegram<T>(method: string, body: Record<string, unknown>): Promise<T> {
   const res = await fetch(`https://api.telegram.org/bot${requireEnv("TELEGRAM_BOT_TOKEN")}/${method}`, {
     method: "POST",

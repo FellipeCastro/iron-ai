@@ -3,11 +3,11 @@ import { and, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-o
 import { db, reminderLog, runAsBot, sessions, subscriptions, telegramLinks, users } from "@/db/client";
 import { isReminderDue, localTime } from "@/lib/engine/reminders";
 import { INACTIVITY_MINUTES } from "@/lib/engine/session";
-import { ACCESS_STATUSES } from "@/lib/services/access";
+import { ACCESS_STATUSES, hasAccess } from "@/lib/services/access";
 import { planView } from "@/lib/services/reports";
 import { loadRoutine } from "@/lib/services/routine";
 import { findOpenSession, nextRoutineDay } from "@/lib/services/workout";
-import { sendMessage, TelegramError } from "@/lib/telegram/client";
+import { sendMessage, TelegramError, wasNotDelivered } from "@/lib/telegram/client";
 import * as render from "@/lib/telegram/render";
 import { enqueue } from "@/lib/trace";
 import { closeInactiveSession } from "./close-session";
@@ -71,7 +71,7 @@ export async function closeIdleSessions(now: Date) {
 
 async function sendReminders(now: Date) {
   const candidates = await db
-    .select({ user: users, chatId: telegramLinks.chatId })
+    .select({ user: users, chatId: telegramLinks.chatId, subscription: subscriptions })
     .from(users)
     .innerJoin(telegramLinks, eq(telegramLinks.userId, users.id))
     .leftJoin(subscriptions, eq(subscriptions.userId, users.id))
@@ -79,7 +79,7 @@ async function sendReminders(now: Date) {
       and(
         isNotNull(users.reminderTime),
         sql`cardinality(${users.trainingDays}) > 0`,
-        // Reminders are part of the product: only for complimentary accounts and users with a paid subscription.
+        // Reminders are part of the product. This only narrows the read: hasAccess below has the last word (grace, period end).
         or(eq(users.complimentary, true), inArray(subscriptions.status, ACCESS_STATUSES)),
       ),
     );
@@ -87,7 +87,8 @@ async function sendReminders(now: Date) {
   let sent = 0;
   let failed = 0;
   let blocked = 0;
-  for (const { user, chatId } of candidates) {
+  for (const { user, chatId, subscription } of candidates) {
+    if (!hasAccess(subscription, user.complimentary)) continue;
     const local = localTime(now, user.timezone);
     if (!isReminderDue(local, user.reminderTime!, user.trainingDays)) continue;
 
@@ -106,8 +107,10 @@ async function sendReminders(now: Date) {
     const claimed = await db.insert(reminderLog).values({ userId: user.id, date: local.date }).onConflictDoNothing().returning();
     if (claimed.length === 0) continue;
 
+    let sending = false;
     try {
       const plan = await runAsBot(user.id, async () => planView(user.id, await nextRoutineDay(user.id, await loadRoutine(user.id))));
+      sending = true;
       await sendMessage(chatId, render.reminder(plan));
       sent++;
     } catch (err) {
@@ -115,9 +118,14 @@ async function sendReminders(now: Date) {
         blocked++;
         continue; // keep the row: do not retry a blocked chat today
       }
+      failed++;
+      if (sending && !wasNotDelivered(err)) {
+        // It may have arrived: keep the row, a missed reminder is better than a repeated one.
+        log.warn("Reminder answer lost, not retrying", { user_id: user.id, ...errorAttrs(err) });
+        continue;
+      }
       // Release the slot so the next tick retries.
       await db.delete(reminderLog).where(and(eq(reminderLog.userId, user.id), eq(reminderLog.date, local.date)));
-      failed++;
       log.warn("Reminder failed, will retry next tick", { user_id: user.id, ...errorAttrs(err) });
     }
   }
