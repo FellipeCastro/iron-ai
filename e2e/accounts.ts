@@ -18,12 +18,22 @@ export const newAccount = (): Account => ({ email: `e2e-${randomUUID()}+clerk_te
 /** Cria a conta direto no Clerk, sem passar pela tela de cadastro. */
 export const createAccount = ({ email, password }: Account) => clerk.users.createUser({ emailAddress: [email], password, skipPasswordChecks: true });
 
-/** Apaga a conta nos dois serviços. Apagar o cliente no Stripe cancela a assinatura. Só alcança o e-mail gerado aqui. */
-export async function deleteAccount({ email }: Account) {
+/** Apagar o cliente no Stripe cancela a assinatura. */
+async function deleteStripeCustomers(email: string) {
   const customers = await stripe.customers.list({ email });
   for (const customer of customers.data) await stripe.customers.del(customer.id);
+}
+
+async function deleteClerkUsers(email: string) {
   const users = await clerk.users.getUserList({ emailAddress: [email] });
   for (const user of users.data) await clerk.users.deleteUser(user.id);
+}
+
+/** Apaga a conta nos dois serviços, mesmo que um deles falhe, e repassa as falhas. Só alcança o e-mail gerado aqui. */
+export async function deleteAccount({ email }: Account) {
+  const results = await Promise.allSettled([deleteStripeCustomers(email), deleteClerkUsers(email)]);
+  const errors = results.flatMap((r) => (r.status === "rejected" ? [r.reason] : []));
+  if (errors.length > 0) throw new AggregateError(errors, `[e2e] conta de teste não apagada por completo: ${errors.map(String).join("; ")}`);
 }
 
 /** Assinaturas do cliente com este e-mail no Stripe. */

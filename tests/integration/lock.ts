@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { NeonQueryFunction } from "@neondatabase/serverless";
+import type { NeonQueryFunction, NeonQueryPromise } from "@neondatabase/serverless";
 
 // Uma suíte por vez no banco de teste. Cada execução apaga e recria o schema `public`: sem a trava, a segunda derruba
 // as tabelas da primeira e as duas falham sem nenhum erro no código. A trava fica em um schema próprio, que o
@@ -20,6 +20,14 @@ export class SuiteRunningError extends Error {
         "Nada foi apagado. Espere ela terminar. Se ela foi interrompida, a trava expira sozinha em até 1 minuto.",
     );
     this.name = "SuiteRunningError";
+  }
+}
+
+/** Outra execução assumiu o banco: esta não pode alterar mais nada nele. */
+export class LockLostError extends Error {
+  constructor() {
+    super("[testes] Outra execução assumiu o banco de teste. O preparo desta foi interrompido.");
+    this.name = "LockLostError";
   }
 }
 
@@ -66,13 +74,37 @@ export async function releaseLock(sql: Sql, { owner, schema }: SuiteLock) {
   await sql.query(`delete from ${schema}.suite where owner = $1`, [owner]);
 }
 
+type QueryOptions = { arrayMode?: boolean; fullResults?: boolean };
+
+/**
+ * Cliente em que cada comando só roda se a trava ainda for desta execução. A conferência vai na mesma transação e
+ * segura a linha da trava até o fim dela: quem quiser assumir espera. Sem isso, uma execução que ficou parada e voltou
+ * apagaria o banco de quem assumiu, antes de a próxima renovação perceber. O drizzle usa só `query` e `transaction`.
+ */
+export function lockedClient(sql: Sql, { owner, schema }: SuiteLock) {
+  async function transaction(queries: NeonQueryPromise<false, false>[], options?: QueryOptions) {
+    // Sem a linha, a divisão por zero desfaz a transação inteira.
+    const guard = sql.query(`select 1 / count(*) from (select 1 from ${schema}.suite where owner = $1 for update) held`, [owner]) as NeonQueryPromise<false, false>;
+    try {
+      return (await sql.transaction([guard, ...queries], options)).slice(1);
+    } catch (err) {
+      throw (err as { code?: unknown }).code === "22012" ? new LockLostError() : err;
+    }
+  }
+  const query = async (text: string, params?: unknown[], options?: QueryOptions) => (await transaction([sql.query(text, params) as NeonQueryPromise<false, false>], options))[0];
+  return { query, transaction };
+}
+
 /** Renova a trava enquanto a suíte roda. Devolve a função que para de renovar e libera. */
 export function holdLock(sql: Sql, lock: SuiteLock, onLost: () => void) {
+  let released = false;
   const timer = setInterval(() => {
     // Falha de rede: a próxima renovação tenta de novo, e há folga de várias antes de a trava expirar.
-    renewLock(sql, lock).then((held) => held || onLost(), () => undefined);
+    renewLock(sql, lock).then((held) => held || released || onLost(), () => undefined);
   }, HEARTBEAT_MS);
   return async () => {
+    // Uma renovação ainda sem resposta vai achar a trava já apagada: isso não é perda.
+    released = true;
     clearInterval(timer);
     await releaseLock(sql, lock);
   };

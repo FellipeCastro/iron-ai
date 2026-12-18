@@ -16,20 +16,34 @@ const root = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
 // No Git Bash os caminhos podem vir como /c/Users/...
 const native = (path) => (process.platform === "win32" ? path.replace(/^\/([a-z])\//i, "$1:/") : path);
 
-/** Caminho relativo ao projeto se for um teste versionado (ou uma pasta/glob que contém algum); senão, null. */
+/** Testes versionados do projeto, ou null sem Git. Lidos uma vez só, e só se houver um caminho a conferir. */
+let tracked;
+function trackedTests() {
+  if (tracked !== undefined) return tracked;
+  try {
+    const files = execFileSync("git", ["-C", root, "ls-files", "-z"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
+    tracked = files.split("\0").filter((file) => TEST_PATH.test(file));
+  } catch {
+    tracked = null;
+  }
+  return tracked;
+}
+
+/** Caminho relativo ao projeto se for um teste versionado ou uma pasta/glob que contém algum (`e2e`, `.`); senão, null. */
 function existingTest(path, cwd) {
   const file = resolve(cwd, native(path));
   const rel = relative(root, file).replaceAll("\\", "/");
-  if (rel.startsWith("..") || isAbsolute(rel) || rel.includes("node_modules/") || !TEST_PATH.test(rel)) return null;
-  try {
-    return execFileSync("git", ["-C", root, "ls-files", "--", `:(icase)${rel}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() ? rel : null;
-  } catch {
-    return existsSync(file) ? rel : null; // Sem Git não dá para saber se é novo: na dúvida, pergunta.
-  }
+  if (rel.startsWith("..") || isAbsolute(rel)) return null;
+  const tests = trackedTests();
+  if (!tests) return TEST_PATH.test(rel) && existsSync(file) ? rel : null; // Sem Git não dá para saber se é novo: na dúvida, pergunta.
+  if (rel === "") return tests.length > 0 ? "todo o projeto" : null;
+  const glob = rel.replace(/[.+^${}()|[\]\\]/g, "\\$&").replaceAll("*", ".*").replaceAll("?", ".");
+  const target = new RegExp(`^${glob}(/|$)`, "i");
+  return tests.some((test) => target.test(test)) ? rel : null;
 }
 
 function testsChangedByShell(command, cwd) {
-  const paths = (text) => text.split(/[\s"'`=,;()<>|&]+/).filter((token) => TEST_PATH.test(token.replaceAll("\\", "/")));
+  const paths = (text) => text.split(/[\s"'`=,;()<>|&]+/).filter((token) => token && !token.startsWith("-"));
   const candidates = [...command.matchAll(/>>?\s*["']?([^\s"';|&<>]+)/g)].map((match) => match[1]);
   if (SCRIPT_WRITES.test(command)) candidates.push(...paths(command));
   for (const part of command.split(/&&|\|\||[;|\n]/)) {
