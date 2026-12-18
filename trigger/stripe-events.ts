@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import * as Sentry from "@sentry/node";
 import { concurrencyLimit, task } from "@trigger.dev/sdk";
 import { and, eq, isNull } from "drizzle-orm";
-import { db, stripeEvents } from "@/db/client";
+import { db, stripeEvents, type StripeEventWork } from "@/db/client";
 import { stripe } from "@/lib/stripe-client";
 import {
   cancelCustomerSubscriptions,
@@ -13,17 +13,14 @@ import {
 } from "@/lib/subscription-sync";
 import { log } from "./log";
 
-/**
- * The work a Stripe event asks for, reduced to ids by the webhook (app/api/webhooks/stripe/route.ts). The event body
- * only says WHICH object changed: the task reads that object's current state back from Stripe, so retries and
- * out-of-order deliveries cannot apply a stale snapshot. Ids and enum values only, no personal data.
- */
-export type StripeEventWork =
-  | { kind: "subscription"; subscriptionId: string }
-  | { kind: "dispute"; chargeId: string; disputeId: string; reason: string; amount: number }
-  | { kind: "refund"; chargeId: string; fullAtEvent: boolean }
-  | { kind: "fraud_warning"; warningId: string; fraudType: string; actionable: boolean };
+// A dispute or refund event finished late (trigger/stripe-recovery.ts) must not cancel a subscription the customer bought
+// after it. The margin covers a normal run's retries and clock differences with Stripe.
+const REPLACEMENT_MARGIN_MS = 10 * 60_000;
 
+/**
+ * The event body only says WHICH object changed (`work`): the task reads that object's current state back from Stripe,
+ * so retries and out-of-order deliveries cannot apply a stale snapshot.
+ */
 export type StripeEventPayload = { eventId: string; type: string; work: StripeEventWork };
 
 // Events about the same subscription or charge run one at a time (concurrencyKey set by the webhook).
@@ -36,24 +33,24 @@ export const processStripeEvent = task({
   retry: { maxAttempts: 8, factor: 2, minTimeoutInMs: 1000, maxTimeoutInMs: 60_000, randomize: true },
   run: async ({ eventId, type, work }: StripeEventPayload) => {
     // The run is already unique per event (idempotency key); this also covers a replay after that key expired.
-    const claim = await db.query.stripeEvents.findFirst({ where: eq(stripeEvents.eventId, eventId), columns: { processedAt: true } });
+    const claim = await db.query.stripeEvents.findFirst({ where: eq(stripeEvents.eventId, eventId), columns: { processedAt: true, receivedAt: true } });
     if (claim?.processedAt) {
       log.info("Stripe event already processed", { event_id: eventId, event_type: type });
       return { skipped: true };
     }
 
-    await apply(eventId, type, work);
+    await apply(eventId, type, work, claim && new Date(claim.receivedAt.getTime() + REPLACEMENT_MARGIN_MS));
 
     await db.update(stripeEvents).set({ processedAt: new Date() }).where(eq(stripeEvents.eventId, eventId));
     return { skipped: false };
   },
   onFailure: async ({ payload }) => {
-    // Retries exhausted: Stripe will not send this event again. Replay the run from the Trigger.dev dashboard.
+    // Retries exhausted: Stripe will not send this event again, so trigger/stripe-recovery.ts enqueues it every hour.
     log.error("Stripe event failed for good", { event_id: payload.eventId, event_type: payload.type });
   },
 });
 
-async function apply(eventId: string, type: string, work: StripeEventWork) {
+async function apply(eventId: string, type: string, work: StripeEventWork, createdBefore?: Date) {
   switch (work.kind) {
     case "subscription": {
       const customer = await syncSubscription(work.subscriptionId);
@@ -75,8 +72,16 @@ async function apply(eventId: string, type: string, work: StripeEventWork) {
     }
     case "dispute": {
       const charge = await stripe().charges.retrieve(work.chargeId);
-      const cancelled = await cancelAfterRisk(charge, eventId);
-      await alert("Stripe dispute opened", eventId, type, { dispute_id: work.disputeId, reason: work.reason, amount: work.amount, cancelled });
+      const customer = customerOf(charge);
+      const cancelled = await cancelAfterRisk(customer, eventId, createdBefore);
+      await alert("Stripe dispute opened", eventId, type, {
+        customer_id: customer,
+        charge_id: work.chargeId,
+        dispute_id: work.disputeId,
+        reason: work.reason,
+        amount: work.amount,
+        cancelled,
+      });
       return;
     }
     case "refund": {
@@ -89,8 +94,9 @@ async function apply(eventId: string, type: string, work: StripeEventWork) {
       // Our own refund of a duplicate subscription (already cancelled), even if the charge also had earlier partial
       // refunds: cancelling everything would also end the subscription the user kept.
       if (await refundedForDuplicate(charge.id)) return;
-      const cancelled = await cancelAfterRisk(charge, eventId);
-      await alert("Stripe charge fully refunded", eventId, type, { charge_id: charge.id, cancelled });
+      const customer = customerOf(charge);
+      const cancelled = await cancelAfterRisk(customer, eventId, createdBefore);
+      await alert("Stripe charge fully refunded", eventId, type, { customer_id: customer, charge_id: charge.id, cancelled });
       return;
     }
     case "fraud_warning":
@@ -100,13 +106,17 @@ async function apply(eventId: string, type: string, work: StripeEventWork) {
   }
 }
 
-async function cancelAfterRisk(charge: { customer: string | { id: string } | null }, eventId: string) {
-  const customer = typeof charge.customer === "string" ? charge.customer : charge.customer?.id;
-  return customer ? cancelCustomerSubscriptions(customer, eventId) : 0;
+function customerOf(charge: { customer: string | { id: string } | null }) {
+  return typeof charge.customer === "string" ? charge.customer : charge.customer?.id;
+}
+
+async function cancelAfterRisk(customer: string | undefined, eventId: string, createdBefore?: Date) {
+  return customer ? cancelCustomerSubscriptions(customer, eventId, createdBefore) : 0;
 }
 
 /**
- * Ids only, no personal data. A warning-level message is what makes Sentry notify the owner.
+ * Ids only, no personal data: `scrub` (lib/sentry.ts) drops any `extra` field missing from its list, so a new field
+ * must be added there too. A warning-level message is what makes Sentry notify the owner.
  * The run is retried until `processedAt` is saved, so `alertedAt` is set only after Sentry acknowledged the event
  * (flush). Every attempt sends under the same event id derived from the Stripe event id, which Sentry deduplicates: a
  * retry after the acknowledgment but before `alertedAt` is saved does not notify the owner twice.

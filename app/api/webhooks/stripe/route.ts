@@ -1,13 +1,11 @@
 import * as Sentry from "@sentry/nextjs";
-import { idempotencyKeys, tasks } from "@trigger.dev/sdk";
 import { eq } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 import type Stripe from "stripe";
-import { db, stripeEvents } from "@/db";
+import { db, stripeEvents, type StripeEventWork } from "@/db";
 import { requireEnv } from "@/lib/env";
+import { enqueueStripeEvent } from "@/lib/services/stripe-event-queue";
 import { stripe } from "@/lib/stripe";
-import { enqueue } from "@/lib/trace";
-import type { processStripeEvent, StripeEventWork } from "@/trigger/stripe-events";
 
 // Public route: no session on Stripe deliveries, the signature (STRIPE_WEBHOOK_SECRET) is the only check.
 // The handler verifies, claims the event id and enqueues; the work runs in Trigger.dev (trigger/stripe-events.ts),
@@ -34,7 +32,7 @@ export async function POST(req: NextRequest) {
 
   const [claimed] = await db
     .insert(stripeEvents)
-    .values({ eventId: event.id, type: event.type })
+    .values({ eventId: event.id, type: event.type, work })
     .onConflictDoNothing({ target: stripeEvents.eventId })
     .returning({ eventId: stripeEvents.eventId });
   if (!claimed) {
@@ -50,19 +48,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    await enqueue("stripe-event", async ({ metadata }) =>
-      tasks.trigger<typeof processStripeEvent>(
-        "stripe-event",
-        { eventId: event.id, type: event.type, work },
-        {
-          // A second trigger for the same event (e.g. after a lost response) reuses the first run.
-          idempotencyKey: await idempotencyKeys.create(`stripe-${event.id}`, { scope: "global" }),
-          concurrencyKey: concurrencyKeyOf(work),
-          tags: [`stripe_${event.type}`],
-          metadata,
-        },
-      ),
-    );
+    await enqueueStripeEvent({ eventId: event.id, type: event.type, work });
   } catch (err) {
     // The outcome is unknown (the run may exist if only the response was lost), so the claim is never deleted: that
     // could drop a `processedAt` the worker is about to set. Stripe retries on the 500, finds the claim unfinished and
@@ -108,17 +94,5 @@ function workOf(event: Stripe.Event): StripeEventWork | null {
     }
     default:
       return null;
-  }
-}
-
-function concurrencyKeyOf(work: StripeEventWork) {
-  switch (work.kind) {
-    case "subscription":
-      return work.subscriptionId;
-    case "dispute":
-    case "refund":
-      return work.chargeId;
-    case "fraud_warning":
-      return work.warningId;
   }
 }

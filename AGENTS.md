@@ -69,7 +69,7 @@ Valem para toda mudança, mesmo pequena e mesmo que o pedido não os cite. Se um
 | `lib/services/` | Acesso ao banco e regras de negócio (`workout`, `billing`, `routine`, `users`, `access`, `reports`) |
 | `lib/telegram/` | `render.ts` (templates pt-BR), `keyboards.ts`, `client.ts`, `state.ts` |
 | `lib/bot/handle-update.ts` | Orquestra um update do Telegram |
-| `trigger/` | Tasks Trigger.dev: `handle-message`, `tick` (a cada 15 min), `close-session`, `purge` (diário), `clerk-users`, `stripe-events`, `cart-recovery` (de hora em hora: e-mails Resend para quem cadastrou e não assinou), `lifecycle-emails` (de hora em hora: ativação, inatividade e pagamento recusado). Prazos das sequências em `lib/engine/email-sequences.ts`, envio/claim em `trigger/email-sequence.ts`, textos em `lib/email/templates.ts` |
+| `trigger/` | Tasks Trigger.dev: `handle-message`, `tick` (a cada 15 min), `close-session`, `purge` (diário), `clerk-users`, `stripe-events`, `stripe-recovery` (de hora em hora: reenfileira eventos do Stripe não concluídos), `cart-recovery` (de hora em hora: e-mails Resend para quem cadastrou e não assinou), `lifecycle-emails` (de hora em hora: ativação, inatividade e pagamento recusado). Prazos das sequências em `lib/engine/email-sequences.ts`, envio/claim em `trigger/email-sequence.ts`, textos em `lib/email/templates.ts` |
 | `db/schema.ts`, `db/seed/`, `drizzle/` | Schema, catálogo de exercícios e migrações |
 | `components/{app,charts,landing,brand,legal}` | UI. Gráficos são SVG próprios; drag and drop da rotina usa dnd-kit |
 | `tests/{engine,ai,telegram}` | Testes unitários (Vitest), espelhando `lib/` |

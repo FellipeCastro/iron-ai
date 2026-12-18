@@ -109,10 +109,24 @@ export const subscriptions = pgTable("subscriptions", {
 
 // Stripe webhook events already accepted. The webhook claims the event id here BEFORE doing anything; a redelivery
 // (or a concurrent second delivery) loses the primary key race and is acknowledged without any effect.
-// `processedAt` is set by the worker once the event's work is done. Purged after 90 days (Stripe retries for 3).
+// `processedAt` is set by the worker once the event's work is done. Purged after 90 days (Stripe retries for 3), except
+// unfinished events with a saved `work`: trigger/stripe-recovery.ts still has to finish them.
+
+/**
+ * The work a Stripe event asks for, reduced to ids by the webhook (app/api/webhooks/stripe/route.ts). Ids and enum
+ * values only, no personal data.
+ */
+export type StripeEventWork =
+  | { kind: "subscription"; subscriptionId: string }
+  | { kind: "dispute"; chargeId: string; disputeId: string; reason: string; amount: number }
+  | { kind: "refund"; chargeId: string; fullAtEvent: boolean }
+  | { kind: "fraud_warning"; warningId: string; fraudType: string; actionable: boolean };
+
 export const stripeEvents = pgTable("stripe_events", {
   eventId: text("event_id").primaryKey(),
   type: text("type").notNull(),
+  // What to run again if the event never finishes. Null on rows saved before this column existed.
+  work: jsonb("work").$type<StripeEventWork>(),
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
   processedAt: timestamp("processed_at", { withTimezone: true }),
   // Set once Sentry has acknowledged the owner alert for this event (null = not delivered yet). The worker retries an

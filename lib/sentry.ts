@@ -29,6 +29,32 @@ export const sentryOptions = {
   beforeBreadcrumb: (breadcrumb: { category?: string }) => (breadcrumb.category === "console" ? null : breadcrumb),
 };
 
+/**
+ * The only `extra` fields that leave the app: what the payment alerts (trigger/stripe-events.ts) need to say who and
+ * what they are about. Opaque ids, Stripe enum values and amounts; never add a field that can hold personal data.
+ */
+const ALLOWED_EXTRA = new Set([
+  "event_id",
+  "customer_id",
+  "charge_id",
+  "dispute_id",
+  "warning_id",
+  "kept_subscription_id",
+  "cancelled_subscription_ids",
+  "reason",
+  "fraud_type",
+  "actionable",
+  "amount",
+  "refunded_amount",
+  "cancelled",
+]);
+
+/** An id, enum value, number or flag (or a list of them). Free text, e-mails and objects are not. */
+function isOpaque(value: unknown): boolean {
+  if (Array.isArray(value)) return value.every(isOpaque);
+  return typeof value === "number" || typeof value === "boolean" || (typeof value === "string" && /^[\w-]+$/.test(value));
+}
+
 export function scrub(event: ErrorEvent): ErrorEvent {
   delete event.user;
   if (event.request) {
@@ -37,6 +63,8 @@ export function scrub(event: ErrorEvent): ErrorEvent {
     delete event.request.headers;
     delete event.request.query_string;
   }
-  delete event.extra;
+  const extra = Object.entries(event.extra ?? {}).filter(([key, value]) => ALLOWED_EXTRA.has(key) && isOpaque(value));
+  if (extra.length > 0) event.extra = Object.fromEntries(extra);
+  else delete event.extra;
   return event;
 }

@@ -133,10 +133,12 @@ function findSavedRow(subscriptionId: string) {
  * `operationId` names the business operation that asked for it (the Stripe event id). Each cancel carries an
  * idempotency key built from it, so a retry of the same operation gets Stripe's saved answer instead of cancelling
  * again (or failing on an already-cancelled subscription).
+ *
+ * `createdBefore` spares subscriptions bought after the event, when it is processed late.
  */
-export async function cancelCustomerSubscriptions(customerId: string, operationId: string) {
+export async function cancelCustomerSubscriptions(customerId: string, operationId: string, createdBefore?: Date) {
   const all = await listAll((page) => stripe().subscriptions.list({ customer: customerId, ...page }));
-  const live = all.filter((s) => ACCESS_STATUSES.includes(s.status));
+  const live = all.filter((s) => ACCESS_STATUSES.includes(s.status) && (!createdBefore || s.created * 1000 < createdBefore.getTime()));
   for (const sub of live) {
     await stripe().subscriptions.cancel(sub.id, {}, { idempotencyKey: `risk-cancel-${operationId}-${sub.id}` });
     await syncSubscription(sub.id);
