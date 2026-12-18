@@ -1,5 +1,5 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
-import { appliedUpdates, db, exercises, sessions, type User } from "@/db/client";
+import { appliedUpdates, db, exercises, sessions, type Session, type User } from "@/db/client";
 import { loadDay } from "../routine";
 import { planRewrite, type DesiredSet } from "@/lib/engine/rewrite";
 import { loadLog, MAX_WRITE_ATTEMPTS, recomputeTargets, sessionSetsAre, uuidArray } from "./log";
@@ -34,23 +34,27 @@ async function targetSession(userId: string, now: Date) {
  * Null when there is no recent workout (or no exercise to infer): the caller treats the message as new sets.
  * Idempotent per Telegram update: the applied-update marker is claimed in the same statement as the writes.
  * The plan comes from the sets read before the write: if the session got or lost one meanwhile, nothing is written and
- * it is planned again.
+ * it is planned again, always for the workout and exercise chosen at the start. "conflict" when that workout was deleted
+ * meanwhile: nothing is written, and the message must not become new sets or change another workout.
  */
 export async function rewriteExerciseSets(user: User, exerciseId: string | null, desired: DesiredSet[], sourceUpdateId: number, now = new Date()) {
+  let session: Session | null | undefined = await targetSession(user.id, now);
+  if (!session) return null;
+  const sessionId = session.id;
+  const id = exerciseId ?? (await loadLog(user.id, { sessionId })).at(-1)?.exerciseId;
+  if (!id) return null;
+
   for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt++) {
-    const result = await tryRewrite(user, exerciseId, desired, sourceUpdateId, now);
+    const result = await tryRewrite(user, session, id, desired, sourceUpdateId, now);
     if (result !== "changed") return result;
+    session = await db.query.sessions.findFirst({ where: and(eq(sessions.id, sessionId), eq(sessions.userId, user.id)) });
+    if (!session) return "conflict" as const;
   }
   throw new Error("Could not rewrite sets: the session kept changing");
 }
 
-async function tryRewrite(user: User, exerciseId: string | null, desired: DesiredSet[], sourceUpdateId: number, now: Date) {
-  const session = await targetSession(user.id, now);
-  if (!session) return null;
+async function tryRewrite(user: User, session: Session, id: string, desired: DesiredSet[], sourceUpdateId: number, now: Date) {
   const sessionLog = await loadLog(user.id, { sessionId: session.id });
-  const id = exerciseId ?? sessionLog.at(-1)?.exerciseId;
-  if (!id) return null;
-
   const current = sessionLog.filter((s) => s.exerciseId === id);
   const day = session.dayId ? await loadDay(session.dayId) : null;
   // Same rule as assignSet: without a day nothing is extra; an exercise outside the day is always extra.
@@ -87,7 +91,7 @@ async function tryRewrite(user: User, exerciseId: string | null, desired: Desire
   const [, written] = await db.batch([
     db.select({ id: sessions.id }).from(sessions).where(and(eq(sessions.id, session.id), eq(sessions.userId, user.id))).for("update"),
     db.execute(sql`
-    with fresh as (select 1 where ${sessionSetsAre(session.id, sessionLog.map((s) => s.id))}), claim as (
+    with fresh as (select 1 from sessions where id = ${session.id}::uuid and ${sessionSetsAre(session.id, sessionLog.map((s) => s.id))}), claim as (
       insert into applied_updates (update_id, user_id, session_id, exercise_ids)
       select ${sourceUpdateId}::bigint, ${user.id}::uuid, ${session.id}::uuid, ${uuidArray([id])} from fresh
       on conflict (update_id) do nothing

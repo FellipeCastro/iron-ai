@@ -17,18 +17,18 @@ const compactInput = "h-9 px-3 text-[14px]";
 const REQUEST_FAILED = "Não foi possível concluir. Verifique a conexão e tente de novo.";
 
 /**
- * The set being added and its idempotency key: one UUID per set, resent on every retry until the server answers that it
- * was saved. It lives in the parent of SetForm, so cancelling and reopening the form after a lost answer keeps it.
+ * Idempotency keys of the sets being added: one UUID per exercise, resent on every retry until the server answers that
+ * the set was saved. They live in the parent of SetForm, so cancelling, reopening the form or adding another exercise
+ * after a lost answer keeps the key.
  */
 function useAttempt() {
-  const current = useRef<{ exerciseId: string; key: string } | null>(null);
+  const keys = useRef<Record<string, string>>({});
   return {
     keyFor(exerciseId: string) {
-      if (current.current?.exerciseId !== exerciseId) current.current = { exerciseId, key: crypto.randomUUID() };
-      return current.current.key;
+      return (keys.current[exerciseId] ??= crypto.randomUUID());
     },
-    finish() {
-      current.current = null;
+    finish(exerciseId: string) {
+      delete keys.current[exerciseId];
     },
   };
 }
@@ -68,10 +68,10 @@ function SetForm({
       }
       if (!result.ok) {
         // The previous try was saved after all: adding from here on is a new set.
-        if (result.code === "set_already_added") attempt.finish();
+        if (result.code === "set_already_added") attempt.finish(exercise.id);
         return setError(result.error);
       }
-      attempt.finish();
+      attempt.finish(exercise.id);
       setError(null);
       toast.success("Série adicionada");
       onDone();

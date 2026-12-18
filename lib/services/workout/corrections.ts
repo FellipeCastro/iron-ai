@@ -88,17 +88,19 @@ export async function deleteSet(user: User, selector: SetSelector, sourceUpdateI
   return voided ? deletedItem(old) : null;
 }
 
-/** Null when the set is no longer valid: a correction replaced it, or another removal got there first. */
+/**
+ * Null when the set is no longer valid: a correction replaced it, or another removal got there first. The targets are
+ * rebuilt anyway, in case that other operation died before doing it.
+ */
 export async function applyDelete(user: User, old: LogRow) {
   const voided = await db
     .update(setEntries)
     .set({ voidedAt: new Date() })
     .where(and(eq(setEntries.id, old.id), isNull(setEntries.voidedAt), inArray(setEntries.sessionId, ownSessionIds(user.id))))
     .returning({ id: setEntries.id });
-  if (voided.length === 0) return null;
   const log = await loadLog(user.id, { exerciseIds: [old.exerciseId] });
   await recomputeTargets(user.id, user.weightIncrementKg, log, [old.exerciseId]);
-  return deletedItem(old);
+  return voided.length > 0 ? deletedItem(old) : null;
 }
 
 const deletedItem = (old: LogRow) => ({

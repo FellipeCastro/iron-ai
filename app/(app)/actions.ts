@@ -58,7 +58,8 @@ const RoutineInput = z
       exercises: z
         .array(
           z.object({
-            id: z.uuid(),
+            // Lower case, as Postgres returns it: the renames and removals are matched by id in memory.
+            id: z.uuid().toLowerCase(),
             plannedSets: z.number().int().min(1).max(MAX_PLANNED_SETS),
             // Only sent when the user edited the name.
             name: z.string().trim().min(1).max(80).optional(),

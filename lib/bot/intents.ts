@@ -270,6 +270,7 @@ async function replaceSets(ctx: Ctx, intent: ReplaceSetsIntent, ids: Record<stri
   if (await updateAlreadyLogged(ctx.updateId, ctx.user.id)) return [{ text: render.alreadyApplied() }];
   const desired = intent.groups.flatMap((g) => Array.from({ length: g.sets }, () => ({ weight: g.weight_kg, reps: g.reps })));
   const result = await rewriteExerciseSets(ctx.user, ids.x ?? null, desired, ctx.updateId);
+  if (result === "conflict") return [{ text: render.nothingToCorrect() }];
   if (!result) {
     if (!ids.x) return [{ text: render.nothingToCorrect() }];
     const log: LogSetsIntent = {
