@@ -18,6 +18,21 @@ export async function loadRemovals(userId: string, exerciseIds: string[]): Promi
   return rows.map((r) => ({ id: r.id, exerciseId: r.exerciseId, position: r.position, at: r.createdAt }));
 }
 
+export const uuidArray = (ids: string[]) => (ids.length ? sql`array[${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)}]::uuid[]` : sql`array[]::uuid[]`);
+
+/** How many times a write planned from sets that changed meanwhile is planned again before giving up. */
+export const MAX_WRITE_ATTEMPTS = 5;
+
+/**
+ * SQL condition: the session's valid sets are still exactly `ids`, the ones the caller read to plan its write (set
+ * positions, extra flags). Only holds until the write if the session row was locked by an EARLIER statement of the same
+ * transaction: inserting a set takes a key-share lock on that row through its foreign key, so other inserts wait.
+ */
+export const sessionSetsAre = (sessionId: string, ids: string[]) => sql`(
+  select count(*) = ${ids.length}::int and count(*) filter (where e.id = any(${uuidArray(ids)})) = ${ids.length}::int
+  from set_entries e where e.session_id = ${sessionId}::uuid and e.voided_at is null
+)`;
+
 /** Every valid (non-voided) set of the user, chronological. Optionally limited to some exercises. */
 export async function loadLog(userId: string, filter?: { exerciseIds?: string[]; sessionId?: string; setId?: string }): Promise<LogRow[]> {
   const where: SQL[] = [eq(sessions.userId, userId), isNull(setEntries.voidedAt)];

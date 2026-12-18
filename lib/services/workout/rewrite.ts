@@ -2,7 +2,7 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { appliedUpdates, db, exercises, sessions, type User } from "@/db/client";
 import { loadDay } from "../routine";
 import { planRewrite, type DesiredSet } from "@/lib/engine/rewrite";
-import { loadLog, recomputeTargets } from "./log";
+import { loadLog, MAX_WRITE_ATTEMPTS, recomputeTargets, sessionSetsAre, uuidArray } from "./log";
 import { findOpenSession } from "./sessions";
 
 // Applies a restated exercise ("na verdade foram 3 séries de 12 com 50") to the log; the plan comes from lib/engine/rewrite.
@@ -33,8 +33,18 @@ async function targetSession(userId: string, now: Date) {
  * Makes the exercise's sets in the current workout exactly `desired`. `exerciseId` null = the last exercise logged.
  * Null when there is no recent workout (or no exercise to infer): the caller treats the message as new sets.
  * Idempotent per Telegram update: the applied-update marker is claimed in the same statement as the writes.
+ * The plan comes from the sets read before the write: if the session got or lost one meanwhile, nothing is written and
+ * it is planned again.
  */
 export async function rewriteExerciseSets(user: User, exerciseId: string | null, desired: DesiredSet[], sourceUpdateId: number, now = new Date()) {
+  for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt++) {
+    const result = await tryRewrite(user, exerciseId, desired, sourceUpdateId, now);
+    if (result !== "changed") return result;
+  }
+  throw new Error("Could not rewrite sets: the session kept changing");
+}
+
+async function tryRewrite(user: User, exerciseId: string | null, desired: DesiredSet[], sourceUpdateId: number, now: Date) {
   const session = await targetSession(user.id, now);
   if (!session) return null;
   const sessionLog = await loadLog(user.id, { sessionId: session.id });
@@ -56,7 +66,6 @@ export async function rewriteExerciseSets(user: User, exerciseId: string | null,
   }
 
   const lastCreated = sessionLog.reduce((max, s) => Math.max(max, s.createdAt.getTime()), session.startedAt.getTime());
-  const voidIds = voids.length ? sql`array[${sql.join(voids.map((v) => sql`${v}::uuid`), sql`, `)}]::uuid[]` : sql`array[]::uuid[]`;
   const insertCte = inserts.length
     ? sql`, inserted as (
         insert into set_entries (session_id, exercise_id, set_position, is_extra, weight, reps, supersedes_id, created_at)
@@ -74,20 +83,26 @@ export async function rewriteExerciseSets(user: User, exerciseId: string | null,
 
   // One statement: the marker, the voids and the inserts land together or not at all. A concurrent correction of a
   // set being replaced trips the unique supersedes_id index, which rolls the whole statement back for a retry.
-  const written = await db.execute(sql`
-    with claim as (
+  // The session row is locked first, so the sets cannot change between the check (`fresh`) and the write.
+  const [, written] = await db.batch([
+    db.select({ id: sessions.id }).from(sessions).where(and(eq(sessions.id, session.id), eq(sessions.userId, user.id))).for("update"),
+    db.execute(sql`
+    with fresh as (select 1 where ${sessionSetsAre(session.id, sessionLog.map((s) => s.id))}), claim as (
       insert into applied_updates (update_id, user_id, session_id, exercise_ids)
-      values (${sourceUpdateId}, ${user.id}, ${session.id}::uuid, array[${id}::uuid]::uuid[])
+      select ${sourceUpdateId}::bigint, ${user.id}::uuid, ${session.id}::uuid, ${uuidArray([id])} from fresh
       on conflict (update_id) do nothing
       returning update_id
     ), voided as (
       update set_entries set voided_at = now()
-      where id = any(${voidIds}) and voided_at is null and session_id = ${session.id}::uuid and exists (select 1 from claim)
+      where id = any(${uuidArray(voids)}) and voided_at is null and session_id = ${session.id}::uuid and exists (select 1 from claim)
       returning id
     )${insertCte}
-    select (select count(*) from claim)::int as claimed
-  `);
-  if (!(written.rows[0] as { claimed: number }).claimed) return { replay: true as const };
+    select (select count(*) from claim)::int as claimed, (select count(*) from fresh)::int as fresh,
+      (select count(*) from applied_updates where update_id = ${sourceUpdateId}::bigint)::int as applied_before
+  `),
+  ]);
+  const { claimed, fresh, applied_before } = written.rows[0] as { claimed: number; fresh: number; applied_before: number };
+  if (!claimed) return fresh || applied_before ? { replay: true as const } : ("changed" as const);
 
   if (inserts.some((r) => r.supersedesId === null) && !session.endedAt) {
     await db.update(sessions).set({ lastSetAt: now }).where(and(eq(sessions.id, session.id), eq(sessions.userId, user.id)));
