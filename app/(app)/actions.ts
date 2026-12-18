@@ -18,13 +18,13 @@ import { userHasAccess } from "@/lib/services/access";
 import { createLinkToken, unlinkTelegram, updateSettings } from "@/lib/services/users";
 import { enqueue } from "@/lib/trace";
 import type { rebuildTargetsTask } from "@/trigger/rebuild-targets";
-import { addSetToSession, deleteExerciseFromSession, deleteSessionById, deleteSetById, editSetById, rebuildTargets, setSessionDuration } from "@/lib/services/workout";
+import { addSetToSession, deleteExerciseFromSession, deleteSessionById, deleteSetById, editSetById, rebuildTargets, SetAlreadyAddedError, setSessionDuration } from "@/lib/services/workout";
 
 // Server Actions for the (app) pages. Each one resolves the signed-in user itself (they are reachable
 // by direct POST) and validates its input with Zod. Changes that alter what the bot does (routine, reminders,
 // Telegram link, account) are logged to Sentry as audit events, with the internal user id only.
 
-export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string; code?: "checkout_expired" };
+export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string; code?: "checkout_expired" | "set_already_added" };
 
 const fail = (error: string): ActionResult<never> => ({ ok: false, error });
 
@@ -197,7 +197,12 @@ export async function deleteExerciseFromSessionAction(input: { sessionId: string
   });
 }
 
-const SetAddInput =SetEditInput.omit({ setId: true }).extend({ sessionId: z.uuid(), exerciseId: z.uuid() });
+const SetAddInput = SetEditInput.omit({ setId: true }).extend({
+  sessionId: z.uuid(),
+  exerciseId: z.uuid(),
+  // One per attempt, resent on every retry of it. Optional so a page loaded before this existed still saves.
+  idempotencyKey: z.uuid().optional(),
+});
 
 export async function addSetAction(input: z.input<typeof SetAddInput>): Promise<ActionResult> {
   return traced("addSetAction", async () => {
@@ -205,8 +210,15 @@ export async function addSetAction(input: z.input<typeof SetAddInput>): Promise<
     if (!user) return fail(SUBSCRIPTION_REQUIRED);
     const parsed = SetAddInput.safeParse(input);
     if (!parsed.success) return fail("Valores inválidos. Carga até 1000 kg e de 1 a 100 repetições.");
-    const { sessionId, ...set } = parsed.data;
-    if (!(await runAsUser(user.id, () => addSetToSession(user, sessionId, set)))) return fail("Treino ou exercício não encontrado.");
+    const { sessionId, idempotencyKey: requestId, ...set } = parsed.data;
+    try {
+      if (!(await runAsUser(user.id, () => addSetToSession(user, sessionId, { ...set, requestId })))) return fail("Treino ou exercício não encontrado.");
+    } catch (err) {
+      if (!(err instanceof SetAlreadyAddedError)) throw err;
+      // Shows the set that was saved, so the user can decide whether they still want another one.
+      refresh();
+      return { ok: false, error: "A tentativa anterior já tinha salvado uma série. Confira o treino antes de adicionar outra.", code: "set_already_added" };
+    }
     Sentry.logger.info("Set added", { user_id: user.id, source: "web" });
     refresh();
     return { ok: true, data: undefined };

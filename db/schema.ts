@@ -333,11 +333,16 @@ export const setEntries = pgTable(
     // cannot insert it again. Null for sets logged from the site.
     sourceUpdateId: bigint("source_update_id", { mode: "number" }),
     sourceIdx: smallint("source_idx"),
+    // Site only: the UUID the client generated for this attempt to add a set. A repeated request finds it and adds
+    // nothing. It stays on the row when the set is voided, so a late retry does not bring a deleted set back.
+    requestId: uuid("request_id"),
     createdAt: createdAt(),
   },
   (t) => [
     index("set_entries_session_idx").on(t.sessionId),
     uniqueIndex("set_entries_source_uq").on(t.sourceUpdateId, t.sourceIdx).where(sql`${t.sourceUpdateId} is not null`),
+    // Per session, so a key never collides with (or reveals) another user's.
+    uniqueIndex("set_entries_request_uq").on(t.sessionId, t.requestId).where(sql`${t.requestId} is not null`),
     index("set_entries_exercise_idx").on(t.exerciseId, t.createdAt),
     // A set can be corrected only once: two concurrent corrections of the same row cannot both insert a replacement.
     uniqueIndex("set_entries_supersedes_uq").on(t.supersedesId).where(sql`${t.supersedesId} is not null`),

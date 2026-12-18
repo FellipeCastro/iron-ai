@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { addSetAction, deleteExerciseFromSessionAction, deleteSessionAction } from "@/app/(app)/actions";
 import { Button } from "@/components/ui/button";
@@ -16,10 +16,28 @@ import { PlusIcon, TrashIcon } from "./icons";
 const compactInput = "h-9 px-3 text-[14px]";
 const REQUEST_FAILED = "Não foi possível concluir. Verifique a conexão e tente de novo.";
 
+/**
+ * The set being added and its idempotency key: one UUID per set, resent on every retry until the server answers that it
+ * was saved. It lives in the parent of SetForm, so cancelling and reopening the form after a lost answer keeps it.
+ */
+function useAttempt() {
+  const current = useRef<{ exerciseId: string; key: string } | null>(null);
+  return {
+    keyFor(exerciseId: string) {
+      if (current.current?.exerciseId !== exerciseId) current.current = { exerciseId, key: crypto.randomUUID() };
+      return current.current.key;
+    },
+    finish() {
+      current.current = null;
+    },
+  };
+}
+
 /** Reps and weight form that appends a set of `exercise` to the session. */
 function SetForm({
   sessionId,
   exercise,
+  attempt,
   initial,
   submitLabel,
   onDone,
@@ -27,6 +45,7 @@ function SetForm({
 }: {
   sessionId: string;
   exercise: ExerciseRef;
+  attempt: ReturnType<typeof useAttempt>;
   initial?: { weight: number; reps: number };
   submitLabel: string;
   onDone: () => void;
@@ -38,9 +57,21 @@ function SetForm({
   const [pending, startTransition] = useTransition();
 
   function save() {
+    const idempotencyKey = attempt.keyFor(exercise.id);
     startTransition(async () => {
-      const result = await addSetAction({ sessionId, exerciseId: exercise.id, weight: Number(w.replace(",", ".") || 0), reps: Number(r) });
-      if (!result.ok) return setError(result.error);
+      let result;
+      try {
+        result = await addSetAction({ sessionId, exerciseId: exercise.id, weight: Number(w.replace(",", ".") || 0), reps: Number(r), idempotencyKey });
+      } catch {
+        // The set may have been saved: the key is kept, so trying again cannot add it twice.
+        return setError(REQUEST_FAILED);
+      }
+      if (!result.ok) {
+        // The previous try was saved after all: adding from here on is a new set.
+        if (result.code === "set_already_added") attempt.finish();
+        return setError(result.error);
+      }
+      attempt.finish();
       setError(null);
       toast.success("Série adicionada");
       onDone();
@@ -93,6 +124,7 @@ function SetForm({
 /** "Adicionar série" under an exercise, prefilled with its last set. */
 export function AddSet({ sessionId, exercise, last }: { sessionId: string; exercise: ExerciseRef; last: { weight: number; reps: number } }) {
   const [open, setOpen] = useState(false);
+  const attempt = useAttempt();
   if (!open) {
     return (
       <Button variant="outline" size="compact" onClick={() => setOpen(true)}>
@@ -100,13 +132,24 @@ export function AddSet({ sessionId, exercise, last }: { sessionId: string; exerc
       </Button>
     );
   }
-  return <SetForm sessionId={sessionId} exercise={exercise} initial={last} submitLabel="Adicionar" onDone={() => setOpen(false)} onCancel={() => setOpen(false)} />;
+  return (
+    <SetForm
+      sessionId={sessionId}
+      exercise={exercise}
+      attempt={attempt}
+      initial={last}
+      submitLabel="Adicionar"
+      onDone={() => setOpen(false)}
+      onCancel={() => setOpen(false)}
+    />
+  );
 }
 
 /** Search box that picks an exercise from the catalog and logs its first set in this session. */
 export function AddExercise({ sessionId, catalog }: { sessionId: string; catalog: ExerciseRef[] }) {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<ExerciseRef | null>(null);
+  const attempt = useAttempt();
   const results = useMemo(() => searchByName(catalog, query), [catalog, query]);
 
   if (picked) {
@@ -116,6 +159,7 @@ export function AddExercise({ sessionId, catalog }: { sessionId: string; catalog
         <SetForm
           sessionId={sessionId}
           exercise={picked}
+          attempt={attempt}
           submitLabel="Adicionar exercício"
           onDone={() => {
             setPicked(null);
