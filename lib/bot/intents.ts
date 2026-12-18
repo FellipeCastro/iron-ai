@@ -17,6 +17,7 @@ import {
   loadLog,
   logSets,
   rewriteExerciseSets,
+  unsentSummary,
   updateAlreadyLogged,
   type ClosedSession,
 } from "@/lib/services/workout";
@@ -322,7 +323,8 @@ function summaryOut(closed: ClosedSession, reason: "user" | "complete" | "inacti
 export async function finishWorkout(ctx: Ctx): Promise<Out[]> {
   const open = await findOpenSession(ctx.user.id);
   if (ctx.state.dayOverride) await saveState(ctx, { dayOverride: null });
-  const closed = open ? await closeSession(ctx.user, open.id, "user", ctx.routine) : null;
+  // Nothing open: either there is no workout, or an earlier run closed it and failed before replying.
+  const closed = open ? await closeSession(ctx.user, open.id, "user", ctx.routine) : await unsentSummary(ctx.user, ctx.routine);
   if (!closed) return [{ text: render.noOpenSession() }];
-  return [summaryOut(closed, "user"), await durationPrompt(ctx.user.id, closed)];
+  return [summaryOut(closed, closed.session.closeReason === "complete" ? "complete" : "user"), await durationPrompt(ctx.user.id, closed)];
 }
