@@ -1,14 +1,11 @@
 "use client";
 
-import { toast } from "sonner";
-import { useRef, useState, useTransition } from "react";
-import { startCheckoutAction } from "@/app/(app)/actions";
+import { useState } from "react";
 import { ANNUAL_PRICE, MONTHLY_PRICE } from "@/lib/pricing";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { cn } from "@/lib/utils";
-
-type Plan = "monthly" | "annual";
+import { useCheckout, type Plan } from "./use-checkout";
 
 const brl = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -27,24 +24,7 @@ const plans: { plan: Plan; name: string; price: string; period: string; note: st
 /** Pick monthly or annual, then continue to Stripe Checkout (the first charge happens there). */
 export function PlanPicker({ initial }: { initial: Plan }) {
   const [selected, setSelected] = useState<Plan>(initial);
-  const [pending, startTransition] = useTransition();
-  // Idempotency-Key of the current checkout attempt: one UUID v4 per plan choice, resent on every retry (double
-  // click, retry after an error), so the server opens Checkout once and answers every repeat the same way.
-  const attempt = useRef<{ plan: Plan; key: string } | null>(null);
-
-  function continueToCheckout() {
-    if (attempt.current?.plan !== selected) attempt.current = { plan: selected, key: crypto.randomUUID() };
-    const { key } = attempt.current;
-    startTransition(async () => {
-      const result = await startCheckoutAction({ plan: selected, idempotencyKey: key });
-      if (result.ok) window.location.assign(result.data.url);
-      else {
-        // The saved Session expired: the next click starts a new attempt with a fresh key.
-        if (result.code === "checkout_expired") attempt.current = null;
-        toast.error(result.error);
-      }
-    });
-  }
+  const { pending, startCheckout } = useCheckout();
 
   return (
     <div>
@@ -81,7 +61,7 @@ export function PlanPicker({ initial }: { initial: Plan }) {
       </RadioGroup>
 
       <div className="mt-8 flex flex-col items-center gap-3">
-        <Button size="lg" disabled={pending} onClick={continueToCheckout} className="px-8">
+        <Button size="lg" disabled={pending} onClick={() => startCheckout(selected)} className="px-8">
           {pending ? "Abrindo pagamento…" : "Assinar agora"}
         </Button>
         <p className="text-center text-[14px] text-muted-foreground">
