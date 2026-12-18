@@ -82,13 +82,16 @@ export const MAX_LINK_TOKENS = 10;
 export async function createLinkToken(userId: string) {
   // 24 bytes → 32 base64url chars, within Telegram's 64-char [A-Za-z0-9_-] start parameter.
   const token = randomBytes(24).toString("base64url");
+  // Both dates come from this server's clock, which may differ from the database's.
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + LINK_TOKEN_TTL_MIN * 60_000);
   // The lock comes first, so parallel calls of one user count one at a time and each sees the tokens before it.
   const [, inserted] = await db.batch([
     db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`link-token:${userId}`}, 0))`),
     db.execute(sql`
       insert into link_tokens (token_hash, user_id, expires_at)
-      select ${hashToken(token)}, ${userId}::uuid, now() + make_interval(mins => ${LINK_TOKEN_TTL_MIN}::int)
-      where (select count(*) from link_tokens where user_id = ${userId}::uuid and expires_at > now()) < ${MAX_LINK_TOKENS}::int
+      select ${hashToken(token)}, ${userId}::uuid, ${expiresAt.toISOString()}::timestamptz
+      where (select count(*) from link_tokens where user_id = ${userId}::uuid and expires_at > ${now.toISOString()}::timestamptz) < ${MAX_LINK_TOKENS}::int
       returning token_hash`),
   ]);
   if (inserted.rows.length === 0) throw new TooManyAttemptsError("telegram link");
