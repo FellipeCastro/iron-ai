@@ -1,6 +1,7 @@
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { checkoutSlots, db } from "@/db/client";
+import { TooManyAttemptsError } from "@/lib/limits/attempts";
 
 // The per-user checkout lock (one `checkout_slots` row per user): who may open a Checkout Session now, and which
 // Stripe idempotency key it uses. What happens while holding it is in lib/services/billing.ts.
@@ -18,6 +19,27 @@ export class CheckoutInProgressError extends Error {
 const CHECKOUT_LEASE = sql`interval '30 seconds'`;
 const CHECKOUT_WAIT_MS = 10_000;
 const CHECKOUT_POLL_MS = 150;
+
+/** Far above what a person does (retries, switching plan); it only stops a loop from hammering Stripe. */
+export const MAX_CHECKOUT_ATTEMPTS = 20;
+const ATTEMPTS_WINDOW = sql`interval '10 minutes'`;
+
+/** Counts one checkout attempt of the user. Throws TooManyAttemptsError over the limit. One statement, so parallel calls all count. */
+export async function countCheckoutAttempt(userId: string) {
+  const windowOver = sql`(${checkoutSlots.attemptsSince} is null or ${checkoutSlots.attemptsSince} < now() - ${ATTEMPTS_WINDOW})`;
+  const [row] = await db
+    .insert(checkoutSlots)
+    .values({ userId, attempts: 1, attemptsSince: sql`now()` })
+    .onConflictDoUpdate({
+      target: checkoutSlots.userId,
+      set: {
+        attempts: sql`case when ${windowOver} then 1 else ${checkoutSlots.attempts} + 1 end`,
+        attemptsSince: sql`case when ${windowOver} then now() else ${checkoutSlots.attemptsSince} end`,
+      },
+    })
+    .returning({ attempts: checkoutSlots.attempts });
+  if (row.attempts > MAX_CHECKOUT_ATTEMPTS) throw new TooManyAttemptsError("checkout");
+}
 
 export type CheckoutSlot = { token: string; generation: number; sessionId: string | null };
 

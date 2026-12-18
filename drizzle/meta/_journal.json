@@ -253,6 +253,13 @@
       "when": 1797615035673,
       "tag": "0035_exercise_owner_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797615040535,
+      "tag": "0036_checkout_attempts",
+      "breakpoints": true
     }
   ]
 }

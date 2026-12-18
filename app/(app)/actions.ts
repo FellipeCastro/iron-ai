@@ -13,7 +13,8 @@ import { MAX_DURATION_MIN } from "@/lib/engine/duration";
 import { DAY_LETTERS, MAX_PLANNED_SETS, planRenames, renameNow, RoutineError, saveRoutine } from "@/lib/services/routine";
 import { BillingDeletionError, deleteBilling, deleteUserData } from "@/lib/services/account";
 import { createCheckoutUrl, createPortalUrl, usableCheckoutUrl } from "@/lib/services/billing";
-import { CheckoutInProgressError } from "@/lib/services/checkout-slot";
+import { CheckoutInProgressError, countCheckoutAttempt } from "@/lib/services/checkout-slot";
+import { TooManyAttemptsError } from "@/lib/limits/attempts";
 import { IdempotencyInProgressError, IdempotencyKeyReusedError, runOnce } from "@/lib/idempotency";
 import { userHasAccess } from "@/lib/services/access";
 import { createLinkToken, unlinkTelegram, updateSettings } from "@/lib/services/users";
@@ -29,6 +30,7 @@ export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; e
 
 const fail = (error: string): ActionResult<never> => ({ ok: false, error });
 
+const TOO_MANY_ATTEMPTS = "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.";
 const SUBSCRIPTION_REQUIRED = "Sua assinatura não está ativa. Assine para continuar.";
 
 /**
@@ -281,8 +283,14 @@ export async function createTelegramLinkAction(): Promise<ActionResult<{ url: st
     const user = await currentAppUser();
     const bot = process.env.TELEGRAM_BOT_USERNAME;
     if (!bot) return fail("Bot do Telegram não configurado.");
-    const token = await runAsUser(user.id, () => createLinkToken(user.id));
-    return { ok: true, data: { url: `https://t.me/${bot.replace(/^@/, "")}?start=${token}` } };
+    try {
+      const token = await runAsUser(user.id, () => createLinkToken(user.id));
+      return { ok: true, data: { url: `https://t.me/${bot.replace(/^@/, "")}?start=${token}` } };
+    } catch (err) {
+      if (!(err instanceof TooManyAttemptsError)) throw err;
+      Sentry.logger.warn("Telegram link rate limited", { user_id: user.id });
+      return fail(TOO_MANY_ATTEMPTS);
+    }
   });
 }
 
@@ -317,6 +325,7 @@ export async function startCheckoutAction(input: z.input<typeof CheckoutInput>):
     // z.uuid accepts upper case, but Stripe compares keys byte for byte: one spelling for the claim and for Stripe.
     const idempotencyKey = parsed.data.idempotencyKey?.toLowerCase();
     try {
+      await countCheckoutAttempt(user.id);
       const open = () => createCheckoutUrl(user, plan);
       const saved = idempotencyKey ? await runOnce({ userId: user.id, scope: "checkout", key: idempotencyKey, fingerprint: plan }, open) : await open();
       // A replayed answer may be a Session that expired meanwhile: never hand that back as a success. The saved
@@ -328,6 +337,10 @@ export async function startCheckoutAction(input: z.input<typeof CheckoutInput>):
     } catch (err) {
       if (err instanceof IdempotencyKeyReusedError) return fail("Essa tentativa de pagamento era de outro plano. Recarregue a página.");
       if (err instanceof IdempotencyInProgressError || err instanceof CheckoutInProgressError) return fail("Seu pagamento ainda está sendo aberto. Tente de novo em instantes.");
+      if (err instanceof TooManyAttemptsError) {
+        Sentry.logger.warn("Checkout rate limited", { user_id: user.id });
+        return fail(TOO_MANY_ATTEMPTS);
+      }
       Sentry.captureException(err, { tags: { action: "start_checkout" } });
       return fail("Não foi possível abrir o pagamento. Tente de novo.");
     }

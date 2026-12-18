@@ -172,6 +172,9 @@ export const checkoutSlots = pgTable("checkout_slots", {
   sessionId: text("session_id"),
   leaseToken: uuid("lease_token"),
   leasedAt: timestamp("leased_at", { withTimezone: true }),
+  // Rate limit of startCheckoutAction: attempts since `attemptsSince`, the start of the current window.
+  attempts: integer("attempts").notNull().default(0),
+  attemptsSince: timestamp("attempts_since", { withTimezone: true }),
 }).enableRLS();
 
 // A duplicate live subscription being cancelled and refunded (lib/subscription-sync.ts cancelDuplicateSubscriptions).
