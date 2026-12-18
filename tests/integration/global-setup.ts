@@ -1,7 +1,8 @@
-import { neon } from "@neondatabase/serverless";
+import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
 import { migrate } from "drizzle-orm/neon-http/migrator";
 import { assertNotCiDatabase, assertTestDatabase, loadTestEnv } from "./env";
+import { acquireLock, holdLock } from "./lock";
 
 // Descreve um erro sem tocar em `.stack`: o vite 8 instala um `prepareStackTrace` que às vezes quebra
 // (`code.charCodeAt is not a function`) ao mapear o stack, e o vitest então mostra só "No test files found"
@@ -14,22 +15,30 @@ function describeError(err: unknown, depth = 0): string {
   return line;
 }
 
-// Roda uma vez antes da suíte: confirma que o banco é o de teste e aplica as migrations.
+// Roda uma vez antes da suíte: confirma que o banco é o de teste, obtém a trava e aplica as migrations.
 // Usa o migrator do drizzle direto (e não `drizzle-kit migrate`) porque o drizzle-kit lê o `.env`.
 export default async function setup() {
+  let release: (() => Promise<void>) | undefined;
   try {
-    await prepareDatabase();
+    const env = loadTestEnv();
+    assertTestDatabase(env.DATABASE_URL, env.TEST_DB_HOST);
+    assertNotCiDatabase(env);
+    const sql = neon(env.DATABASE_URL);
+    release = holdLock(sql, await acquireLock(sql), () => {
+      console.error("\n[global-setup] outra execução assumiu o banco de teste. Abortando.\n");
+      process.exit(1);
+    });
+    await prepareDatabase(sql);
   } catch (err) {
     console.error(`\n[global-setup] falhou: ${describeError(err)}\n`);
+    await release?.().catch(() => undefined);
     throw err;
   }
+  // O vitest chama no fim da suíte.
+  return release;
 }
 
-async function prepareDatabase() {
-  const env = loadTestEnv();
-  assertTestDatabase(env.DATABASE_URL, env.TEST_DB_HOST);
-  assertNotCiDatabase(env);
-  const sql = neon(env.DATABASE_URL);
+async function prepareDatabase(sql: NeonQueryFunction<false, false>) {
 
   // A branch de teste é descartável (o CI tem a sua; a execução local usa outra) e compartilhada entre branches do git:
   // o histórico de migrations dela pode
