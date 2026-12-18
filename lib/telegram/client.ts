@@ -1,4 +1,4 @@
-import { requireEnv } from "@/lib/env";
+import { MissingEnvError, requireEnv } from "@/lib/env";
 
 // Thin Bot API client over fetch. Only the fields the app reads are typed.
 
@@ -31,12 +31,13 @@ export class TelegramError extends Error {
 const NOT_SENT_CODES = ["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH", "UND_ERR_CONNECT_TIMEOUT"];
 
 /**
- * Whether the message surely did not reach the user: Telegram refused it, or there was no connection to send it on.
+ * Whether the message surely did not reach the user: Telegram refused it, there was no connection to send it on, or
+ * the bot token is not configured.
  * False when the answer was lost (timeout, connection reset): Telegram may have delivered it, so sending again could
  * repeat it.
  */
 export function wasNotDelivered(err: unknown) {
-  if (err instanceof TelegramError) return true;
+  if (err instanceof TelegramError || err instanceof MissingEnvError) return true;
   const { code, cause } = err as { code?: string; cause?: { code?: string } };
   return NOT_SENT_CODES.includes(cause?.code ?? code ?? "");
 }
