@@ -98,11 +98,15 @@ export class StaleRoutineError extends RoutineError {
  * that was already saved fails on the unique (user_id, version) instead of recording its removals twice. The version
  * is the edit's identity: two different edits may both remove "the 2nd set". Without it (the bot's onboarding) the
  * save goes on top of the latest version.
+ *
+ * `renames`: the exercise writes of planRenames, saved in the same transaction, so a rejected save renames nothing.
  */
-export async function saveRoutine(userId: string, days: RoutineInput, opts: { baseVersion?: number } = {}) {
+export async function saveRoutine(userId: string, days: RoutineInput, opts: { baseVersion?: number; renames?: ExerciseWrite[] } = {}) {
+  const { baseVersion, renames = [] } = opts;
   if (days.length === 0 || days.length > DAY_LETTERS.length) throw new RoutineError("A rotina precisa ter de 1 a 5 treinos.");
 
-  const ids = [...new Set(days.flatMap((d) => d.exercises.map((e) => e.exerciseId)))];
+  const created = new Set(renames.filter((w) => w.kind === "create").map((w) => w.id));
+  const ids = [...new Set(days.flatMap((d) => d.exercises.map((e) => e.exerciseId)))].filter((id) => !created.has(id));
   if (ids.length) {
     const allowed = await db
       .select({ id: exercises.id })
@@ -117,7 +121,6 @@ export async function saveRoutine(userId: string, days: RoutineInput, opts: { ba
     .where(eq(routines.userId, userId))
     .orderBy(desc(routines.version))
     .limit(1);
-  const { baseVersion } = opts;
   if (baseVersion !== undefined && (last?.version ?? 0) !== baseVersion) throw new StaleRoutineError();
   const version = (last?.version ?? 0) + 1;
   const routineId = crypto.randomUUID();
@@ -152,11 +155,13 @@ export async function saveRoutine(userId: string, days: RoutineInput, opts: { ba
   try {
     await db.batch([
       db.insert(routines).values({ id: routineId, userId, version }),
+      ...renames.map((w) => writeExercise(userId, w)),
       db.insert(routineDays).values(dayRows),
       ...(exerciseRows.length ? [db.insert(routineExercises).values(exerciseRows)] : []),
       ...(removalRows.length ? [db.insert(setPositionRemovals).values(removalRows)] : []),
     ]);
   } catch (err) {
+    // Another save took the version, or another tab took the new name: what the page shows is no longer current.
     if (baseVersion !== undefined && isUniqueViolation(err)) throw new StaleRoutineError();
     throw err;
   }
@@ -172,58 +177,102 @@ export function loadCatalog(userId: string) {
     .orderBy(exercises.name);
 }
 
+const cleanName = (name: string) => name.trim().replace(/\s+/g, " ").slice(0, 80);
+const labelOf = (clean: string) => clean.charAt(0).toUpperCase() + clean.slice(1);
+
+/** A pending change to the user's own exercises: a copy of a catalog one under the new name, or a rename in place. */
+export type ExerciseWrite = { kind: "create"; id: string; name: string; alias: string; muscleGroup: MuscleGroup } | { kind: "rename"; id: string; name: string; alias: string };
+
 /**
- * Renames an exercise for one user. The global catalog is shared, so a catalog exercise is never edited:
- * the user gets their own copy under the new name. A custom exercise is renamed in place, keeping its history.
+ * Plans the renames of one save, without writing: `renamed` maps each exercise to the one the routine must point at,
+ * `writes` are the changes that make it so (see saveRoutine).
+ *
+ * The global catalog is shared, so a catalog exercise is never edited: the user gets their own copy under the new
+ * name. A custom exercise is renamed in place, keeping its history. If the user already has an exercise of that name,
+ * that one is used. Later renames see the effect of the earlier ones.
  */
-export async function renameExerciseForUser(userId: string, exerciseId: string, name: string) {
-  const [current] = await db
-    .select({ id: exercises.id, name: exercises.name, muscleGroup: exercises.muscleGroup, ownerUserId: exercises.ownerUserId, aliases: exercises.aliases })
+export async function planRenames(userId: string, requests: { id: string; name: string }[]) {
+  const renamed: Record<string, { id: string; name: string }> = {};
+  const writes: ExerciseWrite[] = [];
+  if (requests.length === 0) return { renamed, writes };
+
+  const available = await db
+    .select({ id: exercises.id, name: exercises.name, muscleGroup: exercises.muscleGroup, ownerUserId: exercises.ownerUserId })
     .from(exercises)
-    .where(and(eq(exercises.id, exerciseId), or(isNull(exercises.ownerUserId), eq(exercises.ownerUserId, userId))));
-  if (!current) throw new RoutineError("Exercício inválido na rotina.");
+    .where(or(eq(exercises.ownerUserId, userId), and(isNull(exercises.ownerUserId), inArray(exercises.id, requests.map((r) => r.id)))));
+  const own = new Map(available.filter((e) => e.ownerUserId !== null).map((e) => [e.id, e.name]));
 
-  const clean = name.trim().replace(/\s+/g, " ").slice(0, 80);
-  if (clean.toLowerCase() === current.name.toLowerCase()) return { id: current.id, name: current.name };
+  for (const { id, name } of requests) {
+    if (renamed[id]) continue;
+    const current = available.find((e) => e.id === id);
+    if (!current) throw new RoutineError("Exercício inválido na rotina.");
+    const clean = cleanName(name);
+    const currentName = own.get(id) ?? current.name;
+    if (clean.toLowerCase() === currentName.toLowerCase()) {
+      renamed[id] = { id, name: currentName };
+      continue;
+    }
+    const label = labelOf(clean);
+    const existing = [...own].find(([, ownName]) => ownName === label);
+    if (existing) {
+      renamed[id] = { id: existing[0], name: label };
+      continue;
+    }
+    const write: ExerciseWrite =
+      current.ownerUserId === null
+        ? { kind: "create", id: crypto.randomUUID(), name: label, alias: clean.toLowerCase(), muscleGroup: current.muscleGroup }
+        : { kind: "rename", id, name: label, alias: clean.toLowerCase() };
+    writes.push(write);
+    own.set(write.id, label);
+    renamed[id] = { id: write.id, name: label };
+  }
+  return { renamed, writes };
+}
 
-  if (current.ownerUserId === null) return ensureCustomExercise(userId, clean, current.muscleGroup);
-
-  const label = clean.charAt(0).toUpperCase() + clean.slice(1);
-  const [existing] = await db
-    .select({ id: exercises.id, name: exercises.name })
-    .from(exercises)
-    .where(and(eq(exercises.ownerUserId, userId), eq(exercises.name, label)));
-  if (existing) return existing;
-
-  const alias = clean.toLowerCase();
-  try {
-    // The alias is appended in SQL (not from the row read above), so a concurrent rename cannot drop it.
-    const [row] = await db
+function writeExercise(userId: string, write: ExerciseWrite) {
+  const { id, name, alias } = write;
+  if (write.kind === "create") return db.insert(exercises).values({ id, name, muscleGroup: write.muscleGroup, aliases: [alias], ownerUserId: userId });
+  return (
+    db
       .update(exercises)
+      // The alias is appended in SQL (not from a row read earlier), so a concurrent rename cannot drop it.
       .set({
-        name: label,
+        name,
         aliases: sql`case when ${alias} = any(${exercises.aliases}) then ${exercises.aliases} else array_append(${exercises.aliases}, ${alias}::text) end`,
       })
-      .where(eq(exercises.id, current.id))
-      .returning({ id: exercises.id, name: exercises.name });
-    return row;
-  } catch (err) {
-    // A concurrent create/rename took this name between the check above and the write (unique owner+name):
-    // the outcome is the same as finding it there.
-    if (!isUniqueViolation(err)) throw err;
-    const [taken] = await db
-      .select({ id: exercises.id, name: exercises.name })
-      .from(exercises)
-      .where(and(eq(exercises.ownerUserId, userId), eq(exercises.name, label)));
-    if (taken) return taken;
-    throw err;
+      .where(and(eq(exercises.id, id), eq(exercises.ownerUserId, userId)))
+  );
+}
+
+/** Renames one exercise right away, outside a routine save. Returns the exercise that now has the name. */
+export async function renameExerciseForUser(userId: string, exerciseId: string, name: string) {
+  for (let attempt = 0; ; attempt++) {
+    const { renamed, writes } = await planRenames(userId, [{ id: exerciseId, name }]);
+    try {
+      for (const write of writes) await writeExercise(userId, write);
+      return renamed[exerciseId];
+    } catch (err) {
+      // A concurrent create/rename took this name between the read and the write (unique owner+name): plan again, and
+      // the exercise is found there.
+      if (!isUniqueViolation(err) || attempt > 0) throw err;
+    }
   }
+}
+
+/**
+ * Same result as planRenames, already written. For a save without `baseVersion`: it is never rejected as stale, so there
+ * is no rename to hold back, and a name taken meanwhile is retried instead of failing the save.
+ */
+export async function renameNow(userId: string, requests: { id: string; name: string }[]) {
+  const renamed: Record<string, { id: string; name: string }> = {};
+  for (const { id, name } of requests) renamed[id] ??= await renameExerciseForUser(userId, id, name);
+  return { renamed, writes: [] as ExerciseWrite[] };
 }
 
 /** Custom exercise owned by the user; reuses an existing one with the same name. */
 export async function ensureCustomExercise(userId: string, name: string, muscleGroup: MuscleGroup) {
-  const clean = name.trim().replace(/\s+/g, " ").slice(0, 80);
-  const label = clean.charAt(0).toUpperCase() + clean.slice(1);
+  const clean = cleanName(name);
+  const label = labelOf(clean);
   const [row] = await db
     .insert(exercises)
     .values({ name: label, muscleGroup, aliases: [clean.toLowerCase()], ownerUserId: userId })

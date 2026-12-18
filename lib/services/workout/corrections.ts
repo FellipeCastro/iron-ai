@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { appliedUpdates, db, sessions, setEntries, type User } from "@/db/client";
 import { loadLog, recomputeTargets, type LogRow } from "./log";
 import { findOpenSession, ownSessionIds } from "./sessions";
@@ -88,8 +88,14 @@ export async function deleteSet(user: User, selector: SetSelector, sourceUpdateI
   return voided ? deletedItem(old) : null;
 }
 
+/** Null when the set is no longer valid: a correction replaced it, or another removal got there first. */
 export async function applyDelete(user: User, old: LogRow) {
-  await db.update(setEntries).set({ voidedAt: new Date() }).where(and(eq(setEntries.id, old.id), inArray(setEntries.sessionId, ownSessionIds(user.id))));
+  const voided = await db
+    .update(setEntries)
+    .set({ voidedAt: new Date() })
+    .where(and(eq(setEntries.id, old.id), isNull(setEntries.voidedAt), inArray(setEntries.sessionId, ownSessionIds(user.id))))
+    .returning({ id: setEntries.id });
+  if (voided.length === 0) return null;
   const log = await loadLog(user.id, { exerciseIds: [old.exerciseId] });
   await recomputeTargets(user.id, user.weightIncrementKg, log, [old.exerciseId]);
   return deletedItem(old);

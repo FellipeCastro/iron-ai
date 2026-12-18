@@ -10,7 +10,7 @@ import { z } from "zod";
 import { runAsUser } from "@/db";
 import { currentAppUser } from "@/lib/data/load";
 import { MAX_DURATION_MIN } from "@/lib/engine/duration";
-import { DAY_LETTERS, MAX_PLANNED_SETS, renameExerciseForUser, RoutineError, saveRoutine } from "@/lib/services/routine";
+import { DAY_LETTERS, MAX_PLANNED_SETS, planRenames, renameNow, RoutineError, saveRoutine } from "@/lib/services/routine";
 import { BillingDeletionError, deleteBilling, deleteUserData } from "@/lib/services/account";
 import { CheckoutInProgressError, createCheckoutUrl, createPortalUrl, usableCheckoutUrl } from "@/lib/services/billing";
 import { IdempotencyInProgressError, IdempotencyKeyReusedError, runOnce } from "@/lib/idempotency";
@@ -85,13 +85,14 @@ export async function saveRoutineAction(
     const parsed = RoutineInput.safeParse(input);
     const parsedOptions = SaveOptions.safeParse(options);
     if (!parsed.success || !parsedOptions.success) return fail("Treinos inválidos. Confira os treinos e tente de novo.");
-    const renamed: RenamedExercises = {};
+    let renamed: RenamedExercises = {};
     let removedCount = 0;
     let version = 0;
     try {
-      for (const e of parsed.data.flatMap((d) => d.exercises)) {
-        if (e.name && !renamed[e.id]) renamed[e.id] = await runAsUser(user.id, () => renameExerciseForUser(user.id, e.id, e.name!));
-      }
+      const requests = parsed.data.flatMap((d) => d.exercises.flatMap((e) => (e.name ? [{ id: e.id, name: e.name }] : [])));
+      const baseVersion = parsedOptions.data?.baseVersion;
+      const plan = await runAsUser(user.id, () => (baseVersion === undefined ? renameNow : planRenames)(user.id, requests));
+      renamed = plan.renamed;
       const days = parsed.data.map((d, i) => ({
         title: d.title || `Treino ${DAY_LETTERS[i]}`,
         exercises: d.exercises.map((e) => ({
@@ -104,7 +105,7 @@ export async function saveRoutineAction(
           ...(renamed[e.id] && renamed[e.id].id !== e.id ? {} : { removedPositions: e.removedPositions }),
         })),
       }));
-      const saved = await runAsUser(user.id, () => saveRoutine(user.id, days, { baseVersion: parsedOptions.data?.baseVersion }));
+      const saved = await runAsUser(user.id, () => saveRoutine(user.id, days, { baseVersion, renames: plan.writes }));
       const { removedFrom } = saved;
       version = saved.version;
       removedCount = removedFrom.length;

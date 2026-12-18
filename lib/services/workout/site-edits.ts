@@ -15,11 +15,11 @@ export async function editSetById(user: User, setId: string, change: { weight: n
   return old ? applyCorrection(user, old, change) : null;
 }
 
-/** Removes one set. A session left without sets is dropped, since the site has nothing to show for it. */
+/** Removes one set. Null when the set is not theirs or was corrected/removed meanwhile. A session left without sets is dropped, since the site has nothing to show for it. */
 export async function deleteSetById(user: User, setId: string) {
   const old = await findSetById(user.id, setId);
   if (!old) return null;
-  await applyDelete(user, old);
+  if (!(await applyDelete(user, old))) return null;
   return { sessionEmpty: await dropSessionIfEmpty(user.id, old.sessionId) };
 }
 
