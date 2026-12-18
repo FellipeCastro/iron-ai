@@ -3,6 +3,7 @@ import * as Sentry from "@sentry/node";
 import { concurrencyLimit, task } from "@trigger.dev/sdk";
 import { and, eq, isNull } from "drizzle-orm";
 import { db, stripeEvents, type StripeEventWork } from "@/db/client";
+import { ACCESS_STATUSES } from "@/lib/services/access";
 import { stripe } from "@/lib/stripe-client";
 import {
   cancelCustomerSubscriptions,
@@ -54,7 +55,16 @@ async function apply(eventId: string, type: string, work: StripeEventWork, creat
   switch (work.kind) {
     case "subscription": {
       const customer = await syncSubscription(work.subscriptionId);
-      if (!customer) return;
+      if (!customer) {
+        // Someone may be paying without an account (it was deleted while the Checkout was open): only a person can
+        // decide the refund. Subscriptions that already ended are the normal echo of an account deletion.
+        const sub = await stripe().subscriptions.retrieve(work.subscriptionId);
+        if (ACCESS_STATUSES.includes(sub.status)) {
+          const owner = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
+          await alert("Stripe subscription without an account", eventId, type, { customer_id: owner, subscription_id: sub.id });
+        }
+        return;
+      }
       // Two live subscriptions = the user is billed twice: cancel and refund the newer one, and tell the owner.
       await cancelDuplicateSubscriptions(customer, eventId);
       // The alert is built from the saved cleanups this event owns, not from what this attempt cancelled: a retry

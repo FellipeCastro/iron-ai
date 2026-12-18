@@ -10,6 +10,7 @@ import { ACCESS_STATUSES, userHasAccess } from "@/lib/services/access";
 import { acquireCheckoutSlot, advanceGeneration, CheckoutInProgressError, releaseCheckoutSlot, type CheckoutSlot } from "@/lib/services/checkout-slot";
 import { priceId, stripe, type Plan } from "@/lib/stripe";
 import { listAll } from "@/lib/stripe-client";
+import { deleteStripeCustomerById } from "@/lib/stripe-customer";
 import { syncSubscription } from "@/lib/subscription-sync";
 
 // The sync itself lives in lib/subscription-sync.ts so the Trigger.dev worker can run it too.
@@ -34,7 +35,10 @@ async function ensureCustomer(user: User) {
     .returning({ id: users.stripeCustomerId });
   if (saved?.id) return saved.id;
   const current = await db.query.users.findFirst({ where: eq(users.id, user.id), columns: { stripeCustomerId: true } });
-  return current?.stripeCustomerId ?? customer.id;
+  if (current?.stripeCustomerId) return current.stripeCustomerId;
+  // The account was deleted in another tab: nobody would own this customer, or what it paid.
+  await deleteStripeCustomerById(customer.id);
+  throw new Error("The account was deleted while its checkout was being opened");
 }
 
 /**

@@ -36,6 +36,7 @@ export const sentryOptions = {
 const ALLOWED_EXTRA = new Set([
   "event_id",
   "customer_id",
+  "subscription_id",
   "charge_id",
   "dispute_id",
   "warning_id",
