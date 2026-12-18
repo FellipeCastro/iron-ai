@@ -1,6 +1,6 @@
 import { logger } from "@sentry/core";
 import { and, eq, isNotNull, isNull, ne, notInArray, sql } from "drizzle-orm";
-import { db, duplicateCleanups, subscriptions, users } from "@/db/client";
+import { db, duplicateCleanups, stripeEvents, subscriptions, users } from "@/db/client";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { ACCESS_STATUSES } from "@/lib/services/access";
 import { listAll, stripe } from "@/lib/stripe-client";
@@ -132,18 +132,30 @@ function findSavedRow(subscriptionId: string) {
  *
  * `operationId` names the business operation that asked for it (the Stripe event id). Each cancel carries an
  * idempotency key built from it, so a retry of the same operation gets Stripe's saved answer instead of cancelling
- * again (or failing on an already-cancelled subscription).
+ * again (or failing on an already-cancelled subscription). The list itself is saved on the event before the first
+ * cancel, so a retry finishes (and counts) the same subscriptions.
  *
- * `createdBefore` spares subscriptions bought after the event, when it is processed late.
+ * `existingAt` spares subscriptions bought after the event, when it is processed late.
  */
-export async function cancelCustomerSubscriptions(customerId: string, operationId: string, createdBefore?: Date) {
+export async function cancelCustomerSubscriptions(customerId: string, operationId: string, existingAt?: Date) {
   const all = await listAll((page) => stripe().subscriptions.list({ customer: customerId, ...page }));
-  const live = all.filter((s) => ACCESS_STATUSES.includes(s.status) && (!createdBefore || s.created * 1000 < createdBefore.getTime()));
-  for (const sub of live) {
-    await stripe().subscriptions.cancel(sub.id, {}, { idempotencyKey: `risk-cancel-${operationId}-${sub.id}` });
-    await syncSubscription(sub.id);
+  const live = all.filter((s) => ACCESS_STATUSES.includes(s.status) && (!existingAt || s.created * 1000 <= existingAt.getTime()));
+  const targets = await saveCancelTargets(operationId, live.map((s) => s.id));
+  for (const id of targets) {
+    await cancelNow(id, `risk-cancel-${operationId}-${id}`);
+    await syncSubscription(id);
   }
-  return live.length;
+  return targets.length;
+}
+
+/** Saves what the event cancels, once. Returns the saved list: the first attempt's, whatever `ids` a retry found. */
+async function saveCancelTargets(eventId: string, ids: string[]) {
+  await db
+    .update(stripeEvents)
+    .set({ cancelTargets: ids })
+    .where(and(eq(stripeEvents.eventId, eventId), isNull(stripeEvents.cancelTargets)));
+  const saved = await db.query.stripeEvents.findFirst({ where: eq(stripeEvents.eventId, eventId), columns: { cancelTargets: true } });
+  return saved?.cancelTargets ?? ids;
 }
 
 /**

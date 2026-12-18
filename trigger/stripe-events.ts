@@ -14,10 +14,6 @@ import {
 } from "@/lib/subscription-sync";
 import { log } from "./log";
 
-// A dispute or refund event finished late (trigger/stripe-recovery.ts) must not cancel a subscription the customer bought
-// after it. The margin covers a normal run's retries and clock differences with Stripe.
-const REPLACEMENT_MARGIN_MS = 10 * 60_000;
-
 /**
  * The event body only says WHICH object changed (`work`): the task reads that object's current state back from Stripe,
  * so retries and out-of-order deliveries cannot apply a stale snapshot.
@@ -40,7 +36,7 @@ export const processStripeEvent = task({
       return { skipped: true };
     }
 
-    await apply(eventId, type, work, claim && new Date(claim.receivedAt.getTime() + REPLACEMENT_MARGIN_MS));
+    await apply(eventId, type, work, cutoffOf(work, claim?.receivedAt));
 
     await db.update(stripeEvents).set({ processedAt: new Date() }).where(eq(stripeEvents.eventId, eventId));
     return { skipped: false };
@@ -51,7 +47,16 @@ export const processStripeEvent = task({
   },
 });
 
-async function apply(eventId: string, type: string, work: StripeEventWork, createdBefore?: Date) {
+/**
+ * A dispute or refund only cancels the subscriptions that existed when it happened, however late it is delivered or
+ * finished (trigger/stripe-recovery.ts): one bought after it stays. Stripe's own time decides, the same clock as the
+ * subscriptions'. Rows saved without it use the time the webhook received the event.
+ */
+function cutoffOf(work: StripeEventWork, receivedAt?: Date) {
+  return "occurredAt" in work && work.occurredAt ? new Date(work.occurredAt * 1000) : receivedAt;
+}
+
+async function apply(eventId: string, type: string, work: StripeEventWork, existingAt?: Date) {
   switch (work.kind) {
     case "subscription": {
       const customer = await syncSubscription(work.subscriptionId);
@@ -83,7 +88,7 @@ async function apply(eventId: string, type: string, work: StripeEventWork, creat
     case "dispute": {
       const charge = await stripe().charges.retrieve(work.chargeId);
       const customer = customerOf(charge);
-      const cancelled = await cancelAfterRisk(customer, eventId, createdBefore);
+      const cancelled = await cancelAfterRisk(customer, eventId, existingAt);
       await alert("Stripe dispute opened", eventId, type, {
         customer_id: customer,
         charge_id: work.chargeId,
@@ -105,7 +110,7 @@ async function apply(eventId: string, type: string, work: StripeEventWork, creat
       // refunds: cancelling everything would also end the subscription the user kept.
       if (await refundedForDuplicate(charge.id)) return;
       const customer = customerOf(charge);
-      const cancelled = await cancelAfterRisk(customer, eventId, createdBefore);
+      const cancelled = await cancelAfterRisk(customer, eventId, existingAt);
       await alert("Stripe charge fully refunded", eventId, type, { customer_id: customer, charge_id: charge.id, cancelled });
       return;
     }
@@ -120,8 +125,8 @@ function customerOf(charge: { customer: string | { id: string } | null }) {
   return typeof charge.customer === "string" ? charge.customer : charge.customer?.id;
 }
 
-async function cancelAfterRisk(customer: string | undefined, eventId: string, createdBefore?: Date) {
-  return customer ? cancelCustomerSubscriptions(customer, eventId, createdBefore) : 0;
+async function cancelAfterRisk(customer: string | undefined, eventId: string, existingAt?: Date) {
+  return customer ? cancelCustomerSubscriptions(customer, eventId, existingAt) : 0;
 }
 
 /**

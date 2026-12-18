@@ -114,12 +114,13 @@ export const subscriptions = pgTable("subscriptions", {
 
 /**
  * The work a Stripe event asks for, reduced to ids by the webhook (app/api/webhooks/stripe/route.ts). Ids and enum
- * values only, no personal data.
+ * values only, no personal data. `occurredAt`: when Stripe created the event (Unix seconds); absent on rows saved before
+ * it existed.
  */
 export type StripeEventWork =
   | { kind: "subscription"; subscriptionId: string }
-  | { kind: "dispute"; chargeId: string; disputeId: string; reason: string; amount: number }
-  | { kind: "refund"; chargeId: string; fullAtEvent: boolean }
+  | { kind: "dispute"; chargeId: string; disputeId: string; reason: string; amount: number; occurredAt?: number }
+  | { kind: "refund"; chargeId: string; fullAtEvent: boolean; occurredAt?: number }
   | { kind: "fraud_warning"; warningId: string; fraudType: string; actionable: boolean };
 
 export const stripeEvents = pgTable("stripe_events", {
@@ -132,6 +133,9 @@ export const stripeEvents = pgTable("stripe_events", {
   // Set once Sentry has acknowledged the owner alert for this event (null = not delivered yet). The worker retries an
   // event until `processedAt` is saved, so this durable mark (not the retry) decides whether the alert still has to go out.
   alertedAt: timestamp("alerted_at", { withTimezone: true }),
+  // Subscriptions a dispute or full refund cancels, saved BEFORE the first cancel: a cancelled one leaves Stripe's live
+  // list, so a retry could not tell it still has to be synced and counted in the alert.
+  cancelTargets: text("cancel_targets").array(),
 }).enableRLS();
 
 // Client-supplied idempotency keys (UUID v4) for operations that open a payment (lib/idempotency.ts). The key is

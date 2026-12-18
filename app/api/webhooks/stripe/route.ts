@@ -32,7 +32,8 @@ export async function POST(req: NextRequest) {
 
   const [claimed] = await db
     .insert(stripeEvents)
-    .values({ eventId: event.id, type: event.type, work })
+    // Same clock as the rest of the app, not the database's: see cutoffOf in trigger/stripe-events.ts.
+    .values({ eventId: event.id, type: event.type, work, receivedAt: new Date() })
     .onConflictDoNothing({ target: stripeEvents.eventId })
     .returning({ eventId: stripeEvents.eventId });
   if (!claimed) {
@@ -84,10 +85,10 @@ function workOf(event: Stripe.Event): StripeEventWork | null {
     case "charge.dispute.created": {
       const dispute = event.data.object;
       const chargeId = typeof dispute.charge === "string" ? dispute.charge : dispute.charge.id;
-      return { kind: "dispute", chargeId, disputeId: dispute.id, reason: dispute.reason, amount: dispute.amount };
+      return { kind: "dispute", chargeId, disputeId: dispute.id, reason: dispute.reason, amount: dispute.amount, occurredAt: event.created };
     }
     case "charge.refunded":
-      return { kind: "refund", chargeId: event.data.object.id, fullAtEvent: event.data.object.refunded };
+      return { kind: "refund", chargeId: event.data.object.id, fullAtEvent: event.data.object.refunded, occurredAt: event.created };
     case "radar.early_fraud_warning.created": {
       const warning = event.data.object;
       return { kind: "fraud_warning", warningId: warning.id, fraudType: warning.fraud_type, actionable: warning.actionable };
