@@ -1,3 +1,4 @@
+import { runAsBot } from "@/db/client";
 import { loadCtx, parserContext, pool, saveState } from "@/lib/bot/context";
 import { handleCallback } from "@/lib/bot/callbacks";
 import { handleCommand } from "@/lib/bot/commands";
@@ -16,7 +17,7 @@ import { loadRoutine } from "@/lib/services/routine";
 import { claimMessage, findMessage, finishMessage, setMessageRawText, setMessageUser } from "@/lib/services/messages";
 import { consumeLinkToken, findByChat } from "@/lib/services/users";
 import { updateAlreadyLogged } from "@/lib/services/workout";
-import { answerCallbackQuery, clearKeyboard, sendMessage, sendTyping, type TgUpdate } from "@/lib/telegram/client";
+import { answerCallbackQuery, clearKeyboard, sendMessage, sendTyping, type TgCallbackQuery, type TgUpdate, type TgVoice } from "@/lib/telegram/client";
 import * as render from "@/lib/telegram/render";
 import { tappedButton } from "@/lib/telegram/state";
 
@@ -53,7 +54,15 @@ export type HandleResult = {
   outputTokens?: number;
 };
 
-/** Entry point used by the trigger task. Idempotent per `update_id` (see the `messages` row guard). */
+type Finish = (status: Status, parsedJson?: unknown, replies?: Out[]) => Promise<unknown>;
+/** One update of a linked user with access. */
+type Turn = { updateId: number; chatId: number; link: NonNullable<Awaited<ReturnType<typeof findByChat>>>; finish: Finish };
+
+/**
+ * Entry point used by the trigger task. Idempotent per `update_id` (see the `messages` row guard).
+ * Who the chat belongs to, access and linking are decided here, as the server; from there on the update is handled as
+ * that user, under RLS (runAsBot).
+ */
 export async function handleUpdate(update: TgUpdate, opts: HandleOptions): Promise<HandleResult> {
   const message = update.message ?? update.edited_message;
   const callback = update.callback_query;
@@ -63,12 +72,7 @@ export async function handleUpdate(update: TgUpdate, opts: HandleOptions): Promi
   if (update.edited_message) return { status: "ignored" };
 
   const link = await findByChat(chat.id);
-  const finish = (status: Status, parsedJson?: unknown, replies?: Out[]) => finishMessage(update.update_id, status, parsedJson, replies);
-  // The replies are saved with the final status, so a run that fails while sending them is retried from delivery.
-  const finishAndDeliver = async (userId: string, outs: Out[], status: Status = "processed", parsedJson?: unknown) => {
-    await finish(status, parsedJson, outs);
-    await deliver(update.update_id, userId, chat.id, outs);
-  };
+  const finish: Finish = (status, parsedJson, replies) => finishMessage(update.update_id, status, parsedJson, replies);
   const claimed = await claimMessage({ updateId: update.update_id, userId: link?.userId ?? null, rawText: message?.text ?? callback?.data ?? null });
   if (!claimed) {
     const existing = await findMessage(update.update_id);
@@ -101,22 +105,10 @@ export async function handleUpdate(update: TgUpdate, opts: HandleOptions): Promi
       await sendMessage(chat.id, render.subscriptionRequired());
       return { status: "ignored", kind: "callback", userId: link.userId };
     }
-    const ctx = await loadCtx(update.update_id, chat.id, link.user, link.chatState);
-    // Read before handling: the tap clears (or replaces) the step it answers.
-    const tapped = tappedButton(ctx.state.pending, callback.data);
-    const messageId = callback.message?.message_id;
-    const outs = await handleCallback(ctx, callback.data);
-    // The question stays in the chat with the chosen option under it; the reply comes as a new message.
-    const replies: Out[] = tapped && messageId ? [{ text: render.answeredPrompt(tapped.prompt, tapped.label), edit: messageId }, ...outs] : outs;
-    await finish("processed", undefined, replies);
-    await answerCallbackQuery(callback.id).catch(() => undefined);
-    // An expired or unrecognized keyboard (or one saved before questions were kept) just loses its buttons.
-    if (!tapped && messageId) await clearKeyboard(chat.id, messageId).catch(() => undefined);
-    await deliver(update.update_id, ctx.user.id, chat.id, replies);
-    return { status: "processed", kind: "callback", userId: link.userId };
+    return runAsBot(link.userId, () => handleTap({ updateId: update.update_id, chatId: chat.id, link, finish }, callback));
   }
 
-  let text = message?.text?.trim();
+  const text = message?.text?.trim();
   const voice = message?.voice ?? message?.audio;
   if (!text && !voice) {
     await finish("ignored");
@@ -134,7 +126,7 @@ export async function handleUpdate(update: TgUpdate, opts: HandleOptions): Promi
       return { status: "processed", kind: "link", linkError: result.reason };
     }
     await setMessageUser(update.update_id, result.userId);
-    await sendMessage(chat.id, render.linked(Boolean(await loadRoutine(result.userId))));
+    await sendMessage(chat.id, render.linked(Boolean(await runAsBot(result.userId, () => loadRoutine(result.userId)))));
     return { status: "processed", kind: "link", userId: result.userId };
   }
 
@@ -151,35 +143,69 @@ export async function handleUpdate(update: TgUpdate, opts: HandleOptions): Promi
     return { status: "ignored", kind: "message", userId: link.userId };
   }
 
+  return runAsBot(link.userId, () => handleMessage({ updateId: update.update_id, chatId: chat.id, link, finish }, text, voice, opts));
+}
+
+/** A tap on an inline-keyboard button. */
+async function handleTap({ updateId, chatId, link, finish }: Turn, callback: TgCallbackQuery): Promise<HandleResult> {
+  const ctx = await loadCtx(updateId, chatId, link.user, link.chatState);
+  // Read before handling: the tap clears (or replaces) the step it answers.
+  const tapped = tappedButton(ctx.state.pending, callback.data);
+  const messageId = callback.message?.message_id;
+  const outs = await handleCallback(ctx, callback.data);
+  // The question stays in the chat with the chosen option under it; the reply comes as a new message.
+  const replies: Out[] = tapped && messageId ? [{ text: render.answeredPrompt(tapped.prompt, tapped.label), edit: messageId }, ...outs] : outs;
+  await finish("processed", undefined, replies);
+  await answerCallbackQuery(callback.id).catch(() => undefined);
+  // An expired or unrecognized keyboard (or one saved before questions were kept) just loses its buttons.
+  if (!tapped && messageId) await clearKeyboard(chatId, messageId).catch(() => undefined);
+  await deliver(updateId, ctx.user.id, chatId, replies);
+  return { status: "processed", kind: "callback", userId: link.userId };
+}
+
+/** A typed message or a voice note: transcribed, parsed into an Intent and applied. */
+async function handleMessage(
+  { updateId, chatId, link, finish }: Turn,
+  typed: string | undefined,
+  voice: TgVoice | undefined,
+  opts: HandleOptions,
+): Promise<HandleResult> {
+  // The replies are saved with the final status, so a run that fails while sending them is retried from delivery.
+  const finishAndDeliver = async (userId: string, outs: Out[], status: Status = "processed", parsedJson?: unknown) => {
+    await finish(status, parsedJson, outs);
+    await deliver(updateId, userId, chatId, outs);
+  };
+  let text = typed;
+
   // Voice notes are transcribed only now, after linking and access checks, so no one else costs a model call.
   if (!text && voice) {
     if (voiceTooLong(voice)) {
       await finish("ignored");
-      await sendMessage(chat.id, render.audioTooLong(MAX_VOICE_SECONDS));
+      await sendMessage(chatId, render.audioTooLong(MAX_VOICE_SECONDS));
       return { status: "ignored", kind: "message", userId: link.userId };
     }
-    await sendTyping(chat.id);
+    await sendTyping(chatId);
     try {
       text = await transcribeVoice(voice, link.userId);
     } catch (err) {
-      return failedModelCall(err, "Transcription failed on last attempt", { userId: link.userId, chatId: chat.id, opts, finish });
+      return failedModelCall(err, "Transcription failed on last attempt", { userId: link.userId, chatId, opts, finish });
     }
     if (!text) {
       await finish("clarify");
-      await sendMessage(chat.id, render.audioUnclear());
+      await sendMessage(chatId, render.audioUnclear());
       return { status: "clarify", kind: "message", userId: link.userId };
     }
-    await setMessageRawText(update.update_id, text);
+    await setMessageRawText(updateId, text);
   }
   // Suspect (probably unreachable: text-less, voice-less updates return above): this exits without finish(), so the
   // `messages` row would stay "received".
   if (!text) return { status: "ignored", kind: "message", userId: link.userId };
 
-  const ctx = await loadCtx(update.update_id, chat.id, link.user, link.chatState);
+  const ctx = await loadCtx(updateId, chatId, link.user, link.chatState);
 
   // A durable marker means an earlier run already wrote this update's sets: skip parsing (no model call, no
   // second log) and let updateAlreadyLogged finish any target rebuild that run did not complete.
-  if (await updateAlreadyLogged(update.update_id, link.userId)) {
+  if (await updateAlreadyLogged(updateId, link.userId)) {
     await finishAndDeliver(ctx.user.id, [{ text: render.alreadyLogged() }]);
     return { status: "processed", kind: "message", userId: link.userId };
   }
@@ -202,7 +228,7 @@ export async function handleUpdate(update: TgUpdate, opts: HandleOptions): Promi
     return { status: "processed", kind: "command", userId: link.userId, command: text.match(/^\/(\w+)/)?.[1]?.toLowerCase() };
   }
 
-  await sendTyping(chat.id);
+  await sendTyping(chatId);
   const mode = fastPathMode();
   // Shortcut for plain messages ("supino 3x10 20kg", "terminei"): no model call, so it also keeps working
   // when a budget is spent. In shadow mode it only observes: the model still answers.
@@ -218,7 +244,7 @@ export async function handleUpdate(update: TgUpdate, opts: HandleOptions): Promi
       parserCtx = await parserContext(ctx);
       parsed = await parseMessage(text, parserCtx, link.userId);
     } catch (err) {
-      return failedModelCall(err, "Parser failed on last attempt", { userId: link.userId, chatId: chat.id, opts, finish });
+      return failedModelCall(err, "Parser failed on last attempt", { userId: link.userId, chatId, opts, finish });
     }
     if (fast) {
       fastPath = sameIntent(fast, parsed.parsed, await pool(ctx)) ? "agree" : "disagree";

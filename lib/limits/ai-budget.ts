@@ -1,10 +1,11 @@
 import { and, eq, isNull, lt, sql } from "drizzle-orm";
-import { aiReservations, aiUsage, aiUsageUser, db } from "@/db/client";
+import { aiReservations, aiUsage, aiUsageUser, serviceDb } from "@/db/client";
 import { aiCostUsd, type TokenUsage } from "@/lib/ai/pricing";
 import { numberEnv } from "@/lib/env";
 
 // OpenAI spend guards: a per-user daily ceiling, a global daily ceiling and a separate small ceiling for the
-// (expensive) fallback model.
+// (expensive) fallback model. The spend tables belong to the server: they always go through serviceDb, also when the
+// call comes from inside runAsBot, whose role cannot touch them.
 
 export const dailyBudgetUsd = () => numberEnv("OPENAI_DAILY_BUDGET_USD", 5);
 /** Per user and UTC day. A typical user spends ~US$ 0.02/day; 60 messages cost ~US$ 0.12. */
@@ -54,15 +55,15 @@ const rowsOf = (res: unknown) => (Array.isArray(res) ? res : (res as { rows: unk
  */
 export async function reserveAiBudget(userId: string, usd: number): Promise<AiReservation> {
   const date = utcDate();
-  const [, , res] = await db.batch([
+  const [, , res] = await serviceDb.batch([
     // Today's rows must exist before the reservation locks them (a row inserted inside the CTE is not visible to
     // its sibling statements). Zero-cost rows change nothing.
-    db.insert(aiUsage).values({ date }).onConflictDoNothing({ target: aiUsage.date }),
-    db.insert(aiUsageUser).values({ userId, date }).onConflictDoNothing({ target: [aiUsageUser.userId, aiUsageUser.date] }),
+    serviceDb.insert(aiUsage).values({ date }).onConflictDoNothing({ target: aiUsage.date }),
+    serviceDb.insert(aiUsageUser).values({ userId, date }).onConflictDoNothing({ target: [aiUsageUser.userId, aiUsageUser.date] }),
     // One statement: both rows are locked (global first, then user, the same order as releaseAiBudget), the
     // ceilings are checked against the locked, current values, and the two holds and the reservation row are
     // written only when both fit. Concurrent reservations wait on the locks and see each other's holds.
-    db.execute(sql`
+    serviceDb.execute(sql`
       with g as (
         select cost_usd from ai_usage where date = ${date}::date for update
       ), u as (
@@ -95,7 +96,7 @@ export async function reserveAiBudget(userId: string, usd: number): Promise<AiRe
 export async function reserveFallback(reservation: AiReservation, usd: number) {
   // One statement: the ceiling hold and its record on the reservation row commit together, so a release always
   // gives back exactly what was held.
-  const res = await db.execute(sql`
+  const res = await serviceDb.execute(sql`
     with held as (
       update ai_usage set fallback_cost_usd = fallback_cost_usd + ${usd}
       where date = ${reservation.date}::date and fallback_cost_usd < ${fallbackDailyBudgetUsd()}
@@ -118,7 +119,7 @@ export async function reserveFallback(reservation: AiReservation, usd: number) {
  * closed and subtracts nothing. Do not call it after recordAiUsage (which closes the row itself).
  */
 export async function releaseAiBudget(reservation: Pick<AiReservation, "id">) {
-  const res = await db.execute(sql`
+  const res = await serviceDb.execute(sql`
     with claim as (
       update ai_reservations set closed_at = now()
       where id = ${reservation.id}::uuid and closed_at is null
@@ -141,7 +142,7 @@ export async function releaseAiBudget(reservation: Pick<AiReservation, "id">) {
  * `olderThanMs`, long past any OpenAI timeout. Safe to run concurrently and repeatedly.
  */
 export async function releaseStaleReservations(olderThanMs = 30 * 60_000, limit = 200) {
-  const stale = await db
+  const stale = await serviceDb
     .select({ id: aiReservations.id })
     .from(aiReservations)
     .where(and(isNull(aiReservations.closedAt), lt(aiReservations.createdAt, new Date(Date.now() - olderThanMs))))
@@ -175,7 +176,7 @@ export async function recordAiUsage(userId: string, model: string, usage: TokenU
   let held = 0;
   let heldFallback = 0;
   if (reservation) {
-    const [claimed] = await db
+    const [claimed] = await serviceDb
       .update(aiReservations)
       .set({ closedAt: new Date() })
       .where(and(eq(aiReservations.id, reservation.id), isNull(aiReservations.closedAt)))
@@ -183,7 +184,7 @@ export async function recordAiUsage(userId: string, model: string, usage: TokenU
     held = claimed?.usd ?? 0;
     heldFallback = claimed?.fallbackUsd ?? 0;
   }
-  const [row] = await db
+  const [row] = await serviceDb
     .insert(aiUsage)
     .values({
       date,
@@ -207,7 +208,7 @@ export async function recordAiUsage(userId: string, model: string, usage: TokenU
     })
     .returning();
 
-  await db
+  await serviceDb
     .insert(aiUsageUser)
     .values({ userId, date, requests: 1, costUsd: cost })
     .onConflictDoUpdate({
@@ -217,7 +218,7 @@ export async function recordAiUsage(userId: string, model: string, usage: TokenU
 
   if (row.costUsd < dailyBudgetUsd() * ALERT_SHARE || row.alertedAt) return false;
   // Only one caller wins the update, so the alert fires once per day.
-  const claimed = await db
+  const claimed = await serviceDb
     .update(aiUsage)
     .set({ alertedAt: new Date() })
     .where(sql`${aiUsage.date} = ${date} and ${aiUsage.alertedAt} is null`)

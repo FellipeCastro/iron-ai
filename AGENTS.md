@@ -23,7 +23,7 @@ Valem para toda mudança, mesmo pequena e mesmo que o pedido não os cite. Se um
 - Nada que vem do navegador, do Telegram ou da LLM é confiável. Valide com Zod no servidor; validação no front é só conveniência.
 - Preço, plano, acesso, limites e dono do registro são decididos no servidor. O cliente manda a intenção (`monthly`), nunca o valor, o price ID ou o `userId`.
 - Toda Server Action é acessível por POST direto: ela mesma identifica o usuário (`currentAppUser`) e, se mexe em treino, confere a assinatura (`subscriber()` em `app/(app)/actions.ts`).
-- Todo id recebido é conferido contra o dono na própria consulta (`where id = ... and user_id = ...`). No site, use `runAsUser` (RLS). Bot, crons, webhooks e cobrança usam a role dona, que ignora o RLS: ali o filtro por usuário é a única barreira.
+- Todo id recebido é conferido contra o dono na própria consulta (`where id = ... and user_id = ...`). No site, use `runAsUser` (RLS). No bot e nas tasks de um usuário só, use `runAsBot` (RLS, role `app_bot`), com o id vindo do vínculo do chat ou do registro, nunca da mensagem. Crons que leem vários usuários, webhooks, cobrança, a tabela `messages` e o orçamento de IA usam a role dona (`serviceDb`), que ignora o RLS: ali o filtro por usuário é a única barreira. Se o bot precisar gravar numa tabela nova, dê o acesso à `app_bot` (modelo: `0033` e `21-bot-rls`), não à `app_runtime`.
 - Tabela nova nasce com RLS ligado e policies restritas, cobertas em `09-rls` e `11-rls-policies`. Nunca `USING (true)`.
 - Segredo nunca vai em `NEXT_PUBLIC_*` nem em componente cliente. Erro desconhecido vira texto genérico na tela e vai para o Sentry; não devolva `err.message`.
 

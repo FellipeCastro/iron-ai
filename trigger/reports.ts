@@ -1,6 +1,6 @@
 import { schedules } from "@trigger.dev/sdk";
 import { and, eq, inArray, or } from "drizzle-orm";
-import { db, reportLog, subscriptions, telegramLinks, users } from "@/db/client";
+import { db, reportLog, runAsBot, subscriptions, telegramLinks, users } from "@/db/client";
 import { dueReports, periodsFor, retryReports } from "@/lib/engine/periods";
 import { localTime } from "@/lib/engine/reminders";
 import { ACCESS_STATUSES } from "@/lib/services/access";
@@ -42,7 +42,7 @@ export const reports = schedules.task({
         if (claimed.length === 0) continue;
 
         try {
-          const text = await periodReportText(user, kind, date);
+          const text = await runAsBot(user.id, () => periodReportText(user, kind, date));
           if (!text) {
             skipped++; // no training in the period: keep the row so later runs don't recompute
             continue;

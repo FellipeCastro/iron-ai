@@ -1,6 +1,6 @@
 import { idempotencyKeys, schedules } from "@trigger.dev/sdk";
 import { and, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
-import { db, reminderLog, sessions, subscriptions, telegramLinks, users } from "@/db/client";
+import { db, reminderLog, runAsBot, sessions, subscriptions, telegramLinks, users } from "@/db/client";
 import { isReminderDue, localTime } from "@/lib/engine/reminders";
 import { INACTIVITY_MINUTES } from "@/lib/engine/session";
 import { ACCESS_STATUSES } from "@/lib/services/access";
@@ -94,10 +94,12 @@ async function sendReminders(now: Date) {
     // Already training, or trained earlier today: no reminder.
     // Local midnight (timezone offsets are whole minutes, so seconds match UTC).
     const dayStart = new Date(now.getTime() - local.minutes * 60_000 - (now.getTime() % 60_000));
-    const [open, today] = await Promise.all([
-      findOpenSession(user.id),
-      db.query.sessions.findFirst({ where: and(eq(sessions.userId, user.id), gte(sessions.startedAt, dayStart)) }),
-    ]);
+    const [open, today] = await runAsBot(user.id, () =>
+      Promise.all([
+        findOpenSession(user.id),
+        db.query.sessions.findFirst({ where: and(eq(sessions.userId, user.id), gte(sessions.startedAt, dayStart)) }),
+      ]),
+    );
     if (open || today) continue;
 
     // Claim the (user, date) slot first; only the run that inserts the row sends.
@@ -105,8 +107,8 @@ async function sendReminders(now: Date) {
     if (claimed.length === 0) continue;
 
     try {
-      const routine = await loadRoutine(user.id);
-      await sendMessage(chatId, render.reminder(await planView(user.id, await nextRoutineDay(user.id, routine))));
+      const plan = await runAsBot(user.id, async () => planView(user.id, await nextRoutineDay(user.id, await loadRoutine(user.id))));
+      await sendMessage(chatId, render.reminder(plan));
       sent++;
     } catch (err) {
       if (err instanceof TelegramError && err.isBlocked) {
