@@ -74,8 +74,16 @@ export async function loadDay(dayId: string) {
  */
 export type RoutineInput = { title: string; exercises: { exerciseId: string; plannedSets: number; removedPositions?: number[] }[] }[];
 
+/** A routine rule was broken. The message is written for the user; any other error's is not and must not be shown. */
+export class RoutineError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RoutineError";
+  }
+}
+
 /** The routine changed since the version the save was edited from (or the same edit was already saved). */
-export class StaleRoutineError extends Error {
+export class StaleRoutineError extends RoutineError {
   constructor() {
     super("Seus treinos mudaram desde que você abriu a página. Recarregue para ver a versão atual.");
     this.name = "StaleRoutineError";
@@ -92,7 +100,7 @@ export class StaleRoutineError extends Error {
  * save goes on top of the latest version.
  */
 export async function saveRoutine(userId: string, days: RoutineInput, opts: { baseVersion?: number } = {}) {
-  if (days.length === 0 || days.length > DAY_LETTERS.length) throw new Error("A rotina precisa ter de 1 a 5 treinos.");
+  if (days.length === 0 || days.length > DAY_LETTERS.length) throw new RoutineError("A rotina precisa ter de 1 a 5 treinos.");
 
   const ids = [...new Set(days.flatMap((d) => d.exercises.map((e) => e.exerciseId)))];
   if (ids.length) {
@@ -100,7 +108,7 @@ export async function saveRoutine(userId: string, days: RoutineInput, opts: { ba
       .select({ id: exercises.id })
       .from(exercises)
       .where(and(inArray(exercises.id, ids), or(isNull(exercises.ownerUserId), eq(exercises.ownerUserId, userId))));
-    if (allowed.length !== ids.length) throw new Error("Exercício inválido na rotina.");
+    if (allowed.length !== ids.length) throw new RoutineError("Exercício inválido na rotina.");
   }
 
   const [last] = await db
@@ -173,7 +181,7 @@ export async function renameExerciseForUser(userId: string, exerciseId: string, 
     .select({ id: exercises.id, name: exercises.name, muscleGroup: exercises.muscleGroup, ownerUserId: exercises.ownerUserId, aliases: exercises.aliases })
     .from(exercises)
     .where(and(eq(exercises.id, exerciseId), or(isNull(exercises.ownerUserId), eq(exercises.ownerUserId, userId))));
-  if (!current) throw new Error("Exercício inválido na rotina.");
+  if (!current) throw new RoutineError("Exercício inválido na rotina.");
 
   const clean = name.trim().replace(/\s+/g, " ").slice(0, 80);
   if (clean.toLowerCase() === current.name.toLowerCase()) return { id: current.id, name: current.name };

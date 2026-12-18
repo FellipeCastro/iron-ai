@@ -10,7 +10,7 @@ import { z } from "zod";
 import { runAsUser } from "@/db";
 import { currentAppUser } from "@/lib/data/load";
 import { MAX_DURATION_MIN } from "@/lib/engine/duration";
-import { DAY_LETTERS, MAX_PLANNED_SETS, renameExerciseForUser, saveRoutine } from "@/lib/services/routine";
+import { DAY_LETTERS, MAX_PLANNED_SETS, renameExerciseForUser, RoutineError, saveRoutine } from "@/lib/services/routine";
 import { BillingDeletionError, deleteBilling, deleteUserData } from "@/lib/services/account";
 import { CheckoutInProgressError, createCheckoutUrl, createPortalUrl, usableCheckoutUrl } from "@/lib/services/billing";
 import { IdempotencyInProgressError, IdempotencyKeyReusedError, runOnce } from "@/lib/idempotency";
@@ -119,8 +119,13 @@ export async function saveRoutineAction(
         ).catch((enqueueErr) => Sentry.captureException(enqueueErr, { tags: { action: "rebuild_targets_enqueue" } }));
       }
     } catch (err) {
-      Sentry.logger.warn("Routine save rejected", { user_id: user.id, error_type: err instanceof Error ? err.name : typeof err });
-      return fail(err instanceof Error ? err.message : "Não foi possível salvar os treinos.");
+      if (!(err instanceof RoutineError)) {
+        // Not a rule: a database error carries the SQL and its parameters in the message, so it never reaches the user.
+        Sentry.captureException(err, { tags: { action: "save_routine" } });
+        return fail("Não foi possível salvar os treinos. Tente de novo.");
+      }
+      Sentry.logger.warn("Routine save rejected", { user_id: user.id, error_type: err.name });
+      return fail(err.message);
     }
     Sentry.logger.info("Routine saved", {
       user_id: user.id,

@@ -1,4 +1,5 @@
 import type { ErrorEvent } from "@sentry/nextjs";
+import { DrizzleQueryError } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { scrub } from "@/lib/sentry";
 
@@ -43,6 +44,16 @@ describe("scrub: nada pessoal sai do app, mas os ids dos alertas chegam", () => 
   it("remove `extra` quando nada nele é permitido", () => {
     expect(scrubbed({ extra: { text: "supino" } })).not.toHaveProperty("extra");
     expect(scrubbed({})).not.toHaveProperty("extra");
+  });
+
+  it("tira os parâmetros da consulta da mensagem de um erro do banco, mantendo o SQL", () => {
+    const error = new DrizzleQueryError('insert into "messages" ("text") values ($1)', ["supino 80kg\ndor no ombro"], new Error("connection lost"));
+    const event = scrubbed({
+      message: error.message,
+      exception: { values: [{ type: "Error", value: "connection lost" }, { type: "Error", value: error.message }] },
+    });
+    expect(event.exception?.values?.map((e) => e.value)).toEqual(["connection lost", 'Failed query: insert into "messages" ("text") values ($1)']);
+    expect(JSON.stringify(event)).not.toMatch(/supino|ombro/);
   });
 
   it("continua apagando usuário e dados da requisição", () => {

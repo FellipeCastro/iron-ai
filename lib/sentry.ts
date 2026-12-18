@@ -55,8 +55,15 @@ function isOpaque(value: unknown): boolean {
   return typeof value === "number" || typeof value === "boolean" || (typeof value === "string" && /^[\w-]+$/.test(value));
 }
 
+/** Drizzle puts the query's parameters (message texts, names) after the SQL in its error message: only the SQL stays. */
+const withoutQueryParams = (message: string) => message.replace(/\nparams:[\s\S]*$/, "");
+
 export function scrub(event: ErrorEvent): ErrorEvent {
   delete event.user;
+  if (event.message) event.message = withoutQueryParams(event.message);
+  for (const exception of event.exception?.values ?? []) {
+    if (exception.value) exception.value = withoutQueryParams(exception.value);
+  }
   if (event.request) {
     delete event.request.data;
     delete event.request.cookies;
