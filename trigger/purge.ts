@@ -25,7 +25,8 @@ export const purge = schedules.task({
         .returning({ id: messages.id }),
       db
         .delete(linkTokens)
-        .where(or(lt(linkTokens.expiresAt, new Date(now - DAY)), isNotNull(linkTokens.usedAt)))
+        // A used token stays until it expires: createLinkToken (lib/services/users.ts) counts it in the user's limit.
+        .where(or(lt(linkTokens.expiresAt, new Date(now - DAY)), and(isNotNull(linkTokens.usedAt), lt(linkTokens.expiresAt, new Date(now)))))
         .returning({ id: linkTokens.id }),
       db.delete(usageCounters).where(lt(usageCounters.date, counterCutoff)).returning({ date: usageCounters.date }),
       db.delete(reminderLog).where(lt(reminderLog.date, counterCutoff)).returning({ date: reminderLog.date }),
