@@ -67,7 +67,28 @@ export async function closeSession(user: User, sessionId: string, reason: CloseR
     .where(and(eq(sessions.id, sessionId), eq(sessions.userId, user.id), isNull(sessions.endedAt)))
     .returning();
   if (!closed) return null;
+  return summaryData(user, closed, routine);
+}
 
+/** How long after the end of a workout its lost summary is still worth sending. */
+const LOST_SUMMARY_MS = 60 * 60_000;
+
+/**
+ * The workout the user just finished whose summary never reached them: the run that closed it failed before saving the
+ * reply, and its retry finds no open session. Null when there is none. Idle closes are left out: their task retries
+ * the summary itself.
+ */
+export async function unsentSummary(user: User, routine: Routine | null) {
+  const [last] = await db.select().from(sessions).where(eq(sessions.userId, user.id)).orderBy(desc(sessions.startedAt)).limit(1);
+  if (!last?.endedAt || last.summarySentAt || (last.closeReason !== "user" && last.closeReason !== "complete")) return null;
+  if (last.endedAt.getTime() < Date.now() - LOST_SUMMARY_MS) return null;
+  return summaryData(user, last, routine);
+}
+
+/** What the summary of a closed session says. Null (and the session dropped) when it has no valid set. */
+async function summaryData(user: User, closed: Session, routine: Routine | null) {
+  const sessionId = closed.id;
+  const endedAt = closed.endedAt!;
   let sessionSets = await loadLog(user.id, { sessionId });
   if (sessionSets.length === 0) {
     if (await dropSessionIfEmpty(user.id, sessionId)) return null;

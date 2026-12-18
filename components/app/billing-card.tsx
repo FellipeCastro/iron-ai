@@ -2,19 +2,22 @@
 
 import { toast } from "sonner";
 import { useTransition } from "react";
-import { openBillingPortalAction, startCheckoutAction } from "@/app/(app)/actions";
+import { openBillingPortalAction } from "@/app/(app)/actions";
 import { ANNUAL_PRICE, MONTHLY_PRICE } from "@/lib/pricing";
 import type { Billing } from "@/lib/data/types";
 import { formatDate } from "@/lib/format";
 import { CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardTitle } from "./ui";
+import { useCheckout } from "./use-checkout";
 
 const brl = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const PLAN_NAME = { monthly: "Mensal", annual: "Anual" } as const;
 
 export function BillingCard({ billing, timezone, checkout }: { billing: Billing; timezone: string; checkout?: string }) {
-  const [pending, startTransition] = useTransition();
+  const [openingPortal, startTransition] = useTransition();
+  const { pending: openingCheckout, startCheckout } = useCheckout();
+  const pending = openingPortal || openingCheckout;
   const day = (iso: string) => formatDate(iso, timezone, { day: "2-digit", month: "long", year: "numeric" });
 
   function go(action: () => Promise<{ ok: true; data: { url: string } } | { ok: false; error: string }>) {
@@ -80,7 +83,7 @@ export function BillingCard({ billing, timezone, checkout }: { billing: Billing;
           Não conseguimos cobrar seu cartão e o acesso foi suspenso. Pague a fatura pendente para voltar a usar o Iron AI.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <Button disabled={pending} onClick={() => go(() => startCheckoutAction({ plan: billing.plan ?? "monthly" }))}>
+          <Button disabled={pending} onClick={() => startCheckout(billing.plan ?? "monthly")}>
             Pagar fatura pendente
           </Button>
           <Button variant="outline" disabled={pending} onClick={() => go(openBillingPortalAction)}>
@@ -113,10 +116,10 @@ export function BillingCard({ billing, timezone, checkout }: { billing: Billing;
         </p>
       )}
       <div className="mt-6 flex flex-wrap gap-3">
-        <Button disabled={pending} onClick={() => go(() => startCheckoutAction({ plan: "monthly" }))}>
+        <Button disabled={pending} onClick={() => startCheckout("monthly")}>
           Mensal · {brl(MONTHLY_PRICE)}/mês
         </Button>
-        <Button variant="outline" disabled={pending} onClick={() => go(() => startCheckoutAction({ plan: "annual" }))}>
+        <Button variant="outline" disabled={pending} onClick={() => startCheckout("annual")}>
           Anual · {brl(ANNUAL_PRICE)}/ano
         </Button>
       </div>

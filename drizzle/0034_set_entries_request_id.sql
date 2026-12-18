@@ -1,0 +1,2 @@
+ALTER TABLE "set_entries" ADD COLUMN "request_id" uuid;--> statement-breakpoint
+CREATE UNIQUE INDEX "set_entries_request_uq" ON "set_entries" USING btree ("session_id","request_id") WHERE "set_entries"."request_id" is not null;

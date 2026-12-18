@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { db, deletedClerkUsers, linkTokens, telegramLinks, users } from "@/db/client";
 import { isUniqueViolation } from "@/lib/db-errors";
+import { TooManyAttemptsError } from "@/lib/limits/attempts";
 
 /** The Clerk account was deleted (lib/services/account.ts): its user must not be recreated. */
 export class DeletedAccountError extends Error {
@@ -71,15 +72,29 @@ export const updateSettings = (
 export const LINK_TOKEN_TTL_MIN = 15;
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
-/** Single-use token for t.me/<bot>?start=<token>. Only its hash is stored. */
+/** Links a user may create within LINK_TOKEN_TTL_MIN. */
+export const MAX_LINK_TOKENS = 10;
+
+/**
+ * Single-use token for t.me/<bot>?start=<token>. Only its hash is stored. Throws TooManyAttemptsError when the user
+ * already created MAX_LINK_TOKENS in the last LINK_TOKEN_TTL_MIN (the ones whose deadline has not passed, used or not).
+ */
 export async function createLinkToken(userId: string) {
   // 24 bytes → 32 base64url chars, within Telegram's 64-char [A-Za-z0-9_-] start parameter.
   const token = randomBytes(24).toString("base64url");
-  await db.insert(linkTokens).values({
-    tokenHash: hashToken(token),
-    userId,
-    expiresAt: new Date(Date.now() + LINK_TOKEN_TTL_MIN * 60_000),
-  });
+  // Both dates come from this server's clock, which may differ from the database's.
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + LINK_TOKEN_TTL_MIN * 60_000);
+  // The lock comes first, so parallel calls of one user count one at a time and each sees the tokens before it.
+  const [, inserted] = await db.batch([
+    db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`link-token:${userId}`}, 0))`),
+    db.execute(sql`
+      insert into link_tokens (token_hash, user_id, expires_at)
+      select ${hashToken(token)}, ${userId}::uuid, ${expiresAt.toISOString()}::timestamptz
+      where (select count(*) from link_tokens where user_id = ${userId}::uuid and expires_at > ${now.toISOString()}::timestamptz) < ${MAX_LINK_TOKENS}::int
+      returning token_hash`),
+  ]);
+  if (inserted.rows.length === 0) throw new TooManyAttemptsError("telegram link");
   return token;
 }
 

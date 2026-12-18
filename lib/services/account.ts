@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, deletedClerkUsers, users } from "@/db/client";
 import { deleteStripeCustomerById } from "@/lib/stripe-customer";
 
@@ -11,6 +11,9 @@ export class BillingDeletionError extends Error {
     super(`Could not delete the Stripe customer: ${cause instanceof Error ? cause.message : String(cause)}`, { cause });
   }
 }
+
+// The customer id is written once per user, so the second attempt already finds it settled.
+const MAX_DELETE_ATTEMPTS = 3;
 
 export type AccountToDelete = { id: string; clerkId: string; stripeCustomerId: string | null };
 
@@ -30,12 +33,28 @@ export async function deleteBilling(user: Pick<AccountToDelete, "stripeCustomerI
 /**
  * Hard delete of the user's data (every user-owned table cascades from `users`), together with the marker that
  * keeps a late Clerk webhook or a stale session from recreating the row. Idempotent.
+ *
+ * `user.stripeCustomerId` is the customer deleteBilling already removed. A Checkout opened meanwhile in another tab
+ * may have saved a new one, so the row is only deleted while it still holds that id; otherwise the new customer is
+ * deleted first (BillingDeletionError if Stripe fails: the row stays, with the id a retry needs).
  */
-export async function deleteUserData(user: Pick<AccountToDelete, "id" | "clerkId">) {
-  await db.batch([
-    db.insert(deletedClerkUsers).values({ clerkId: user.clerkId }).onConflictDoNothing(),
-    db.delete(users).where(eq(users.id, user.id)),
-  ]);
+export async function deleteUserData(user: AccountToDelete) {
+  let deletedCustomer = user.stripeCustomerId;
+  for (let attempt = 0; attempt < MAX_DELETE_ATTEMPTS; attempt++) {
+    const [, deleted] = await db.batch([
+      db.insert(deletedClerkUsers).values({ clerkId: user.clerkId }).onConflictDoNothing(),
+      db
+        .delete(users)
+        .where(and(eq(users.id, user.id), sql`${users.stripeCustomerId} is not distinct from ${deletedCustomer}::text`))
+        .returning({ id: users.id }),
+    ]);
+    if (deleted.length > 0) return;
+    const current = await db.query.users.findFirst({ where: eq(users.id, user.id), columns: { stripeCustomerId: true } });
+    if (!current) return; // another attempt deleted it
+    await deleteBilling(current);
+    deletedCustomer = current.stripeCustomerId;
+  }
+  throw new Error("Could not delete the user: its Stripe customer kept changing");
 }
 
 /** Records a Clerk id as deleted when there is no row to delete (user.deleted arrived before user.created). */

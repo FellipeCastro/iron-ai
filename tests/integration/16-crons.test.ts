@@ -30,7 +30,7 @@ describe("purge (retenção diária)", () => {
     ]);
     await db.insert(linkTokens).values([
       { tokenHash: "expirado", userId: user.id, expiresAt: daysAgo(2, now) },
-      { tokenHash: "usado", userId: user.id, expiresAt: new Date(now + DAY), usedAt: new Date(now) },
+      { tokenHash: "usado", userId: user.id, expiresAt: new Date(now - 60_000), usedAt: new Date(now - 5 * 60_000) },
       { tokenHash: "valido", userId: user.id, expiresAt: new Date(now + DAY) },
     ]);
     await db.insert(usageCounters).values([
@@ -64,6 +64,16 @@ describe("purge (retenção diária)", () => {
     expect(await db.select().from(reportLog)).toHaveLength(1);
     expect((await db.select().from(stripeEvents)).map((e) => e.eventId)).toEqual(["evt_new"]);
     expect(await db.select().from(idempotentRequests)).toHaveLength(1);
+  });
+
+  it("quando o token do Telegram foi usado mas ainda não venceu, então fica: ele conta no limite de links", async () => {
+    const now = Date.now();
+    const user = await createUser();
+    await db.insert(linkTokens).values({ tokenHash: "usado-valido", userId: user.id, expiresAt: new Date(now + 10 * 60_000), usedAt: new Date(now) });
+
+    expect(await runTask(purge, { timestamp: new Date(now) })).toMatchObject({ linkTokens: 0 });
+
+    expect(await db.select().from(linkTokens)).toHaveLength(1);
   });
 
   it("quando roda 2 vezes, então a segunda não apaga nada", async () => {

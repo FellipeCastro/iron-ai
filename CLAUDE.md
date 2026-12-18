@@ -4,6 +4,18 @@
 This project has Trigger.dev agent skills installed in `.claude/skills/`. Before writing or changing Trigger.dev code (background tasks, scheduled tasks, realtime, or chat.agent AI agents), load the most relevant skill: `trigger-authoring-chat-agent`.
 <!-- TRIGGER.DEV SKILLS END -->
 
+## Princípios inegociáveis
+
+Valem para toda mudança, mesmo que o pedido não os cite. **Antes de alterar código, leia a seção "Princípios inegociáveis" do `AGENTS.md`**: ela tem as regras completas e os testes que servem de modelo. Se um pedido obrigar a quebrar um princípio, pare e pergunte.
+
+1. **Testes de integração:** nunca altere, apague ou pule teste existente para fazê-lo passar; corrija o código. Se o comportamento mudou de propósito, peça aprovação antes de editar o teste. Regra nova ou alterada no servidor leva teste novo em `tests/integration/`.
+2. **Confiança no cliente:** nunca confie no que vem do navegador, do Telegram ou da LLM. O servidor valida com Zod, identifica o usuário, confere a assinatura e o dono do registro, e decide preço e limites.
+3. **Race condition:** todo "ler, decidir, gravar" é protegido no banco (não no front, em memória ou só na fila) e testado com 2 chamadas simultâneas.
+4. **Idempotência:** repetir uma ação, webhook, task ou chamada ao Stripe não duplica o efeito, e isso é testado executando 2 vezes.
+5. **Separação de responsabilidades:** tela exibe, action/rota valida e delega, `lib/services` tem regra e banco, `lib/engine` é puro. Refatoração não se mistura com funcionalidade.
+
+Antes de concluir, rode `npm run lint && npm run typecheck && npm test` e, se mexeu em servidor, bot, tasks ou banco, `npm run test:integration`. Informe quantos passaram e falharam e o que não foi verificado.
+
 ## UI: shadcn/ui and design tokens
 
 - Build UI from `components/ui/*` (shadcn/ui, style new-york, customized to the Iron AI look) and the app blocks in `components/app/ui.tsx` (`PageHeader`, `Card`, `CardTitle`, `StatTile`, `Badge`, `DayBadge`). Merge classes with `cn()` from `@/lib/utils`.

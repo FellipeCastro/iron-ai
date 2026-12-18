@@ -1,5 +1,5 @@
 import { schedules } from "@trigger.dev/sdk";
-import { lt, or, isNotNull } from "drizzle-orm";
+import { and, isNotNull, isNull, lt, or } from "drizzle-orm";
 import { db, idempotentRequests, linkTokens, messages, reminderLog, reportLog, stripeEvents, usageCounters } from "@/db/client";
 import { log } from "./log";
 
@@ -25,14 +25,21 @@ export const purge = schedules.task({
         .returning({ id: messages.id }),
       db
         .delete(linkTokens)
-        .where(or(lt(linkTokens.expiresAt, new Date(now - DAY)), isNotNull(linkTokens.usedAt)))
+        // A used token stays until it expires: createLinkToken (lib/services/users.ts) counts it in the user's limit.
+        .where(or(lt(linkTokens.expiresAt, new Date(now - DAY)), and(isNotNull(linkTokens.usedAt), lt(linkTokens.expiresAt, new Date(now)))))
         .returning({ id: linkTokens.id }),
       db.delete(usageCounters).where(lt(usageCounters.date, counterCutoff)).returning({ date: usageCounters.date }),
       db.delete(reminderLog).where(lt(reminderLog.date, counterCutoff)).returning({ date: reminderLog.date }),
       db.delete(reportLog).where(lt(reportLog.period, counterCutoff)).returning({ period: reportLog.period }),
       db
         .delete(stripeEvents)
-        .where(lt(stripeEvents.receivedAt, new Date(now - STRIPE_EVENT_DAYS * DAY)))
+        .where(
+          and(
+            lt(stripeEvents.receivedAt, new Date(now - STRIPE_EVENT_DAYS * DAY)),
+            // An unfinished event is still owed (trigger/stripe-recovery.ts); without `work` it cannot be recovered.
+            or(isNotNull(stripeEvents.processedAt), isNull(stripeEvents.work)),
+          ),
+        )
         .returning({ id: stripeEvents.eventId }),
       db
         .delete(idempotentRequests)

@@ -1,8 +1,15 @@
 // Server-side env access. Read lazily so modules can be imported by tools/tests without every secret.
 
+export class MissingEnvError extends Error {
+  constructor(name: string) {
+    super(`${name} is not set`);
+    this.name = "MissingEnvError";
+  }
+}
+
 export function requireEnv(name: string): string {
   const value = process.env[name];
-  if (!value) throw new Error(`${name} is not set`);
+  if (!value) throw new MissingEnvError(name);
   return value;
 }
 
