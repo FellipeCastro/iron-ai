@@ -6,6 +6,57 @@ Contato de treino no Telegram (registro de séries em texto livre, progressão, 
 
 O Iron **organiza, não aconselha**. A LLM só **interpreta** a mensagem do usuário. Progressão de carga, recordes, rodízio e respostas são código determinístico e templates pt-BR. Nunca faça o modelo escrever a resposta final nem decidir a carga do próximo treino.
 
+## Princípios inegociáveis
+
+Valem para toda mudança, mesmo pequena e mesmo que o pedido não os cite. Se um pedido obrigar a quebrar um deles, pare e pergunte antes. Código antigo que descumpre um princípio não serve de modelo.
+
+### 1. Testes de integração
+
+- **Não altere teste existente para fazê-lo passar.** Não edite asserções, não apague, não use `skip`/`only`, não aumente timeout e não simule o que hoje é real. Teste vermelho é bug no código até prova em contrário.
+- Se o comportamento testado mudou de propósito, mostre qual teste muda e por quê, e espere a aprovação do dono antes de editá-lo. Criar testes novos é livre e esperado.
+- Rota, Server Action, webhook, task ou serviço novo (ou com regra alterada) exige teste em `tests/integration/` que chame o handler real com o Postgres de teste. Só serviços externos são simulados (`helpers/mocks.ts`).
+- Correção de bug começa por um teste que falha por causa do bug.
+- A suíte usa só o `.env.test`. Nunca afrouxe as travas que impedem rodá-la em outro banco (`tests/integration/env.ts`, `global-setup.ts`). Os arquivos compartilham o banco: não rode dois ao mesmo tempo.
+
+### 2. Confiança no cliente
+
+- Nada que vem do navegador, do Telegram ou da LLM é confiável. Valide com Zod no servidor; validação no front é só conveniência.
+- Preço, plano, acesso, limites e dono do registro são decididos no servidor. O cliente manda a intenção (`monthly`), nunca o valor, o price ID ou o `userId`.
+- Toda Server Action é acessível por POST direto: ela mesma identifica o usuário (`currentAppUser`) e, se mexe em treino, confere a assinatura (`subscriber()` em `app/(app)/actions.ts`).
+- Todo id recebido é conferido contra o dono na própria consulta (`where id = ... and user_id = ...`). No site, use `runAsUser` (RLS). Bot, crons, webhooks e cobrança usam a role dona, que ignora o RLS: ali o filtro por usuário é a única barreira.
+- Tabela nova nasce com RLS ligado e policies restritas, cobertas em `09-rls` e `11-rls-policies`. Nunca `USING (true)`.
+- Segredo nunca vai em `NEXT_PUBLIC_*` nem em componente cliente. Erro desconhecido vira texto genérico na tela e vai para o Sentry; não devolva `err.message`.
+
+### 3. Race condition
+
+- Em todo fluxo "ler, decidir, gravar", responda: o que acontece se duas requisições iguais chegarem juntas?
+- A proteção fica no banco: índice único, `UPDATE ... WHERE <estado esperado>` conferindo as linhas afetadas, `INSERT ... ON CONFLICT` ou `FOR UPDATE` dentro de `db.batch` (o driver neon-http não tem transação interativa). Botão desabilitado, variável em memória, cache e fila do Trigger.dev não contam como proteção.
+- Fluxo novo ou alterado desse tipo leva teste com `Promise.all` de 2 chamadas iguais, conferindo o estado final no banco. Modelo: `tests/integration/13-concorrencia.test.ts`.
+
+### 4. Idempotência
+
+- Toda operação que cria registro, cobra ou envia algo precisa poder ser repetida sem efeito duplicado. Ação do site: o cliente gera um UUID por tentativa e o reenvia na repetição (`runOnce` em `lib/idempotency.ts` ou coluna única).
+- Webhook: confira a assinatura sobre o corpo bruto (no Telegram, o segredo do cabeçalho), registre o id único do evento, só então aja. Evento só conta como processado depois de concluído; falha tem de poder ser retomada.
+- Chamada ao Stripe que muda estado leva `idempotencyKey` estável entre tentativas. Task reexecutada não pode repetir gravação nem envio.
+- Fluxo novo ou alterado desse tipo leva teste que executa a mesma operação 2 vezes e um que falha no meio e tenta de novo. Modelo: `tests/integration/14-idempotencia-pagamentos.test.ts`.
+
+### 5. Separação de responsabilidades
+
+- Cada camada faz só o seu papel:
+  - Componentes e páginas: exibir. Não acessam banco nem serviço externo; leem por `lib/data` e gravam por actions.
+  - Actions, rotas e tasks: autenticar, validar, chamar o serviço e traduzir o resultado.
+  - `lib/services/`: regra de negócio e banco.
+  - `lib/engine/`: cálculo puro.
+  - `lib/telegram/render.ts`: textos do bot.
+- Uma função, uma responsabilidade. Se precisar de "e" para descrevê-la, divida. Não aumente `handleUpdate` (`lib/bot/handle-update.ts`) nem `lib/services/billing.ts`: passo novo vai em função ou módulo próprio.
+- Refatoração não muda comportamento e vai separada de funcionalidade, com os testes existentes passando sem alteração.
+
+### Antes de concluir
+
+1. Rode `npm run lint && npm run typecheck && npm test`.
+2. Se mexeu em `app/api`, actions, `lib/services`, `lib/bot`, `lib/limits`, `trigger` ou `db`, rode também `npm run test:integration`.
+3. Diga quantos testes passaram e falharam, quais criou e o que não conseguiu verificar. Nunca diga que passou sem ter rodado.
+
 ## Mapa do projeto
 
 | Caminho | Papel |
@@ -21,16 +72,17 @@ O Iron **organiza, não aconselha**. A LLM só **interpreta** a mensagem do usu�
 | `trigger/` | Tasks Trigger.dev: `handle-message`, `tick` (a cada 15 min), `close-session`, `purge` (diário), `clerk-users`, `stripe-events`, `cart-recovery` (de hora em hora: e-mails Resend para quem cadastrou e não assinou), `lifecycle-emails` (de hora em hora: ativação, inatividade e pagamento recusado). Prazos das sequências em `lib/engine/email-sequences.ts`, envio/claim em `trigger/email-sequence.ts`, textos em `lib/email/templates.ts` |
 | `db/schema.ts`, `db/seed/`, `drizzle/` | Schema, catálogo de exercícios e migrações |
 | `components/{app,charts,landing,brand,legal}` | UI. Gráficos são SVG próprios; drag and drop da rotina usa dnd-kit |
-| `tests/{engine,ai}` | Vitest, espelhando `lib/` |
+| `tests/{engine,ai,telegram}` | Testes unitários (Vitest), espelhando `lib/` |
+| `tests/integration/` | Testes de integração: handlers reais e Postgres de teste, serviços externos simulados |
 | `scripts/` | Webhook do Telegram, seed demo, avaliação do parser (`ai:eval`, `ai:export-golden`) |
 
 ## Regras de arquitetura
 
-- `lib/engine/` é **puro**: sem banco, rede, `process.env` ou `Date.now()` implícito. Mudou lógica ali, atualize `tests/engine/`.
+- `lib/engine/` é **puro**: sem banco, rede, `process.env` ou `Date.now()` implícito. Mudou lógica ali, cubra com testes novos em `tests/engine/`; mudar os existentes segue o princípio 1.
 - Toda mensagem enviada ao usuário vem de `lib/telegram/render.ts`, em pt-BR. Sem texto gerado pela LLM.
 - A saída da LLM só chega ao banco depois de validada pelo Zod (`lib/ai/schemas.ts`) e cruzada com o catálogo de exercícios (nome e alias). Confiança < 0,7 ou exercício ambíguo: perguntar com botões, sem gravar.
 - O log de séries é **imutável**: correção anula a série antiga e grava outra; as metas são recalculadas do histórico. Não use `UPDATE`/`DELETE` em séries.
-- Progressão 6→12 (`REP_MIN`/`REP_MAX` em `lib/engine/progression.ts`). Se mudar, atualize README e testes.
+- Progressão 6→12 (`REP_MIN`/`REP_MAX` em `lib/engine/progression.ts`). Se mudar, atualize o README; os testes seguem o princípio 1.
 - Sessões paradas há 90 min são fechadas pela task `tick`. Lembretes só vão para quem tem assinatura ativa e nenhuma sessão aberta.
 - Cada chamada à OpenAI é registrada em `ai_usage` e `ai_usage_user`; respeite os tetos de gasto e limites de mensagens (`lib/limits/`).
 - Sentry sem PII: não registre texto de mensagens, e-mails nem nomes.
@@ -42,6 +94,7 @@ O Iron **organiza, não aconselha**. A LLM só **interpreta** a mensagem do usu�
 
 ```bash
 npm run lint && npm run typecheck && npm test   # rode antes de concluir; o CI também roda db:check e build
+npm run test:integration   # banco de teste do `.env.test`; `npm run test:all` roda tudo
 npm run db:setup      # migrações + catálogo
 npm run dev           # site; em paralelo: npm run trigger:dev, ngrok http 3000, stripe listen
 npm run ai:eval -- <modelo> --fast   # compara modelos com mensagens reais (scripts/golden)
