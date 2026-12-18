@@ -87,8 +87,16 @@ Telegram → POST /api/telegram/webhook   valida o secret, aplica os limites (60
   - **Ativação**: assinou (`trialing`/`active`) e não conectou o Telegram. 1h, 24h e 72h após o início da assinatura, com link para o painel. E-mail de serviço: sem descadastro, enviado mesmo para quem se descadastrou do marketing.
   - **Inatividade**: assinante (ou cortesia) com Telegram conectado e sem treino há 7, 14 e 21 dias (contados do último treino, ou do vínculo se nunca treinou), com o próximo treino da rotina e link para o bot. Marketing: respeita o descadastro e traz o link. Treinar de novo encerra a sequência; a próxima pausa recomeça do zero.
   - **Pagamento recusado**: assinatura `past_due`, logo que a renovação falha e de novo após 4 dias (dentro da carência de 7), com link para a fatura em aberto (ou para as configurações). E-mail de serviço. Se as notificações de pagamento recusado do próprio Stripe estiverem ligadas (Settings → Billing → Subscriptions and emails), desligue-as para não duplicar.
-- **`purge`** (diário, às 4h de Brasília): apaga o texto bruto das mensagens após 30 dias, tokens usados ou expirados, contadores e logs de lembretes/relatórios com mais de 90 dias, eventos do Stripe após 90 dias (menos os não concluídos que ainda podem ser recuperados) e registros de idempotência após 1 dia.
+- **`purge`** (diário, às 4h de Brasília): apaga o texto bruto das mensagens após 30 dias, tokens do Telegram vencidos (os usados assim que vencem, os demais um dia depois), contadores e logs de lembretes/relatórios com mais de 90 dias, eventos do Stripe após 90 dias (menos os não concluídos que ainda podem ser recuperados) e registros de idempotência após 1 dia.
 - **`stripe-event-recovery`** (de hora em hora): reenfileira eventos do Stripe recebidos há mais de 15 minutos e ainda não concluídos.
+
+**Antes de voltar o Trigger.dev para uma versão sem a `stripe-event-recovery`:** o `purge` antigo apaga todo evento do Stripe com mais de 90 dias, inclusive os não concluídos, e a migração não impede isso. Veja se há algum perto do prazo:
+
+```sql
+select * from stripe_events where processed_at is null and work is not null and received_at < now() - interval '80 days';
+```
+
+Se houver, conclua-os antes de voltar (corrija a causa e espere a próxima hora) ou exporte essas linhas com `\copy` e insira-as de novo quando a versão nova voltar.
 
 Além das agendadas, há tasks disparadas pelo app: `telegram-handle-update`, `stripe-event`, `clerk-user-created|updated|deleted`, `close-inactive-session` e `rebuild-targets` (recalcula as metas a partir do histórico).
 

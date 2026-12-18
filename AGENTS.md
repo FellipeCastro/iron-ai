@@ -94,7 +94,9 @@ Valem para toda mudança, mesmo pequena e mesmo que o pedido não os cite. Se um
 
 ```bash
 npm run lint && npm run typecheck && npm test   # rode antes de concluir; o CI também roda db:check e build
-npm run test:integration   # banco de teste do `.env.test`; `npm run test:all` roda tudo
+npm run test:integration   # banco de teste do `.env.test`
+npm run test:all      # unitários + integração (não inclui o navegador)
+npm run test:e2e      # navegador: cadastro e pagamento, com Clerk e Stripe em modo teste (fora do CI)
 npm run db:setup      # migrações + catálogo
 npm run dev           # site; em paralelo: npm run trigger:dev, ngrok http 3000, stripe listen
 npm run ai:eval -- <modelo> --fast   # compara modelos com mensagens reais (scripts/golden)

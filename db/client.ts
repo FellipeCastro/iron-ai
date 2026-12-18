@@ -15,7 +15,9 @@ const base = neon(process.env.DATABASE_URL);
 
 /**
  * The owner connection, which bypasses RLS. For the server side: multi-user crons, webhooks, billing, limits, the
- * `messages` log and scripts. The user isolation of these paths comes from their own `where user_id` filters.
+ * `messages` log and scripts. The user isolation of these paths comes from their own `where user_id` filters,
+ * except for the `messages` log (lib/services/messages.ts): it is keyed by Telegram's `update_id`, and a row may have no
+ * user, because messages from chats that are not linked are logged too.
  */
 export const serviceDb = drizzle({ client: base, schema });
 
