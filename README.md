@@ -307,6 +307,7 @@ npm run typecheck
 npm test                   # vitest (unitários): motor de progressão, sessão, recordes, lembretes
 npm run test:integration   # banco real + serviços externos simulados (usa o .env.test)
 npm run test:all           # unitários + integração
+npm run test:e2e           # navegador, com Clerk e Stripe em modo teste (uma vez antes: npx playwright install chromium)
 ```
 
 Os testes de integração leem só o `.env.test` (nunca o `.env`) e recriam o schema e fazem `TRUNCATE` nas tabelas a cada execução. Por isso, em `.env.test`:
@@ -316,6 +317,8 @@ Os testes de integração leem só o `.env.test` (nunca o `.env`) e recriam o sc
 - `CI_TEST_DB_HOST`: o host da branch de teste do CI (o mesmo do secret `TEST_DATABASE_URL`). Obrigatório fora do CI: a suíte aborta sem ele ou se `DATABASE_URL` apontar para esse host.
 - Só uma execução por vez usa cada banco: a segunda para antes de apagar qualquer coisa e avisa. Se uma execução for interrompida, a trava expira em até 1 minuto (`tests/integration/lock.ts`).
 - As demais variáveis exigidas pelo app, com valores falsos (Stripe, Clerk, OpenAI e Telegram são simulados): `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `CLERK_WEBHOOK_SIGNING_SECRET`, `TRIGGER_SECRET_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_ANNUAL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` e `OPENAI_API_KEY`. A lista completa, com valores de exemplo, está no passo "Criar .env.test" de `.github/workflows/ci.yml`.
+
+O teste no navegador (`e2e/`) usa o mesmo banco do `.env.test` (apagado a cada execução, com a mesma trava) e, do `.env`, só as chaves de **modo teste** do Clerk e do Stripe e os 2 preços; com chave de produção ele para antes de começar. Ele sobe o app na porta 3100, então feche antes o `npm run dev` deste projeto. As contas que cria no Clerk e no Stripe são apagadas no fim de cada teste. Os webhooks não são cobertos: o pagamento entra no app pela volta do checkout. Fica fora do CI.
 
 O CI (`.github/workflows/ci.yml`) roda lint, typecheck, `db:check`, testes unitários, build e testes de integração em cada push na `main` e em cada PR. Em PRs vindos de forks, que não recebem os secrets, os testes de integração são pulados.
 
