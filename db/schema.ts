@@ -109,15 +109,33 @@ export const subscriptions = pgTable("subscriptions", {
 
 // Stripe webhook events already accepted. The webhook claims the event id here BEFORE doing anything; a redelivery
 // (or a concurrent second delivery) loses the primary key race and is acknowledged without any effect.
-// `processedAt` is set by the worker once the event's work is done. Purged after 90 days (Stripe retries for 3).
+// `processedAt` is set by the worker once the event's work is done. Purged after 90 days (Stripe retries for 3), except
+// unfinished events with a saved `work`: trigger/stripe-recovery.ts still has to finish them.
+
+/**
+ * The work a Stripe event asks for, reduced to ids by the webhook (app/api/webhooks/stripe/route.ts). Ids and enum
+ * values only, no personal data. `occurredAt`: when Stripe created the event (Unix seconds); absent on rows saved before
+ * it existed.
+ */
+export type StripeEventWork =
+  | { kind: "subscription"; subscriptionId: string }
+  | { kind: "dispute"; chargeId: string; disputeId: string; reason: string; amount: number; occurredAt?: number }
+  | { kind: "refund"; chargeId: string; fullAtEvent: boolean; occurredAt?: number }
+  | { kind: "fraud_warning"; warningId: string; fraudType: string; actionable: boolean };
+
 export const stripeEvents = pgTable("stripe_events", {
   eventId: text("event_id").primaryKey(),
   type: text("type").notNull(),
+  // What to run again if the event never finishes. Null on rows saved before this column existed.
+  work: jsonb("work").$type<StripeEventWork>(),
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
   processedAt: timestamp("processed_at", { withTimezone: true }),
   // Set once Sentry has acknowledged the owner alert for this event (null = not delivered yet). The worker retries an
   // event until `processedAt` is saved, so this durable mark (not the retry) decides whether the alert still has to go out.
   alertedAt: timestamp("alerted_at", { withTimezone: true }),
+  // Subscriptions a dispute or full refund cancels, saved BEFORE the first cancel: a cancelled one leaves Stripe's live
+  // list, so a retry could not tell it still has to be synced and counted in the alert.
+  cancelTargets: text("cancel_targets").array(),
 }).enableRLS();
 
 // Client-supplied idempotency keys (UUID v4) for operations that open a payment (lib/idempotency.ts). The key is
@@ -158,6 +176,9 @@ export const checkoutSlots = pgTable("checkout_slots", {
   sessionId: text("session_id"),
   leaseToken: uuid("lease_token"),
   leasedAt: timestamp("leased_at", { withTimezone: true }),
+  // Rate limit of startCheckoutAction: attempts since `attemptsSince`, the start of the current window.
+  attempts: integer("attempts").notNull().default(0),
+  attemptsSince: timestamp("attempts_since", { withTimezone: true }),
 }).enableRLS();
 
 // A duplicate live subscription being cancelled and refunded (lib/subscription-sync.ts cancelDuplicateSubscriptions).
@@ -319,11 +340,16 @@ export const setEntries = pgTable(
     // cannot insert it again. Null for sets logged from the site.
     sourceUpdateId: bigint("source_update_id", { mode: "number" }),
     sourceIdx: smallint("source_idx"),
+    // Site only: the UUID the client generated for this attempt to add a set. A repeated request finds it and adds
+    // nothing. It stays on the row when the set is voided, so a late retry does not bring a deleted set back.
+    requestId: uuid("request_id"),
     createdAt: createdAt(),
   },
   (t) => [
     index("set_entries_session_idx").on(t.sessionId),
     uniqueIndex("set_entries_source_uq").on(t.sourceUpdateId, t.sourceIdx).where(sql`${t.sourceUpdateId} is not null`),
+    // Per session, so a key never collides with (or reveals) another user's.
+    uniqueIndex("set_entries_request_uq").on(t.sessionId, t.requestId).where(sql`${t.requestId} is not null`),
     index("set_entries_exercise_idx").on(t.exerciseId, t.createdAt),
     // A set can be corrected only once: two concurrent corrections of the same row cannot both insert a replacement.
     uniqueIndex("set_entries_supersedes_uq").on(t.supersedesId).where(sql`${t.supersedesId} is not null`),

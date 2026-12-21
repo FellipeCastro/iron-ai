@@ -10,24 +10,27 @@ import { z } from "zod";
 import { runAsUser } from "@/db";
 import { currentAppUser } from "@/lib/data/load";
 import { MAX_DURATION_MIN } from "@/lib/engine/duration";
-import { DAY_LETTERS, MAX_PLANNED_SETS, renameExerciseForUser, saveRoutine } from "@/lib/services/routine";
+import { DAY_LETTERS, MAX_PLANNED_SETS, planRenames, renameNow, RoutineError, saveRoutine } from "@/lib/services/routine";
 import { BillingDeletionError, deleteBilling, deleteUserData } from "@/lib/services/account";
-import { CheckoutInProgressError, createCheckoutUrl, createPortalUrl, usableCheckoutUrl } from "@/lib/services/billing";
+import { createCheckoutUrl, createPortalUrl, usableCheckoutUrl } from "@/lib/services/billing";
+import { CheckoutInProgressError, countCheckoutAttempt } from "@/lib/services/checkout-slot";
+import { TooManyAttemptsError } from "@/lib/limits/attempts";
 import { IdempotencyInProgressError, IdempotencyKeyReusedError, runOnce } from "@/lib/idempotency";
 import { userHasAccess } from "@/lib/services/access";
 import { createLinkToken, unlinkTelegram, updateSettings } from "@/lib/services/users";
 import { enqueue } from "@/lib/trace";
 import type { rebuildTargetsTask } from "@/trigger/rebuild-targets";
-import { addSetToSession, deleteExerciseFromSession, deleteSessionById, deleteSetById, editSetById, rebuildTargets, setSessionDuration } from "@/lib/services/workout";
+import { addSetToSession, deleteExerciseFromSession, deleteSessionById, deleteSetById, editSetById, rebuildTargets, SetAlreadyAddedError, setSessionDuration } from "@/lib/services/workout";
 
 // Server Actions for the (app) pages. Each one resolves the signed-in user itself (they are reachable
 // by direct POST) and validates its input with Zod. Changes that alter what the bot does (routine, reminders,
 // Telegram link, account) are logged to Sentry as audit events, with the internal user id only.
 
-export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string; code?: "checkout_expired" };
+export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string; code?: "checkout_expired" | "set_already_added" };
 
 const fail = (error: string): ActionResult<never> => ({ ok: false, error });
 
+const TOO_MANY_ATTEMPTS = "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.";
 const SUBSCRIPTION_REQUIRED = "Sua assinatura não está ativa. Assine para continuar.";
 
 /**
@@ -55,7 +58,8 @@ const RoutineInput = z
       exercises: z
         .array(
           z.object({
-            id: z.uuid(),
+            // Lower case, as Postgres returns it: the renames and removals are matched by id in memory.
+            id: z.uuid().toLowerCase(),
             plannedSets: z.number().int().min(1).max(MAX_PLANNED_SETS),
             // Only sent when the user edited the name.
             name: z.string().trim().min(1).max(80).optional(),
@@ -85,13 +89,14 @@ export async function saveRoutineAction(
     const parsed = RoutineInput.safeParse(input);
     const parsedOptions = SaveOptions.safeParse(options);
     if (!parsed.success || !parsedOptions.success) return fail("Treinos inválidos. Confira os treinos e tente de novo.");
-    const renamed: RenamedExercises = {};
+    let renamed: RenamedExercises = {};
     let removedCount = 0;
     let version = 0;
     try {
-      for (const e of parsed.data.flatMap((d) => d.exercises)) {
-        if (e.name && !renamed[e.id]) renamed[e.id] = await runAsUser(user.id, () => renameExerciseForUser(user.id, e.id, e.name!));
-      }
+      const requests = parsed.data.flatMap((d) => d.exercises.flatMap((e) => (e.name ? [{ id: e.id, name: e.name }] : [])));
+      const baseVersion = parsedOptions.data?.baseVersion;
+      const plan = await runAsUser(user.id, () => (baseVersion === undefined ? renameNow : planRenames)(user.id, requests));
+      renamed = plan.renamed;
       const days = parsed.data.map((d, i) => ({
         title: d.title || `Treino ${DAY_LETTERS[i]}`,
         exercises: d.exercises.map((e) => ({
@@ -104,7 +109,7 @@ export async function saveRoutineAction(
           ...(renamed[e.id] && renamed[e.id].id !== e.id ? {} : { removedPositions: e.removedPositions }),
         })),
       }));
-      const saved = await runAsUser(user.id, () => saveRoutine(user.id, days, { baseVersion: parsedOptions.data?.baseVersion }));
+      const saved = await runAsUser(user.id, () => saveRoutine(user.id, days, { baseVersion, renames: plan.writes }));
       const { removedFrom } = saved;
       version = saved.version;
       removedCount = removedFrom.length;
@@ -119,8 +124,13 @@ export async function saveRoutineAction(
         ).catch((enqueueErr) => Sentry.captureException(enqueueErr, { tags: { action: "rebuild_targets_enqueue" } }));
       }
     } catch (err) {
-      Sentry.logger.warn("Routine save rejected", { user_id: user.id, error_type: err instanceof Error ? err.name : typeof err });
-      return fail(err instanceof Error ? err.message : "Não foi possível salvar os treinos.");
+      if (!(err instanceof RoutineError)) {
+        // Not a rule: a database error carries the SQL and its parameters in the message, so it never reaches the user.
+        Sentry.captureException(err, { tags: { action: "save_routine" } });
+        return fail("Não foi possível salvar os treinos. Tente de novo.");
+      }
+      Sentry.logger.warn("Routine save rejected", { user_id: user.id, error_type: err.name });
+      return fail(err.message);
     }
     Sentry.logger.info("Routine saved", {
       user_id: user.id,
@@ -197,7 +207,12 @@ export async function deleteExerciseFromSessionAction(input: { sessionId: string
   });
 }
 
-const SetAddInput =SetEditInput.omit({ setId: true }).extend({ sessionId: z.uuid(), exerciseId: z.uuid() });
+const SetAddInput = SetEditInput.omit({ setId: true }).extend({
+  sessionId: z.uuid(),
+  exerciseId: z.uuid(),
+  // One per attempt, resent on every retry of it. Optional so a page loaded before this existed still saves.
+  idempotencyKey: z.uuid().optional(),
+});
 
 export async function addSetAction(input: z.input<typeof SetAddInput>): Promise<ActionResult> {
   return traced("addSetAction", async () => {
@@ -205,8 +220,15 @@ export async function addSetAction(input: z.input<typeof SetAddInput>): Promise<
     if (!user) return fail(SUBSCRIPTION_REQUIRED);
     const parsed = SetAddInput.safeParse(input);
     if (!parsed.success) return fail("Valores inválidos. Carga até 1000 kg e de 1 a 100 repetições.");
-    const { sessionId, ...set } = parsed.data;
-    if (!(await runAsUser(user.id, () => addSetToSession(user, sessionId, set)))) return fail("Treino ou exercício não encontrado.");
+    const { sessionId, idempotencyKey: requestId, ...set } = parsed.data;
+    try {
+      if (!(await runAsUser(user.id, () => addSetToSession(user, sessionId, { ...set, requestId })))) return fail("Treino ou exercício não encontrado.");
+    } catch (err) {
+      if (!(err instanceof SetAlreadyAddedError)) throw err;
+      // Shows the set that was saved, so the user can decide whether they still want another one.
+      refresh();
+      return { ok: false, error: "A tentativa anterior já tinha salvado uma série. Confira o treino antes de adicionar outra.", code: "set_already_added" };
+    }
     Sentry.logger.info("Set added", { user_id: user.id, source: "web" });
     refresh();
     return { ok: true, data: undefined };
@@ -262,8 +284,14 @@ export async function createTelegramLinkAction(): Promise<ActionResult<{ url: st
     const user = await currentAppUser();
     const bot = process.env.TELEGRAM_BOT_USERNAME;
     if (!bot) return fail("Bot do Telegram não configurado.");
-    const token = await runAsUser(user.id, () => createLinkToken(user.id));
-    return { ok: true, data: { url: `https://t.me/${bot.replace(/^@/, "")}?start=${token}` } };
+    try {
+      const token = await runAsUser(user.id, () => createLinkToken(user.id));
+      return { ok: true, data: { url: `https://t.me/${bot.replace(/^@/, "")}?start=${token}` } };
+    } catch (err) {
+      if (!(err instanceof TooManyAttemptsError)) throw err;
+      Sentry.logger.warn("Telegram link rate limited", { user_id: user.id });
+      return fail(TOO_MANY_ATTEMPTS);
+    }
   });
 }
 
@@ -298,6 +326,7 @@ export async function startCheckoutAction(input: z.input<typeof CheckoutInput>):
     // z.uuid accepts upper case, but Stripe compares keys byte for byte: one spelling for the claim and for Stripe.
     const idempotencyKey = parsed.data.idempotencyKey?.toLowerCase();
     try {
+      await countCheckoutAttempt(user.id);
       const open = () => createCheckoutUrl(user, plan);
       const saved = idempotencyKey ? await runOnce({ userId: user.id, scope: "checkout", key: idempotencyKey, fingerprint: plan }, open) : await open();
       // A replayed answer may be a Session that expired meanwhile: never hand that back as a success. The saved
@@ -309,6 +338,10 @@ export async function startCheckoutAction(input: z.input<typeof CheckoutInput>):
     } catch (err) {
       if (err instanceof IdempotencyKeyReusedError) return fail("Essa tentativa de pagamento era de outro plano. Recarregue a página.");
       if (err instanceof IdempotencyInProgressError || err instanceof CheckoutInProgressError) return fail("Seu pagamento ainda está sendo aberto. Tente de novo em instantes.");
+      if (err instanceof TooManyAttemptsError) {
+        Sentry.logger.warn("Checkout rate limited", { user_id: user.id });
+        return fail(TOO_MANY_ATTEMPTS);
+      }
       Sentry.captureException(err, { tags: { action: "start_checkout" } });
       return fail("Não foi possível abrir o pagamento. Tente de novo.");
     }

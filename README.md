@@ -87,7 +87,16 @@ Telegram → POST /api/telegram/webhook   valida o secret, aplica os limites (60
   - **Ativação**: assinou (`trialing`/`active`) e não conectou o Telegram. 1h, 24h e 72h após o início da assinatura, com link para o painel. E-mail de serviço: sem descadastro, enviado mesmo para quem se descadastrou do marketing.
   - **Inatividade**: assinante (ou cortesia) com Telegram conectado e sem treino há 7, 14 e 21 dias (contados do último treino, ou do vínculo se nunca treinou), com o próximo treino da rotina e link para o bot. Marketing: respeita o descadastro e traz o link. Treinar de novo encerra a sequência; a próxima pausa recomeça do zero.
   - **Pagamento recusado**: assinatura `past_due`, logo que a renovação falha e de novo após 4 dias (dentro da carência de 7), com link para a fatura em aberto (ou para as configurações). E-mail de serviço. Se as notificações de pagamento recusado do próprio Stripe estiverem ligadas (Settings → Billing → Subscriptions and emails), desligue-as para não duplicar.
-- **`purge`** (diário, às 4h de Brasília): apaga o texto bruto das mensagens após 30 dias, tokens usados ou expirados, contadores e logs de lembretes/relatórios com mais de 90 dias, eventos do Stripe já processados após 90 dias e registros de idempotência após 1 dia.
+- **`purge`** (diário, às 4h de Brasília): apaga o texto bruto das mensagens após 30 dias, tokens do Telegram vencidos (os usados assim que vencem, os demais um dia depois), contadores e logs de lembretes/relatórios com mais de 90 dias, eventos do Stripe após 90 dias (menos os não concluídos que ainda podem ser recuperados) e registros de idempotência após 1 dia.
+- **`stripe-event-recovery`** (de hora em hora): reenfileira eventos do Stripe recebidos há mais de 15 minutos e ainda não concluídos.
+
+**Antes de voltar o Trigger.dev para uma versão sem a `stripe-event-recovery`:** o `purge` antigo apaga todo evento do Stripe com mais de 90 dias, inclusive os não concluídos, e a migração não impede isso. Veja se há algum perto do prazo:
+
+```sql
+select * from stripe_events where processed_at is null and work is not null and received_at < now() - interval '80 days';
+```
+
+Se houver, conclua-os antes de voltar (corrija a causa e espere a próxima hora) ou exporte essas linhas com `\copy` e insira-as de novo quando a versão nova voltar.
 
 Além das agendadas, há tasks disparadas pelo app: `telegram-handle-update`, `stripe-event`, `clerk-user-created|updated|deleted`, `close-inactive-session` e `rebuild-targets` (recalcula as metas a partir do histórico).
 
@@ -306,6 +315,7 @@ npm run typecheck
 npm test                   # vitest (unitários): motor de progressão, sessão, recordes, lembretes
 npm run test:integration   # banco real + serviços externos simulados (usa o .env.test)
 npm run test:all           # unitários + integração
+npm run test:e2e           # navegador, com Clerk e Stripe em modo teste (uma vez antes: npx playwright install chromium)
 ```
 
 Os testes de integração leem só o `.env.test` (nunca o `.env`) e recriam o schema e fazem `TRUNCATE` nas tabelas a cada execução. Por isso, em `.env.test`:
@@ -313,7 +323,10 @@ Os testes de integração leem só o `.env.test` (nunca o `.env`) e recriam o sc
 - `DATABASE_URL`: uma branch **descartável do Neon só para execuções locais**, separada da branch usada pelo CI (duas suítes no mesmo banco apagam os dados uma da outra no meio da execução).
 - `TEST_DB_HOST`: o host dessa branch local. A suíte aborta se não for o host de `DATABASE_URL` ou se for o de algum banco em `.env*`.
 - `CI_TEST_DB_HOST`: o host da branch de teste do CI (o mesmo do secret `TEST_DATABASE_URL`). Obrigatório fora do CI: a suíte aborta sem ele ou se `DATABASE_URL` apontar para esse host.
+- Só uma execução por vez usa cada banco: a segunda para antes de apagar qualquer coisa e avisa. Se uma execução for interrompida, a trava expira em até 1 minuto (`tests/integration/lock.ts`).
 - As demais variáveis exigidas pelo app, com valores falsos (Stripe, Clerk, OpenAI e Telegram são simulados): `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `CLERK_WEBHOOK_SIGNING_SECRET`, `TRIGGER_SECRET_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_ANNUAL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` e `OPENAI_API_KEY`. A lista completa, com valores de exemplo, está no passo "Criar .env.test" de `.github/workflows/ci.yml`.
+
+O teste no navegador (`e2e/`) usa o mesmo banco do `.env.test` (apagado a cada execução, com a mesma trava) e, do `.env`, só as chaves de **modo teste** do Clerk e do Stripe e os 2 preços; com chave de produção ele para antes de começar. Ele sobe o app na porta 3100, então feche antes o `npm run dev` deste projeto. As contas que cria no Clerk e no Stripe são apagadas no fim de cada teste. Os webhooks não são cobertos: o pagamento entra no app pela volta do checkout. Fica fora do CI.
 
 O CI (`.github/workflows/ci.yml`) roda lint, typecheck, `db:check`, testes unitários, build e testes de integração em cada push na `main` e em cada PR. Em PRs vindos de forks, que não recebem os secrets, os testes de integração são pulados.
 

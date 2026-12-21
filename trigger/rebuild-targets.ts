@@ -1,6 +1,6 @@
 import { task } from "@trigger.dev/sdk";
 import { eq } from "drizzle-orm";
-import { db, users } from "@/db/client";
+import { db, runAsBot, users } from "@/db/client";
 import { rebuildTargets } from "@/lib/services/workout";
 import { log } from "./log";
 
@@ -22,12 +22,16 @@ export const rebuildTargetsTask = task({
     randomize: true,
   },
   run: async ({ userId, exerciseIds }: RebuildTargetsPayload) => {
-    const user = await db.query.users.findFirst({
-      where: eq(users.id, userId),
+    const rebuilt = await runAsBot(userId, async () => {
+      const user = await db.query.users.findFirst({
+        where: eq(users.id, userId),
+      });
+      // The account was deleted meanwhile: nothing left to rebuild.
+      if (!user) return false;
+      await rebuildTargets(user, exerciseIds);
+      return true;
     });
-    // The account was deleted meanwhile: nothing left to rebuild.
-    if (!user) return { rebuilt: false };
-    await rebuildTargets(user, exerciseIds);
+    if (!rebuilt) return { rebuilt: false };
     log.info("Targets rebuilt in background", {
       user_id: userId,
       exercise_count: exerciseIds.length,
