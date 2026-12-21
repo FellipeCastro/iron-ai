@@ -476,7 +476,7 @@ export const emailLog = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     kind: text("kind", {
-      enum: ["cart_1", "cart_2", "cart_3", "activation_1", "activation_2", "activation_3", "inactive_1", "inactive_2", "inactive_3", "payment_1", "payment_2"],
+      enum: ["cart_1", "cart_2", "cart_3", "activation_1", "activation_2", "activation_3", "inactive_1", "inactive_2", "inactive_3", "payment_1", "payment_2", "winback_1", "winback_2", "winback_3"],
     }).notNull(),
     ref: text("ref").notNull().default(""),
     // When the step was first claimed (= the first send attempt): the Resend idempotency window counts from here.

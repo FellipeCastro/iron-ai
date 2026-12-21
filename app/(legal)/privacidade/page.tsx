@@ -111,7 +111,9 @@ const sections: LegalSection[] = [
           <li>
             <Strong>Lembrar você de concluir a assinatura</Strong> — se você criar a conta e não escolher um plano, enviamos
             até três e-mails (cerca de 1 hora, 1 dia e 3 dias depois do cadastro) com o link para concluir. Paramos assim que
-            você assina, e todo e-mail tem um link para não receber mais, que vale na hora. Base legal: legítimo interesse.
+            você assina, e todo e-mail tem um link para não receber mais, que vale na hora. Além desses, quem criou a conta antes
+            de 22 de dezembro de 2026 e não assinou pode receber até três e-mails entre dezembro de 2026 e janeiro de 2027,
+            com uma pergunta sobre o motivo e uma oferta de teste grátis. Base legal: legítimo interesse.
           </li>
           <li>
             <Strong>Melhorar o produto</Strong> — a partir do feedback que você escolher enviar. Base legal: legítimo interesse.
@@ -175,7 +177,7 @@ const sections: LegalSection[] = [
               "Monitoramento de erros e desempenho; formulário de feedback",
               "Dados técnicos (rota, erro, tempos) e um identificador interno de usuário; o texto que você enviar no feedback e, se você anexar, uma captura de tela",
             ],
-            [<Strong key="8">Resend</Strong>, "Envio dos e-mails de lembrete para concluir a assinatura", "E-mail, primeiro nome e o conteúdo do e-mail"],
+            [<Strong key="8">Resend</Strong>, "Envio dos e-mails de lembrete para concluir a assinatura e de oferta de teste", "E-mail, primeiro nome e o conteúdo do e-mail"],
             [<Strong key="7">Vercel</Strong>, "Hospedagem do site", "Dados técnicos de acesso (como endereço IP)"],
           ]}
         />
@@ -341,7 +343,7 @@ export default function PrivacyPage() {
     <LegalPage
       eyebrow="Legal"
       title="Política de privacidade"
-      updatedAt="8 de dezembro de 2026"
+      updatedAt="21 de dezembro de 2026"
       intro={
         <p>
           Esta política explica, de forma direta, quais dados o Iron AI trata quando você usa o site e o bot no Telegram, para

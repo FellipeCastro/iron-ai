@@ -90,6 +90,29 @@ Telegram → POST /api/telegram/webhook   valida o secret, aplica os limites (60
 - **`purge`** (diário, às 4h de Brasília): apaga o texto bruto das mensagens após 30 dias, tokens do Telegram vencidos (os usados assim que vencem, os demais um dia depois), contadores e logs de lembretes/relatórios com mais de 90 dias, eventos do Stripe após 90 dias (menos os não concluídos que ainda podem ser recuperados) e registros de idempotência após 1 dia.
 - **`stripe-event-recovery`** (de hora em hora): reenfileira eventos do Stripe recebidos há mais de 15 minutos e ainda não concluídos.
 
+### Campanha de reativação (`winback-campaign`, manual)
+Campanha única para contas criadas antes de 22/12/2026 que nunca assinaram. Não tem cron: cada etapa é disparada no Trigger.dev (ambiente **prod** → Tasks → `winback-campaign` → Test).
+
+| Etapa | E-mail | Datas aceitas | Quem recebe |
+|---|---|---|---|
+| 1 | Pergunta | 22 a 29/12 | quem nunca recebeu a recuperação automática |
+| 2 | 7 dias grátis | 4 e 5/1 | os mesmos, e quem já recebeu o último e-mail da recuperação (`cart_3`) |
+| 3 | Encerramento | 7 a 9/1 | os da etapa 1 |
+
+Quem está no meio da recuperação automática, assinou, tem cortesia ou se descadastrou fica fora.
+
+1. Simule: `{ "step": 1 }`. A saída lista quem receberia (ids internos e da Clerk), sem enviar.
+2. Envie: `{ "step": 1, "dryRun": false }`. Repetir não reenvia. Se `failed` for maior que 0, rode de novo depois de 15 minutos e em até 23 horas.
+3. Nas etapas 2 e 3, passe quem já respondeu: `"exclude": ["user_..."]` (o id está na Clerk, em Users).
+
+Quem responder "quero" recebe a cortesia, que **não expira sozinha**. Libere e, no 7º dia, desligue:
+
+```sql
+update users set complimentary = true  where clerk_id = 'user_...';
+update users set complimentary = false where clerk_id = 'user_...';
+```
+
+### Voltar a versão do Trigger.dev
 **Antes de voltar o Trigger.dev para uma versão sem a `stripe-event-recovery`:** o `purge` antigo apaga todo evento do Stripe com mais de 90 dias, inclusive os não concluídos, e a migração não impede isso. Veja se há algum perto do prazo:
 
 ```sql
