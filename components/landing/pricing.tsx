@@ -32,8 +32,8 @@ type PlanProps = {
 };
 
 function Plan({ plan, name, price, period, note, highlight = false }: PlanProps) {
-  const tone = highlight ? "bg-surface-dark text-white shadow-[0_20px_50px_rgba(0,0,0,0.28)]" : "bg-card text-foreground shadow-[0_8px_30px_rgba(0,0,0,0.06)]";
-  const muted = highlight ? "text-line" : "text-muted-foreground";
+  const tone = highlight ? "bg-surface-dark text-white shadow-[0_20px_50px_rgba(0,0,0,0.28)]" : "bg-card text-foreground dark:border shadow-[0_8px_30px_rgba(0,0,0,0.06)]";
+  const muted = highlight ? "text-white/80" : "text-muted-foreground";
   return (
     <article className={`relative flex flex-col rounded-card px-8 pt-9 pb-8 ${tone}`}>
       {highlight && (
@@ -50,7 +50,7 @@ function Plan({ plan, name, price, period, note, highlight = false }: PlanProps)
       <ul className="mt-7 mb-8 flex flex-col gap-3.5">
         {features.map((feature) => (
           <li key={feature} className={`flex items-start gap-3 text-[15px] leading-5 ${highlight ? "text-white" : "text-strong"}`}>
-            <CheckIcon className={`mt-0.5 size-5 shrink-0 ${highlight ? "text-[#4ade80]" : "text-[#16a34a]"}`} />
+            <CheckIcon className={`mt-0.5 size-5 shrink-0 ${highlight ? "text-[#4ade80]" : "text-[#16a34a] dark:text-success"}`} />
             {feature}
           </li>
         ))}
@@ -70,7 +70,7 @@ export function Pricing() {
       <h2 className="text-center text-[32px] leading-tight font-semibold tracking-[-0.01em] sm:text-[44px] lg:text-[48px]">
         Dois planos, os mesmos recursos
       </h2>
-      <p className="mt-2 text-center text-[18px] text-[#333]">
+      <p className="mt-2 text-center text-[18px] text-[#333] dark:text-muted-foreground">
         Todos os recursos liberados. Escolha o plano que cabe no seu treino.
       </p>
       <div className="mx-auto mt-[72px] grid max-w-[880px] gap-8 md:grid-cols-2">

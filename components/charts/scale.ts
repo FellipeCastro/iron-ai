@@ -2,15 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 
+/** CSS variables, so the chart follows the page theme. */
 export const CHART = {
-  series: "#f43f5e",
-  seriesMuted: "#fecdd3",
-  series2: "#1e1a24",
+  series: "var(--brand)",
+  seriesMuted: "var(--chart-muted)",
+  series2: "var(--chart-2)",
   /** Personal-record markers: the --record amber. */
-  record: "#f59e0b",
-  grid: "#ececec",
-  axis: "#8a8a94",
-  surface: "#ffffff",
+  record: "var(--record)",
+  grid: "var(--divider)",
+  axis: "var(--subtle)",
+  surface: "var(--card)",
 };
 
 /** Same chart on a dark card (`bg-surface-dark`): the second series and labels turn white. */
@@ -19,7 +20,7 @@ export const CHART_DARK: typeof CHART = {
   series2: "rgba(255,255,255,0.85)",
   grid: "rgba(255,255,255,0.08)",
   axis: "rgba(255,255,255,0.5)",
-  surface: "#1e1a24",
+  surface: "var(--surface-dark)",
 };
 
 /** Round tick values covering [min, max] (about `count` ticks). */

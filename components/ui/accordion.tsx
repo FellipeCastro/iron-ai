@@ -52,11 +52,31 @@ function AccordionTrigger({
   )
 }
 
+// With `forceMount` Radix never hides closed content, so it collapses here with CSS. The transition is on an
+// inner div because Radix resets the transition of its own element to measure it.
 function AccordionContent({
   className,
   children,
+  forceMount,
   ...props
 }: React.ComponentProps<typeof AccordionPrimitive.Content>) {
+  if (forceMount) {
+    return (
+      <AccordionPrimitive.Content
+        data-slot="accordion-content"
+        forceMount
+        className="group/accordion-content text-sm"
+        {...props}
+      >
+        <div className="invisible grid grid-rows-[0fr] transition-[grid-template-rows,visibility] duration-200 ease-out group-data-[state=open]/accordion-content:visible group-data-[state=open]/accordion-content:grid-rows-[1fr] motion-reduce:transition-none">
+          <div className="min-h-0 overflow-hidden">
+            <div className={cn("pt-0 pb-4", className)}>{children}</div>
+          </div>
+        </div>
+      </AccordionPrimitive.Content>
+    )
+  }
+
   return (
     <AccordionPrimitive.Content
       data-slot="accordion-content"

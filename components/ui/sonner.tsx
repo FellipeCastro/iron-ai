@@ -10,7 +10,7 @@ import {
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
 // Iron AI toast: a dark pill centered at the bottom, kept above the mobile bottom nav.
-// The app has no dark mode yet, so the toaster is pinned to the light theme.
+// It is dark on both themes (colors below), so Sonner's own theme stays fixed.
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner

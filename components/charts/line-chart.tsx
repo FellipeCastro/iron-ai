@@ -38,7 +38,7 @@ export function LineChart({
   dark?: boolean;
 }) {
   const CHART = dark ? CHART_DARK : CHART_LIGHT;
-  const ink = dark ? "#fff" : "#111";
+  const ink = dark ? "#fff" : "var(--foreground)";
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(null);
 

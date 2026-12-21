@@ -11,6 +11,7 @@
  * Use the utilities (bg-primary, text-muted-foreground, text-brand...) instead of hex values.
  */
 :root {
+  color-scheme: light;
   --radius: 0.5rem;
 
   --background: #ffffff;
@@ -56,6 +57,18 @@
   --record-foreground: #b45309;
   --record-bg: #fffbeb;
   --activity: #2563eb;
+  /* The same blue for text: lighter on dark so it stays readable. */
+  --activity-text: #2563eb;
+
+  /* Charts on a card: second series and muted bars. */
+  --chart-2: #1e1a24;
+  --chart-muted: #fecdd3;
+
+  /* Clerk redefines --border and --accent on its own elements. These copies are resolved here, on :root, so they keep
+     our values inside Clerk components (lib/clerk-appearance.ts). */
+  --clerk-line: var(--border);
+  --clerk-hover: var(--accent);
+  --clerk-surface: var(--card);
 
   /* Toast bottom offset: clears the mobile bottom nav (app-nav.tsx, hidden from lg up). */
   --toaster-offset-bottom: 96px;
@@ -67,8 +80,49 @@
   }
 }
 
-/* Dark mode is not enabled yet: no `.dark` class is ever applied. Fill these in when it is. */
+/* Dark theme: `.dark` goes on <html> (lib/theme.ts). Neutrals keep the violet tint of surface-dark. From back to front:
+   soft (page) < background < card < muted/accent < surface-dark, so the protagonist cards still stand out. */
 .dark {
+  color-scheme: dark;
+
+  --background: #100e13;
+  --foreground: #f4f3f6;
+  --card: #18151d;
+  --card-foreground: #f4f3f6;
+  --popover: #1d1a23;
+  --popover-foreground: #f4f3f6;
+  --primary: #f4f3f6;
+  --primary-foreground: #111111;
+  --secondary: #26222e;
+  --secondary-foreground: #f4f3f6;
+  --muted: #221f29;
+  --muted-foreground: #a8a4b1;
+  --accent: #2a2632;
+  --accent-foreground: #f4f3f6;
+  --border: #2f2a38;
+  --input: #3b3546;
+  --ring: #f4f3f6;
+
+  --surface-dark: #2b2536;
+  --subtle: #918d9b;
+  --strong: #d5d3da;
+  --divider: #2a2632;
+  --hairline: #26222e;
+  --soft: #0c0a0f;
+  --line: #4a4356;
+  --faint: #736e7e;
+  --success: #4ade80;
+  --success-bg: #12291c;
+  --danger: #fb7185;
+  --danger-bg: #34151e;
+  --danger-border: #63253a;
+
+  --record-foreground: #fbbf24;
+  --record-bg: #2f2310;
+  --activity-text: #60a5fa;
+
+  --chart-2: #d5d3da;
+  --chart-muted: #63253a;
 }
 
 @theme inline {
@@ -125,6 +179,9 @@
   --color-record-foreground: var(--record-foreground);
   --color-record-bg: var(--record-bg);
   --color-activity: var(--activity);
+  --color-activity-text: var(--activity-text);
+  --color-clerk-line: var(--clerk-line);
+  --color-clerk-hover: var(--clerk-hover);
 }
 
 html {
