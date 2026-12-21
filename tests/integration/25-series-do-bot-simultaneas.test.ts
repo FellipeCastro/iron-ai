@@ -57,6 +57,20 @@ describe("duas mensagens diferentes do mesmo usuário ao mesmo tempo", () => {
     expect((await valid(user.id)).map((s) => s.position)).toEqual([1, 2, 3, 4, 5]);
   });
 
+  it("quando a segunda mensagem lê o treino logo depois de a primeira gravar, no mesmo milissegundo, então as séries dela vêm depois", async () => {
+    const { user, exercise, open } = await scenario(6);
+    await open(0);
+    const now = new Date();
+    const logAt = (reps: number, updateId: number) => logSets(user, null, [{ exerciseId: exercise.id, weight: 80, reps, count: 2 }], now, null, updateId);
+
+    await logAt(8, 9001);
+    await logAt(9, 9002);
+
+    const sets = await valid(user.id);
+    expect(sets.map((s) => s.position)).toEqual([1, 2, 3, 4]);
+    expect(sets.map((s) => s.reps)).toEqual([8, 8, 9, 9]);
+  });
+
   it("quando não há treino aberto, então abre um só e as duas séries entram nele", async () => {
     const { user, log } = await scenario(3);
 

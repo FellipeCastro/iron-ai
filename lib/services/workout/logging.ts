@@ -141,8 +141,8 @@ export async function logSets(
       loadTargets(user.id, exerciseIds),
       loadLog(user.id, { exerciseIds }),
     ]);
-    // After losing a race the sets go after the ones that got in first, even if those were created later than `now`.
-    const lastCreated = attempt === 0 ? 0 : Math.max(0, ...sessionSets.map((s) => s.createdAt.getTime() + 1));
+    // The sets always go after the ones already in the session: a concurrent message may have written first, at or after `now`.
+    const lastCreated = Math.max(0, ...sessionSets.map((s) => s.createdAt.getTime() + 1));
     const createdFrom = Math.max(now.getTime(), lastCreated);
     rows = planSetRows(day, sessionSets, priorLog, targets, inputs).map((r, i) => ({ id: crypto.randomUUID(), ...r, createdAt: new Date(createdFrom + i) }));
     inserted = await writeSets(user.id, session.id, sessionSets.map((s) => s.id), rows, exerciseIds, now, sourceUpdateId);
