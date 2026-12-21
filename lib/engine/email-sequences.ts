@@ -4,7 +4,7 @@
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-export type SequenceName = "cart" | "activation" | "inactive" | "payment";
+export type SequenceName = "cart" | "activation" | "inactive" | "payment" | "winback";
 
 export type SequenceTiming = {
   /** Delay after the clock starts for each step, in order (step 1 = delays[0]). */
@@ -22,6 +22,8 @@ export const SEQUENCES: Record<SequenceName, SequenceTiming> = {
   inactive: { delays: [7 * DAY, 14 * DAY, 21 * DAY], maxAgeMs: 30 * DAY },
   // Renewal failed (counted from the start of the unpaid period). Ends with the past_due grace (lib/services/access.ts).
   payment: { delays: [0, 4 * DAY], maxAgeMs: 7 * DAY },
+  // One-off campaign for old leads, each step started by hand (lib/engine/winback.ts): 22/12, 4/1 and 7/1.
+  winback: { delays: [0, 13 * DAY, 16 * DAY], maxAgeMs: 30 * DAY },
 };
 
 /**

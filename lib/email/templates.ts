@@ -1,4 +1,5 @@
 import type { CartStep } from "@/lib/engine/cart-recovery";
+import type { WinbackGroup, WinbackStep } from "@/lib/engine/winback";
 import { siteUrl } from "@/lib/env";
 import { ANNUAL_PRICE, MONTHLY_PRICE } from "@/lib/pricing";
 
@@ -61,6 +62,49 @@ export type CartEmailInput = { firstName?: string | null; subscribeUrl: string; 
 
 export function cartRecoveryEmail(step: CartStep, { firstName, subscribeUrl, unsubscribeUrl }: CartEmailInput) {
   return render(COPY[step](greeting(firstName)), {
+    linkUrl: subscribeUrl,
+    footer: "Você recebeu este e-mail porque criou uma conta no Iron AI e ainda não escolheu um plano.",
+    unsubscribeUrl,
+  });
+}
+
+// ---------- Win-back: one-off campaign for old leads (marketing, with unsubscribe) ----------
+
+const WINBACK_COPY: Record<WinbackStep, (hi: string, group: WinbackGroup) => Copy> = {
+  1: (hi) => ({
+    subject: "O que faltou?",
+    preheader: "Pode responder em uma linha.",
+    paragraphs: [
+      hi,
+      "Você criou uma conta no Iron AI e não chegou a assinar. Queria entender o motivo: foi o preço, o Telegram, ou não ficou claro como funciona?",
+      "Pode responder em uma linha. Sou eu que leio.",
+    ],
+  }),
+  2: (hi, group) => ({
+    subject: "7 dias para testar o Iron AI",
+    preheader: "Sem cartão. É só responder este e-mail.",
+    paragraphs: [
+      hi,
+      ...(group === "farewell" ? ["Eu tinha dito que não escreveria mais, mas agora tenho algo novo para oferecer."] : []),
+      "Hoje o Iron AI pede a assinatura antes de você testar. Quero fazer diferente com quem já criou conta: libero 7 dias grátis, sem cartão.",
+      "Você manda “supino 3x10 com 20kg” no Telegram, e ele guarda o treino e calcula a carga do próximo.",
+      "Se quiser, responda “quero” até quarta, 6/1, que eu libero.",
+    ],
+  }),
+  3: (hi) => ({
+    subject: "Encerrando por aqui",
+    preheader: "Sua conta continua criada.",
+    paragraphs: [
+      hi,
+      { link: ["Não vou mais escrever sobre isso. Sua conta continua criada, e ", "os planos estão aqui", " se quiser voltar."] },
+    ],
+  }),
+};
+
+export type WinbackEmailInput = CartEmailInput & { group: WinbackGroup };
+
+export function winbackEmail(step: WinbackStep, { firstName, group, subscribeUrl, unsubscribeUrl }: WinbackEmailInput) {
+  return render(WINBACK_COPY[step](greeting(firstName), group), {
     linkUrl: subscribeUrl,
     footer: "Você recebeu este e-mail porque criou uma conta no Iron AI e ainda não escolheu um plano.",
     unsubscribeUrl,
@@ -208,7 +252,7 @@ export function paymentFailedEmail(step: number, { firstName, payUrl }: PaymentF
 // ---------- Layout ----------
 
 type RenderOptions = {
-  /** The URL behind the one link in the copy. */
+  /** The URL behind the one link in the copy, when it has one. */
   linkUrl: string;
   /** Why the reader got this e-mail. */
   footer: string;

@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { sendEmail } from "../lib/email/client";
-import { activationEmail, cartRecoveryEmail, inactivityEmail, paymentFailedEmail } from "../lib/email/templates";
+import { activationEmail, cartRecoveryEmail, inactivityEmail, paymentFailedEmail, winbackEmail } from "../lib/email/templates";
 import { siteUrl } from "../lib/env";
 
 /**
@@ -49,6 +49,11 @@ const emails: { id: string; label: string; email: { subject: string; html: strin
     id: `payment_${step}`,
     label: `Pagamento recusado ${step} (${["na hora", "4 dias depois"][step - 1]})`,
     email: paymentFailedEmail(step, { firstName, payUrl: "https://invoice.stripe.com/i/exemplo" }),
+  })),
+  ...([[1, "fresh"], [2, "fresh"], [2, "farewell"], [3, "fresh"]] as const).map(([step, group]) => ({
+    id: `winback_${step}_${group}`,
+    label: `Campanha ${step} (${group === "fresh" ? "nunca recebeu e-mail" : "já recebeu o último da recuperação"})`,
+    email: winbackEmail(step, { firstName, group, subscribeUrl: `${site}/assinar`, unsubscribeUrl }),
   })),
   {
     id: "no_name",
