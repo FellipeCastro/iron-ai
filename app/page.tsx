@@ -18,6 +18,7 @@ import {
   TelegramIcon,
   TimerIcon,
 } from "@/components/landing/icons";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { siteUrl } from "@/lib/env";
 import { PRIVACY_URL, TERMS_URL } from "@/lib/routes";
 
@@ -72,7 +73,7 @@ const chatCards = [
 
 const reasons = [
   {
-    icon: <TimerIcon className="size-7" />,
+    icon: <TimerIcon className="size-7 text-surface-dark dark:text-foreground" />,
     title: "Sem planilha, sem menu",
     text: "Escreva como falaria com um colega de treino: “supino 3x10 com 20kg”. O Iron AI entende exercício, carga e repetições e salva a série.",
   },
@@ -82,7 +83,7 @@ const reasons = [
     text: "Bateu a meta, a próxima série ganha +1 rep. Chegou a 12 reps, a carga sobe e as reps voltam para 6. Você sempre sabe o que fazer na série seguinte.",
   },
   {
-    icon: <DumbbellIcon className="size-8" />,
+    icon: <DumbbellIcon className="size-8 text-surface-dark dark:text-foreground" />,
     title: "Treine com constância",
     text: "Lembretes nos seus dias e horários de treino, rodízio A→B→C automático e um resumo ao final de cada sessão para você não perder o ritmo.",
   },
@@ -208,14 +209,14 @@ const jsonLd = {
  */
 export default function Home() {
   return (
-    <div className="bg-[linear-gradient(180deg,#ffffff_0px,#fffffc_400px,#fffff6_1500px,#fffff1_2500px,#fdfef2_3000px,#f7fbf7_4000px,#f1f8fd_5000px)] text-foreground">
+    <div className="bg-[linear-gradient(180deg,#ffffff_0px,#fffffc_400px,#fffff6_1500px,#fffff1_2500px,#fdfef2_3000px,#f7fbf7_4000px,#f1f8fd_5000px)] dark:bg-background dark:bg-none text-foreground">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
 
       {/* Header */}
-      <header className="sticky top-0 z-50 border-b border-black/5 bg-white/60 backdrop-blur-xl backdrop-saturate-150">
+      <header className="sticky top-0 z-50 border-b border-black/5 bg-white/60 dark:border-border dark:bg-background/70 backdrop-blur-xl backdrop-saturate-150">
         <div className="mx-auto flex h-20 max-w-[1440px] items-center justify-between px-6 lg:px-12">
           <Logo />
           <nav className="hidden items-center gap-6 text-[15px] font-medium lg:flex">
@@ -233,14 +234,14 @@ export default function Home() {
       {/* Hero */}
       <section className="mx-auto grid max-w-[1440px] items-center gap-10 px-6 pt-10 pb-24 lg:min-h-[820px] lg:grid-cols-[1fr_700px] lg:px-0 lg:pt-0 lg:pb-0 lg:pl-[105px]">
         <div className="lg:-mt-[150px]">
-          <div className="hidden items-center gap-2.5 rounded-md sm:inline-flex border border-[#e3e3e3] bg-white py-1 pr-3 pl-2">
+          <div className="hidden items-center gap-2.5 rounded-md sm:inline-flex border border-[#e3e3e3] bg-white dark:border-border dark:bg-card py-1 pr-3 pl-2">
             <div className="flex -space-x-2">
               {[
                 ["💪", "bg-[#fde68a]"],
                 ["🏋️", "bg-[#bfdbfe]"],
                 ["🔥", "bg-[#fecaca]"],
               ].map(([emoji, bg]) => (
-                <span key={emoji} className={`flex size-[34px] items-center justify-center rounded-full border-2 border-white text-[16px] ${bg}`}>
+                <span key={emoji} className={`flex size-[34px] items-center justify-center rounded-full border-2 border-white text-[16px] dark:border-card ${bg}`}>
                   {emoji}
                 </span>
               ))}
@@ -278,9 +279,9 @@ export default function Home() {
           />
           <svg
             viewBox="0 0 120 80"
-            className="absolute top-[150px] left-[40%] w-[52px] lg:top-[200px] lg:left-[280px] lg:w-[115px]"
+            className="absolute top-[150px] left-[40%] w-[52px] text-foreground lg:top-[200px] lg:left-[280px] lg:w-[115px]"
             fill="none"
-            stroke="#111"
+            stroke="currentColor"
             strokeWidth={1.6}
             strokeLinecap="round"
             aria-hidden
@@ -343,7 +344,7 @@ export default function Home() {
         <h2 className="text-center text-[32px] leading-tight sm:text-[44px] font-semibold tracking-[-0.01em] lg:text-[48px]">
           Por que ter um contato inteligente no treino?
         </h2>
-        <p className="mt-2 text-center text-[18px] text-[#333]">Registre pelo chat e saiba exatamente quando subir a carga.</p>
+        <p className="mt-2 text-center text-[18px] text-[#333] dark:text-muted-foreground">Registre pelo chat e saiba exatamente quando subir a carga.</p>
         <div className="mx-auto mt-[84px] grid max-w-[1120px] gap-8 md:grid-cols-3">
           {reasons.map((reason) => (
             <article key={reason.title} className="rounded-card border bg-card px-8 pt-8 pb-10 shadow-panel">
@@ -359,12 +360,12 @@ export default function Home() {
       <section id="progressao" className="mx-auto grid max-w-[1440px] scroll-mt-20 items-center gap-10 px-6 pt-[235px] pb-[260px] lg:grid-cols-[1fr_480px] lg:pl-[145px] lg:pr-[110px]">
         <div>
           <p className="text-[14px] font-medium tracking-[0.08em] text-brand uppercase">Novo recurso</p>
-          <h2 className="mt-6 text-[34px] leading-[44px] font-semibold sm:text-[48px] sm:leading-[60px] tracking-[-0.01em] text-[#1f2433]">
+          <h2 className="mt-6 text-[34px] leading-[44px] font-semibold sm:text-[48px] sm:leading-[60px] tracking-[-0.01em] text-[#1f2433] dark:text-foreground">
             Progressão automática,
             <br /> 
             sem planilha! 📈💪
           </h2>
-          <p className="mt-8 text-[18px] text-[#475569]">Você só treina, a conta é com a gente :)</p>
+          <p className="mt-8 text-[18px] text-[#475569] dark:text-muted-foreground">Você só treina, a conta é com a gente :)</p>
         </div>
         <div className="flex justify-center lg:justify-end">
           <Image
@@ -378,7 +379,7 @@ export default function Home() {
       </section>
 
       {/* Conversations (dark) */}
-      <section id="conversas" className="scroll-mt-20 bg-surface-dark px-6 pt-[157px] pb-[169px]">
+      <section id="conversas" className="scroll-mt-20 bg-surface-dark px-6 pt-[157px] dark:bg-soft pb-[169px]">
         <h2 className="text-center text-[32px] leading-tight sm:text-[44px] font-semibold tracking-[-0.01em] text-white lg:text-[48px]">
           Fale do seu jeito, ele entende
         </h2>
@@ -386,7 +387,7 @@ export default function Home() {
           {conversations.map((item) => (
             <article
               key={item.label}
-              className="min-h-[184px] w-full rounded-lg border border-white/10 bg-[#2d2935] px-8 pt-8 pb-8 shadow-[0_10px_30px_rgba(0,0,0,0.25)] sm:w-[320px]"
+              className="min-h-[184px] w-full rounded-lg border border-white/10 bg-[#2d2935] px-8 dark:bg-card pt-8 pb-8 shadow-[0_10px_30px_rgba(0,0,0,0.25)] sm:w-[320px]"
             >
               <div className="flex items-center gap-4">
                 <span className={`flex size-[42px] items-center justify-center rounded-full text-[18px] font-bold text-white ${item.color}`}>
@@ -394,7 +395,7 @@ export default function Home() {
                 </span>
                 <h3 className="text-[20px] font-semibold text-white">{item.label}</h3>
               </div>
-              <p className="mt-5 text-[14px] leading-5 font-medium text-line">{item.text}</p>
+              <p className="mt-5 text-[14px] leading-5 font-medium text-white/80">{item.text}</p>
             </article>
           ))}
         </div>
@@ -404,14 +405,14 @@ export default function Home() {
       <Pricing />
 
       {/* FAQ */}
-      <section id="faq" className="scroll-mt-20 bg-[linear-gradient(180deg,#f4f9f9,#f9fcf5)] px-6 pt-[134px] pb-8">
+      <section id="faq" className="scroll-mt-20 bg-[linear-gradient(180deg,#f4f9f9,#f9fcf5)] dark:bg-background dark:bg-none px-6 pt-[134px] pb-8">
         <h2 className="text-center text-[32px] leading-tight sm:text-[44px] font-medium tracking-[-0.01em] lg:text-[48px]">Perguntas frequentes</h2>
-        <p className="mt-2 text-center text-[18px] text-[#333]">As dúvidas que mais recebemos.</p>
+        <p className="mt-2 text-center text-[18px] text-[#333] dark:text-muted-foreground">As dúvidas que mais recebemos.</p>
         <Accordion type="multiple" className="mx-auto mt-[52px] flex max-w-[768px] flex-col gap-3">
           {faqs.map((faq) => (
             <AccordionItem key={faq.q} value={faq.q} className="rounded-lg border-b-0 bg-card px-6 py-[25px]">
               <AccordionTrigger className="gap-6 py-0 text-[18px] leading-7 font-medium">{faq.q}</AccordionTrigger>
-              {/* forceMount keeps closed answers in the HTML (Radix sets `hidden`), so crawlers see what the FAQPage schema claims. */}
+              {/* forceMount keeps closed answers in the HTML (AccordionContent collapses them with CSS), so crawlers see what the FAQPage schema claims. */}
               <AccordionContent forceMount className="pt-3 pr-12 pb-0 text-[16px] leading-6 text-muted-foreground">
                 {faq.a}
               </AccordionContent>
@@ -421,40 +422,40 @@ export default function Home() {
       </section>
 
       {/* Ratings / CTA */}
-      <section className="relative overflow-hidden bg-[#f6efe8] px-6 pt-[170px] pb-[157px]">
+      <section className="relative overflow-hidden bg-[#f6efe8] dark:bg-soft px-6 pt-[170px] pb-[157px]">
         <div
           aria-hidden
-          className="absolute inset-0 bg-[radial-gradient(ellipse_at_0%_40%,#e3e6e6_0%,transparent_45%),radial-gradient(ellipse_at_55%_100%,#f3e3e4_0%,transparent_55%),radial-gradient(ellipse_at_100%_30%,#fbfbf0_0%,transparent_50%),radial-gradient(ellipse_at_40%_0%,#f7f0e5_0%,transparent_55%)]"
+          className="absolute inset-0 dark:hidden bg-[radial-gradient(ellipse_at_0%_40%,#e3e6e6_0%,transparent_45%),radial-gradient(ellipse_at_55%_100%,#f3e3e4_0%,transparent_55%),radial-gradient(ellipse_at_100%_30%,#fbfbf0_0%,transparent_50%),radial-gradient(ellipse_at_40%_0%,#f7f0e5_0%,transparent_55%)]"
         />
         <div className="relative mx-auto flex max-w-[780px] items-center justify-between">
-          <LaurelIcon className="relative -top-[60px] hidden h-[122px] w-[44px] md:block" />
+          <LaurelIcon className="relative -top-[60px] hidden h-[122px] w-[44px] text-[#3b3842] md:block dark:text-faint" />
           <div className="flex flex-col items-center text-center">
             <div className="flex gap-1.5">
               {Array.from({ length: 5 }, (_, i) => (
                 <StarIcon key={i} className="size-11" />
               ))}
             </div>
-            <h2 className="mt-1 max-w-[400px] text-[36px] leading-[40px] font-bold sm:text-[48px] sm:leading-[48px] tracking-[-0.01em] text-surface-dark">
+            <h2 className="mt-1 max-w-[400px] text-[36px] leading-[40px] font-bold sm:text-[48px] sm:leading-[48px] tracking-[-0.01em] text-surface-dark dark:text-foreground">
               Registre seu próximo treino com uma mensagem
             </h2>
             <div className="mt-6 flex items-center gap-4 text-[18px] text-strong">
               <span className="flex items-center gap-2">
-                <TelegramIcon className="size-6 text-[#3b3842]" /> Conversa no chat
+                <TelegramIcon className="size-6 text-[#3b3842] dark:text-strong" /> Conversa no chat
               </span>
               <span className="size-1 rounded-full bg-faint" />
               <span className="flex items-center gap-2">
-                <MonitorIcon className="size-6 text-[#3b3842]" /> Painel web
+                <MonitorIcon className="size-6 text-[#3b3842] dark:text-strong" /> Painel web
               </span>
             </div>
             <CtaBadges size="sm" className="mt-11 justify-center" />
           </div>
-          <LaurelIcon className="relative -top-[60px] hidden h-[122px] w-[44px] -scale-x-100 md:block" />
+          <LaurelIcon className="relative -top-[60px] hidden h-[122px] w-[44px] -scale-x-100 text-[#3b3842] md:block dark:text-faint" />
         </div>
       </section>
       </main>
 
       {/* Footer */}
-      <footer className="bg-[#fefff0]">
+      <footer className="bg-[#fefff0] dark:bg-background">
         <div className="mx-auto grid max-w-[1280px] gap-10 px-6 pt-7 pb-4 md:grid-cols-3 lg:px-4">
           <div>
             <Logo className="[&_img:first-child]:h-[37px] [&_img:last-child]:h-[29px]" />
@@ -467,7 +468,7 @@ export default function Home() {
               <ul className="mt-5 flex flex-col gap-[11px]">
                 {column.links.map((link) => (
                   <li key={link.label} className="flex items-center gap-2">
-                    <Link href={link.href} className="text-[14px] text-strong hover:text-black">
+                    <Link href={link.href} className="text-[14px] text-strong hover:text-primary">
                       {link.label}
                     </Link>
                     {"badge" in link && (
@@ -480,8 +481,9 @@ export default function Home() {
           ))}
         </div>
         {/* Social links go here (and into the Organization `sameAs` above) once the profiles exist. */}
-        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 border-t border-[#e6e6dc] px-4 py-3">
+        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 border-t border-[#e6e6dc] dark:border-border px-4 py-3">
           <p className="text-[14px] text-strong">© Copyright 2026, Iron AI. Todos os direitos reservados</p>
+          <ThemeToggle className="sm:hidden" />
         </div>
       </footer>
     </div>

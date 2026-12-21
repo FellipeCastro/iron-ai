@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PlanPicker } from "@/components/app/plan-picker";
 import { Logo } from "@/components/brand/logo";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { DASHBOARD_URL } from "@/lib/routes";
 import { userHasAccess } from "@/lib/services/access";
 import { ensureUserOrLeave } from "@/lib/data/load";
@@ -18,9 +19,12 @@ export default function SubscribePage({ searchParams }: { searchParams: Promise<
     <div className="flex min-h-dvh flex-col bg-soft text-foreground">
       <header className="mx-auto flex h-20 w-full max-w-[1280px] items-center justify-between px-6">
         <Logo />
-        <Suspense fallback={<span className="size-9 rounded-full bg-secondary" />}>
-          <UserButton />
-        </Suspense>
+        <div className="flex items-center gap-3">
+          <ThemeToggle />
+          <Suspense fallback={<span className="size-9 rounded-full bg-secondary" />}>
+            <UserButton />
+          </Suspense>
+        </div>
       </header>
       <main className="mx-auto w-full max-w-[880px] flex-1 px-6 pt-8 pb-20 sm:pt-14">
         <h1 className="mb-10 text-center text-[32px] leading-tight font-bold tracking-tight sm:text-[44px]">Escolha seu plano</h1>

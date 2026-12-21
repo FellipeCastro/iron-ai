@@ -22,7 +22,7 @@ const buttonVariants = cva(
           "hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
         // White pill for dark surfaces (e.g. the dashboard's next-workout card).
-        inverse: "bg-white font-semibold text-foreground hover:opacity-85",
+        inverse: "bg-white font-semibold text-surface-dark hover:opacity-85",
       },
       size: {
         default: "h-11 px-6",

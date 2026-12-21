@@ -250,7 +250,7 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
                               onClick={() => setSets(i, e.plannedSets - 1)}
                               disabled={e.plannedSets <= 1}
                               aria-label="Menos uma série"
-                              className="size-8 hover:bg-white disabled:opacity-30"
+                              className="size-8 hover:bg-white dark:hover:bg-white/10 disabled:opacity-30"
                             >
                               <MinusIcon className="size-4" />
                             </Button>
@@ -263,7 +263,7 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
                               onClick={() => setSets(i, e.plannedSets + 1)}
                               disabled={e.plannedSets >= MAX_PLANNED_SETS}
                               aria-label="Mais uma série"
-                              className="size-8 hover:bg-white disabled:opacity-30"
+                              className="size-8 hover:bg-white dark:hover:bg-white/10 disabled:opacity-30"
                             >
                               <PlusIcon className="size-4" />
                             </Button>

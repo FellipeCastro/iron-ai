@@ -1,7 +1,7 @@
 import "../db/env";
 import { callTelegram } from "../lib/telegram/client";
 
-// Points the bot (TELEGRAM_BOT_TOKEN) at <base url>/api/telegram/webhook and registers its commands.
+// Points the bot (TELEGRAM_BOT_TOKEN) at <base url>/api/telegram/webhook and clears its command list (no "Menu" button).
 // Usage: npm run telegram:webhook -- https://<ngrok-or-vercel-domain>
 // Use separate bots (tokens) for dev and prod: each bot has exactly one webhook.
 
@@ -18,15 +18,9 @@ async function main() {
     allowed_updates: ["message", "callback_query"],
     max_connections: 40,
   });
-  await callTelegram("setMyCommands", {
-    commands: [
-      { command: "treino", description: "Próximo treino e metas" },
-      { command: "terminei", description: "Encerrar o treino e ver o resumo" },
-      { command: "semana", description: "Resumo dos últimos 7 dias" },
-      { command: "ajuda", description: "Como registrar séries" },
-    ],
-    language_code: "pt",
-  });
+  // Telegram shows the "Menu" button whenever a command list is registered. Typed commands work without one.
+  await callTelegram("deleteMyCommands", {});
+  await callTelegram("deleteMyCommands", { language_code: "pt" });
 
   const info = await callTelegram<{ url: string; pending_update_count: number; last_error_message?: string }>("getWebhookInfo", {});
   console.log(

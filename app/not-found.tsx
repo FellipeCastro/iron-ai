@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = { title: "Página não encontrada", robots: { index: false, follow: true } };
@@ -8,9 +9,10 @@ export const metadata: Metadata = { title: "Página não encontrada", robots: { 
 /** pt-BR 404 for unknown URLs: points visitors (and crawlers) back to the landing page sections. */
 export default function NotFound() {
   return (
-    <div className="flex min-h-dvh flex-1 flex-col bg-[linear-gradient(180deg,#ffffff_0px,#fffff6_600px,#f7fbf7_1400px)] text-foreground">
-      <header className="mx-auto flex h-20 w-full max-w-[1180px] items-center px-4 sm:px-6">
+    <div className="flex min-h-dvh flex-1 flex-col bg-[linear-gradient(180deg,#ffffff_0px,#fffff6_600px,#f7fbf7_1400px)] dark:bg-background dark:bg-none text-foreground">
+      <header className="mx-auto flex h-20 w-full max-w-[1180px] items-center justify-between px-4 sm:px-6">
         <Logo />
+        <ThemeToggle />
       </header>
       <main className="mx-auto flex w-full max-w-[560px] flex-1 items-center px-4 pb-24">
         <div className="w-full rounded-lg bg-card p-8 shadow-panel sm:p-10">

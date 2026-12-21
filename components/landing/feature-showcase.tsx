@@ -94,7 +94,7 @@ export function FeatureShowcase() {
               type="button"
               aria-label={feature.title}
               onClick={() => goTo(i)}
-              className={`size-3 rounded-full transition-colors ${i === active ? "bg-[#1e2033]" : "bg-[#d4d6dd]"}`}
+              className={`size-3 rounded-full transition-colors ${i === active ? "bg-[#1e2033] dark:bg-foreground" : "bg-[#d4d6dd] dark:bg-line"}`}
             />
           ))}
         </div>
@@ -110,8 +110,8 @@ export function FeatureShowcase() {
               onClick={() => goTo(i)}
               className={`rounded-lg border text-left transition-all ${
                 isActive
-                  ? "mx-[14px] border-border bg-white px-6 py-[30px] lg:mx-0 lg:border-surface-dark lg:bg-secondary lg:px-[26px]"
-                  : "mx-[14px] border-border bg-white px-6 py-[30px] hover:border-[#c8cad0]"
+                  ? "mx-[14px] border-border bg-card px-6 py-[30px] lg:mx-0 lg:border-surface-dark dark:lg:border-line lg:bg-secondary lg:px-[26px]"
+                  : "mx-[14px] border-border bg-card px-6 py-[30px] hover:border-[#c8cad0] dark:hover:border-line"
               }`}
             >
               <h3 className="text-[20px] font-semibold text-foreground">{feature.title}</h3>

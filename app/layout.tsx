@@ -7,7 +7,9 @@ import { DASHBOARD_URL, SIGN_IN_URL, SIGN_UP_URL } from "@/lib/routes";
 import { clerkAppearance } from "@/lib/clerk-appearance";
 import { siteUrl } from "@/lib/env";
 import { Analytics } from "@vercel/analytics/next";
+import { ThemeSync } from "@/components/theme/theme-sync";
 import { Toaster } from "@/components/ui/sonner";
+import { THEME_COLOR, THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 // Same typeface as the Avvance reference design.
@@ -59,7 +61,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: THEME_COLOR.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLOR.dark },
+  ],
 };
 
 /**
@@ -69,7 +74,11 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   const gaId = process.env.GOOGLE_ANALYTICS_ID;
   return (
-    <html lang="pt-BR" className={`${funnel.variable} ${funnel.className} h-full antialiased`}>
+    // THEME_SCRIPT adds the `dark` class before React hydrates, hence suppressHydrationWarning.
+    <html lang="pt-BR" className={`${funnel.variable} ${funnel.className} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       {/* Browser extensions (ColorZilla's cz-shortcut-listen, Grammarly, ...) add attributes to <body> before React
           hydrates. This only silences attribute mismatches on this one element, not in its children. */}
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
@@ -94,6 +103,7 @@ gtag('config', '${gaId}');`}
         >
           {children}
         </ClerkProvider>
+        <ThemeSync />
         <Toaster />
         <Analytics />
       </body>

@@ -120,7 +120,7 @@ export function ExerciseList({ exercises, timeZone }: { exercises: ExerciseSumma
                     </span>
                     <span className="flex items-center justify-end gap-2 text-right text-[14px] text-muted-foreground max-sm:hidden">
                       {latest && <span className="size-1.5 rounded-full bg-activity" aria-label="último treino" />}
-                      <span className={cn(latest && "font-semibold text-activity")}>{formatDate(e.lastTrainedAt, timeZone)}</span>
+                      <span className={cn(latest && "font-semibold text-activity-text")}>{formatDate(e.lastTrainedAt, timeZone)}</span>
                     </span>
                   </Link>
                 </li>

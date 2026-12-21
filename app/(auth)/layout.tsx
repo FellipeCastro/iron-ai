@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Chip } from "@/components/brand/chip";
 import { Logo } from "@/components/brand/logo";
 import { ArrowRightIcon, StarIcon } from "@/components/landing/icons";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 const highlights = ["Registro por texto livre", "Metas automáticas de 6 a 12 reps", "Gráficos de evolução e PRs"];
 
@@ -13,12 +14,15 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   return (
     <div className="grid min-h-dvh flex-1 text-foreground lg:grid-cols-[1fr_minmax(0,620px)]">
       {/* Form */}
-      <div className="flex flex-col bg-[linear-gradient(180deg,#ffffff_0%,#fffff6_60%,#f7fbf7_100%)]">
+      <div className="flex flex-col bg-[linear-gradient(180deg,#ffffff_0%,#fffff6_60%,#f7fbf7_100%)] dark:bg-background dark:bg-none">
         <header className="flex h-20 items-center justify-between px-6 lg:px-12">
           <Logo />
-          <Link href="/" className="inline-flex items-center gap-2 text-[15px] font-medium hover:opacity-70">
-            Voltar ao site <ArrowRightIcon className="size-4" />
-          </Link>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <ThemeToggle />
+            <Link href="/" className="inline-flex items-center gap-2 text-[15px] font-medium hover:opacity-70">
+              Voltar ao site <ArrowRightIcon className="size-4" />
+            </Link>
+          </div>
         </header>
         <main className="flex flex-1 items-center justify-center px-4 pt-6 pb-16">{children}</main>
       </div>
@@ -33,7 +37,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <br />
           começa aqui 💪
         </h2>
-        <ul className="mt-6 flex flex-col gap-3 text-[16px] text-line">
+        <ul className="mt-6 flex flex-col gap-3 text-[16px] text-white/80">
           {highlights.map((item) => (
             <li key={item} className="flex items-center gap-3">
               <span className="size-1.5 rounded-full bg-brand" />

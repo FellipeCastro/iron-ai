@@ -64,9 +64,9 @@ export function ArrowRightIcon(props: IconProps) {
 export function TimerIcon(props: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden {...props}>
-      <path d="M12 3a9 9 0 1 1-8.5 6" stroke="#1E1A24" strokeWidth={2.2} strokeLinecap="round" />
-      <circle cx="12" cy="12" r="4.5" stroke="#1E1A24" strokeWidth={2.2} />
-      <circle cx="12" cy="12" r="1.6" fill="#1E1A24" />
+      <path d="M12 3a9 9 0 1 1-8.5 6" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" />
+      <circle cx="12" cy="12" r="4.5" stroke="currentColor" strokeWidth={2.2} />
+      <circle cx="12" cy="12" r="1.6" fill="currentColor" />
     </svg>
   );
 }
@@ -82,7 +82,7 @@ export function ChartUpIcon(props: IconProps) {
 
 export function DumbbellIcon(props: IconProps) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="#1E1A24" strokeWidth={2.4} strokeLinecap="round" aria-hidden {...props}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" aria-hidden {...props}>
       <path d="M7 7v10M4 9.5v5M17 7v10M20 9.5v5M7 12h10" />
     </svg>
   );
@@ -90,8 +90,8 @@ export function DumbbellIcon(props: IconProps) {
 
 export function LaurelIcon(props: IconProps) {
   return (
-    <svg viewBox="0 0 48 128" fill="#3B3842" aria-hidden {...props}>
-      <path d="M30 126C14 104 10 76 20 44 26 26 34 12 44 2" fill="none" stroke="#3B3842" strokeWidth={3} strokeLinecap="round" />
+    <svg viewBox="0 0 48 128" fill="currentColor" aria-hidden {...props}>
+      <path d="M30 126C14 104 10 76 20 44 26 26 34 12 44 2" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" />
       <path d="M42 4c-8 2-12 8-12 15 7-2 11-8 12-15Z" />
       <path d="M34 22c-8 0-13 5-15 12 8 0 13-5 15-12Z" />
       <path d="M36 22c1 8 6 12 12 13-1-8-6-12-12-13Z" />
