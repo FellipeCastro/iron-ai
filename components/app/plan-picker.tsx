@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ANNUAL_PRICE, MONTHLY_PRICE } from "@/lib/pricing";
+import { ANNUAL_PRICE, MONTHLY_PRICE, TRIAL_DAYS } from "@/lib/pricing";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { cn } from "@/lib/utils";
@@ -21,8 +21,11 @@ const plans: { plan: Plan; name: string; price: string; period: string; note: st
   },
 ];
 
-/** Pick monthly or annual, then continue to Stripe Checkout (the first charge happens there). */
-export function PlanPicker({ initial }: { initial: Plan }) {
+/**
+ * Pick monthly or annual, then continue to Stripe Checkout. `trial` only changes the copy: the server decides at
+ * Checkout whether the subscription starts with the free trial.
+ */
+export function PlanPicker({ initial, trial }: { initial: Plan; trial: boolean }) {
   const [selected, setSelected] = useState<Plan>(initial);
   const { pending, startCheckout } = useCheckout();
 
@@ -62,10 +65,12 @@ export function PlanPicker({ initial }: { initial: Plan }) {
 
       <div className="mt-8 flex flex-col items-center gap-3">
         <Button size="lg" disabled={pending} onClick={() => startCheckout(selected)} className="px-8">
-          {pending ? "Abrindo pagamento…" : "Assinar agora"}
+          {pending ? "Abrindo pagamento…" : trial ? "Começar teste grátis" : "Assinar agora"}
         </Button>
         <p className="text-center text-[14px] text-muted-foreground">
-          Cobrança imediata no cartão. Você pode cancelar a qualquer momento.
+          {trial
+            ? `Você não paga nada hoje. O teste grátis dura ${TRIAL_DAYS} dias e você cancela quando quiser.`
+            : "Cobrança imediata no cartão. Você pode cancelar a qualquer momento."}
         </p>
       </div>
     </div>

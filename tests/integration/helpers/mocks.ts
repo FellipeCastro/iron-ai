@@ -161,7 +161,7 @@ async function createCheckoutSession(
   failIfSet("checkout.sessions.create");
   // Como a Stripe: a mesma chave com outros parâmetros (outro plano) é recusada, não devolve a Session guardada.
   const saved = options?.idempotencyKey && (stripeState.idempotency.get(`checkout:${options.idempotencyKey}`) as FakeCheckoutSession | undefined);
-  if (saved && saved.metadata.plan !== params.metadata?.plan) {
+  if (saved && (saved.metadata.plan !== params.metadata?.plan || saved.metadata.trial !== params.metadata?.trial)) {
     throw Object.assign(new Error("Keys for idempotent requests can only be used with the same parameters they were first used with."), { type: "StripeIdempotencyError" });
   }
   return idempotent(options, "checkout", () => {
@@ -242,11 +242,12 @@ export const stripeMock = {
     }),
   },
   subscriptions: {
-    list: vi.fn(async ({ customer, ...params }: { customer: string; limit?: number; starting_after?: string }) => {
+    list: vi.fn(async ({ customer, status, ...params }: { customer: string; status?: string; limit?: number; starting_after?: string }) => {
       failIfSet("subscriptions.list");
-      // Como a Stripe: sem `status`, a listagem não traz as canceladas.
+      // Como a Stripe: sem `status`, a listagem não traz as canceladas; `status: "all"` traz todas; outro status filtra por ele.
+      const matches = (s: FakeSubscription) => (status === "all" ? true : status ? s.status === status : s.status !== "canceled");
       return page(
-        [...stripeState.subscriptions.values()].filter((s) => s.customer === customer && s.status !== "canceled"),
+        [...stripeState.subscriptions.values()].filter((s) => s.customer === customer && matches(s)),
         params,
       );
     }),

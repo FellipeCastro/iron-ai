@@ -12,6 +12,7 @@ import { priceId, stripe, type Plan } from "@/lib/stripe";
 import { listAll } from "@/lib/stripe-client";
 import { deleteStripeCustomerById } from "@/lib/stripe-customer";
 import { syncSubscription } from "@/lib/subscription-sync";
+import { trialCheckoutParams, trialEligible, trialMetadata } from "@/lib/services/trial";
 
 // The sync itself lives in lib/subscription-sync.ts so the Trigger.dev worker can run it too.
 export { cancelCustomerSubscriptions, syncSubscription } from "@/lib/subscription-sync";
@@ -66,8 +67,9 @@ async function closeCheckoutSession(sessionId: string): Promise<"expired" | "com
 const REPLAY_AGE_S = 60;
 
 /**
- * Hosted Checkout for a new subscription, charged right away (no trial). Users who already subscribed get the
- * dashboard instead: a second Checkout would bill them twice.
+ * Hosted Checkout for a new subscription. An account that never had one gets the free trial (lib/services/trial.ts):
+ * the card is saved now and Stripe charges the plan when the trial ends. Any other account is charged right away.
+ * Users who already subscribed get the dashboard instead: a second Checkout would bill them twice.
  *
  * At most one payable Session exists per user, whatever idempotency key each request carries. Requests of one user
  * run one at a time (the `checkout_slots` lease), so the second tab sees the first tab's Session: it reuses it (same
@@ -101,8 +103,9 @@ async function openCheckout(user: User, plan: Plan, customer: string, slot: Chec
   const dashboard = { url: `${siteUrl()}${DASHBOARD_URL}`, sessionId: null };
 
   // The webhook may not have landed yet (paid, closed the tab, came back): ask Stripe before opening another
-  // Checkout. Read under the lease, so a Session the other tab just paid is seen here.
-  const subscriptions = await listAll((page) => stripe().subscriptions.list({ customer, ...page }));
+  // Checkout. Read under the lease, so a Session the other tab just paid is seen here. Every status: finished ones
+  // still use up the trial.
+  const subscriptions = await listAll((page) => stripe().subscriptions.list({ customer, status: "all", ...page }));
   const current = subscriptions.find((s) => ACCESS_STATUSES.includes(s.status));
   if (current) {
     await syncSubscription(current.id);
@@ -111,6 +114,7 @@ async function openCheckout(user: User, plan: Plan, customer: string, slot: Chec
     if (current.status === "past_due" && !(await userHasAccess(user.id))) return { url: await recoveryUrl(current, customer), sessionId: null };
     return dashboard;
   }
+  const trial = await trialEligible(user.id, subscriptions);
 
   const openSessions = await listAll((page) => stripe().checkout.sessions.list({ customer, status: "open", ...page }));
   // The Session recorded for this generation is no longer listed as open. Before its key is retired, find out why: a
@@ -125,7 +129,7 @@ async function openCheckout(user: User, plan: Plan, customer: string, slot: Chec
   // Reuse the open Session for this plan and expire every other one, leaving at most one payable Session per
   // customer. A failed expiry is not success: the Session may have been paid in the meantime, or may still be
   // payable. Each one is confirmed closed, or the flow stops before handing out or creating anything.
-  const reusable = openSessions.find((s) => s.metadata?.plan === plan && s.url);
+  const reusable = openSessions.find((s) => s.metadata?.plan === plan && (s.metadata?.trial ?? "0") === trialMetadata(trial) && s.url);
   const closures = await Promise.all(openSessions.filter((s) => s !== reusable).map((s) => closeCheckoutSession(s.id)));
   if (reusable?.url && !closures.includes("completed")) return { url: reusable.url, sessionId: reusable.id };
   // One of the others was just paid: the reusable one must not stay payable next to it.
@@ -142,7 +146,7 @@ async function openCheckout(user: User, plan: Plan, customer: string, slot: Chec
     const idempotencyKey = `checkout-${user.id}-g${slot.generation}`;
     let session: Stripe.Checkout.Session;
     try {
-      session = await createSession(user, plan, customer, idempotencyKey);
+      session = await createSession(user, plan, customer, idempotencyKey, trial);
     } catch (err) {
       // Stripe saves a 5xx answer under the key and replays it for a day, so this generation is stuck. The create that
       // failed may still have opened a Session: look for it before moving to a new key.
@@ -167,7 +171,7 @@ async function openCheckout(user: User, plan: Plan, customer: string, slot: Chec
   throw new Error("Stripe kept replaying closed Checkout Sessions");
 }
 
-function createSession(user: User, plan: Plan, customer: string, idempotencyKey: string) {
+function createSession(user: User, plan: Plan, customer: string, idempotencyKey: string, trial: boolean) {
   return stripe().checkout.sessions.create(
     {
       mode: "subscription",
@@ -175,8 +179,9 @@ function createSession(user: User, plan: Plan, customer: string, idempotencyKey:
       client_reference_id: user.id,
       // Read back above to tell which plan an open Session is for; the key finds the Session of a create whose
       // answer was lost (findSessionByKey).
-      metadata: { plan, checkout_key: idempotencyKey },
+      metadata: { plan, checkout_key: idempotencyKey, trial: trialMetadata(trial) },
       line_items: [{ price: priceId(plan), quantity: 1 }],
+      ...trialCheckoutParams(trial),
       locale: "pt-BR",
       success_url: `${siteUrl()}${CHECKOUT_URL}/sucesso?session_id={CHECKOUT_SESSION_ID}`,
       // Back to the plan picker, which does not auto-redirect, so cancelling never loops.

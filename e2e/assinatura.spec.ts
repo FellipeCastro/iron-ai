@@ -32,7 +32,8 @@ test("quando a pessoa se cadastra e paga com o cartão de teste, então entra no
   await page.waitForURL("**/assinar**");
 
   await page.getByRole("radio", { name: "Mensal" }).click();
-  await page.getByRole("button", { name: "Assinar agora" }).click();
+  // Conta nova: o plano começa com o teste grátis.
+  await page.getByRole("button", { name: "Começar teste grátis" }).click();
 
   await page.waitForURL("https://checkout.stripe.com/**");
   const card = await cardForm(page);
@@ -40,11 +41,12 @@ test("quando a pessoa se cadastra e paga com o cartão de teste, então entra no
   await card.getByRole("textbox", { name: "Validade (MM/AA)" }).fill("12 / 34");
   await card.getByRole("textbox", { name: "Código de segurança" }).fill("123");
   await card.getByRole("textbox", { name: "Nome no cartão" }).fill("Teste E2E");
-  await card.getByRole("button", { name: "Assinar", exact: true }).click();
+  // Com teste grátis, o botão do Stripe troca "Assinar" por "Iniciar teste" (o rótulo exato é do Stripe).
+  await card.getByRole("button", { name: /^(Assinar|Iniciar (o )?(teste|período de teste|avaliação))$/ }).click();
 
   await page.waitForURL("**/dashboard", { timeout: 60_000 });
   await expect(page.getByRole("heading", { name: "Visão geral" })).toBeVisible();
-  expect((await subscriptionsOf(account.email)).map((s) => s.status)).toEqual(["active"]);
+  expect((await subscriptionsOf(account.email)).map((s) => s.status)).toEqual(["trialing"]);
 });
 
 test("quando a conta existe mas não pagou, então toda página do app leva à escolha do plano", async ({ page }) => {

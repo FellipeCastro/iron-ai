@@ -17,7 +17,7 @@ export function CtaBadges({ size = "lg", className = "" }: { size?: BadgeSize; c
   return (
     <div className={cn("flex flex-wrap items-center gap-3", className)}>
       <Button size="lg" asChild className={sizes[size]}>
-        <Link href={SIGN_UP_URL}>Começar agora</Link>
+        <Link href={SIGN_UP_URL}>Começar teste grátis</Link>
       </Button>
     </div>
   );

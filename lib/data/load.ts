@@ -9,6 +9,7 @@ import { localTime } from "@/lib/engine/reminders";
 import { dailyMessageLimit, messagesToday } from "@/lib/limits";
 import { findSubscription, hasAccess } from "@/lib/services/access";
 import { loadRoutine } from "@/lib/services/routine";
+import { hasNoSubscriptionRow } from "@/lib/services/trial";
 import { planOf } from "@/lib/stripe";
 import { DeletedAccountError, ensureUser } from "@/lib/services/users";
 import { loadLog, loadTargets, nextRoutineDay } from "@/lib/services/workout";
@@ -29,6 +30,9 @@ export async function ensureUserOrLeave(clerkId: string) {
     throw err;
   }
 }
+
+/** Whether the plan picker offers the free trial: the account never had a subscription (Checkout checks Stripe too). */
+export const trialOffered = (userId: string) => hasNoSubscriptionRow(userId);
 
 /**
  * Everything the (app) pages derive their view models from, for the signed-in user. Memoized per request,
@@ -138,6 +142,7 @@ async function buildUserData(user: Awaited<ReturnType<typeof currentAppUser>>) {
       complimentary: user.complimentary,
       plan: subscription ? planOf(subscription.priceId) : null,
       trialEnd: subscription?.status === "trialing" ? (subscription.trialEnd?.toISOString() ?? null) : null,
+      trialEligible: !subscription && !user.complimentary,
       currentPeriodEnd: subscription?.currentPeriodEnd.toISOString() ?? null,
       cancelAtPeriodEnd: subscription?.cancelAtPeriodEnd ?? false,
     },

@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { DARK_QUERY, THEME_COLOR, THEME_KEY, isDark, parseTheme, type Theme } from "@/lib/theme";
+import { DARK_QUERY, THEME_COLOR, THEME_KEY, allowsTheme, isDark, parseTheme, type Theme } from "@/lib/theme";
 
 const listeners = new Set<() => void>();
 // Keeps the choice for this visit when the browser blocks localStorage.
@@ -15,9 +15,9 @@ function readTheme(): Theme {
   }
 }
 
-/** Puts the current theme on <html> and on the browser bar. */
+/** Puts the current theme on <html> and on the browser bar. Pages outside the app are always light (`allowsTheme`). */
 export function applyTheme() {
-  const dark = isDark(readTheme(), window.matchMedia(DARK_QUERY).matches);
+  const dark = allowsTheme(window.location.pathname) && isDark(readTheme(), window.matchMedia(DARK_QUERY).matches);
   document.documentElement.classList.toggle("dark", dark);
   for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
     const color = dark ? THEME_COLOR.dark : THEME_COLOR.light;

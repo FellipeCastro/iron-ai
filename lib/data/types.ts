@@ -81,6 +81,8 @@ export type Billing = {
   complimentary: boolean;
   plan: "monthly" | "annual" | null;
   trialEnd: string | null;
+  /** Never had a subscription: Checkout will start with the free trial (decided again by the server at Checkout). */
+  trialEligible: boolean;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
 };

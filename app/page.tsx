@@ -18,7 +18,6 @@ import {
   TelegramIcon,
   TimerIcon,
 } from "@/components/landing/icons";
-import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { siteUrl } from "@/lib/env";
 import { PRIVACY_URL, TERMS_URL } from "@/lib/routes";
 
@@ -108,8 +107,12 @@ const faqs = [
     a: "Todos os recursos ficam liberados nos dois planos. O mensal custa R$ 14,90 por mês e o anual R$ 139,90 por ano, à vista (equivale a R$ 11,66 por mês).",
   },
   {
+    q: "Como funciona o teste grátis?",
+    a: "O teste grátis dura 14 dias, com todos os recursos liberados, no plano mensal ou no anual. Você cadastra o cartão ao escolher o plano e não paga nada no dia. Se cancelar em Configurações antes do fim do teste, nada é cobrado; se não cancelar, a assinatura segue no plano escolhido e a cobrança é feita no cartão ao fim dos 14 dias. O teste vale uma vez por conta.",
+  },
+  {
     q: "Posso cancelar quando quiser?",
-    a: "Sim. Não há fidelidade: você cancela quando quiser. E, se preferir, pode excluir sua conta e todos os seus dados em Configurações, no painel web.",
+    a: "Sim. Não há fidelidade: você cancela quando quiser, inclusive durante o teste grátis, sem pagar nada. E, se preferir, pode excluir sua conta e todos os seus dados em Configurações, no painel web.",
   },
   {
     q: "Existe limite de mensagens?",
@@ -459,7 +462,7 @@ export default function Home() {
         <div className="mx-auto grid max-w-[1280px] gap-10 px-6 pt-7 pb-4 md:grid-cols-3 lg:px-4">
           <div>
             <Logo className="[&_img:first-child]:h-[37px] [&_img:last-child]:h-[29px]" />
-            <p className="mt-6 text-[14px] text-strong">Treine com o Iron AI a partir de R$ 14,90 por mês</p>
+            <p className="mt-6 text-[14px] text-strong">Comece com 14 dias de teste grátis. Depois, a partir de R$ 14,90 por mês.</p>
             <CtaBadges size="sm" className="mt-4" />
           </div>
           {footerColumns.map((column) => (
@@ -483,7 +486,6 @@ export default function Home() {
         {/* Social links go here (and into the Organization `sameAs` above) once the profiles exist. */}
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 border-t border-[#e6e6dc] dark:border-border px-4 py-3">
           <p className="text-[14px] text-strong">© Copyright 2026, Iron AI. Todos os direitos reservados</p>
-          <ThemeToggle className="sm:hidden" />
         </div>
       </footer>
     </div>

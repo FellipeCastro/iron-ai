@@ -5,7 +5,7 @@ import { activationEmail, inactivityEmail, paymentFailedEmail } from "@/lib/emai
 import { SEQUENCES } from "@/lib/engine/email-sequences";
 import { siteUrl } from "@/lib/env";
 import { DASHBOARD_URL, SETTINGS_URL } from "@/lib/routes";
-import { PAST_DUE_GRACE_MS } from "@/lib/services/access";
+import { firstChargeFailed, PAST_DUE_GRACE_MS } from "@/lib/services/access";
 import { loadRoutine } from "@/lib/services/routine";
 import { nextRoutineDay } from "@/lib/services/workout";
 import { stripe } from "@/lib/stripe-client";
@@ -101,15 +101,23 @@ const inactive: EmailSequence<InactiveCandidate> = {
 
 // ---------- Failed payment: renewal refused, subscription past_due ----------
 
-type PaymentCandidate = SequenceCandidate & { subscriptionId: string };
+/** `firstCharge`: the charge at the end of the free trial failed, so the access is already suspended (no grace). */
+type PaymentCandidate = SequenceCandidate & { subscriptionId: string; firstCharge: boolean };
 
 async function paymentCandidates(where?: SQL): Promise<PaymentCandidate[]> {
   const rows = await db
-    .select({ id: users.id, clerkId: users.clerkId, subscriptionId: subscriptions.stripeSubscriptionId, periodStart: subscriptions.currentPeriodStart })
+    .select({
+      id: users.id,
+      clerkId: users.clerkId,
+      subscriptionId: subscriptions.stripeSubscriptionId,
+      periodStart: subscriptions.currentPeriodStart,
+      trialEnd: subscriptions.trialEnd,
+    })
     .from(users)
     .innerJoin(subscriptions, eq(subscriptions.userId, users.id))
     // Only inside the past_due grace (hasAccess): past it, "your access ends soon" is no longer true. Checked again by
-    // stillDue, so a retried claim is not sent after the grace either.
+    // stillDue, so a retried claim is not sent after the grace either. A failed first charge after the trial has no
+    // grace (access is already off) but gets the same window, with its own copy (firstCharge).
     .where(
       and(
         eq(subscriptions.status, "past_due"),
@@ -120,7 +128,18 @@ async function paymentCandidates(where?: SQL): Promise<PaymentCandidate[]> {
   // The episode is the unpaid period: a later failed renewal is a new one. Rows without the period start are skipped
   // until the next Stripe event fills it in.
   return rows.flatMap((r) =>
-    r.periodStart ? [{ userId: r.id, clerkId: r.clerkId, ref: r.periodStart.toISOString(), since: r.periodStart.getTime(), subscriptionId: r.subscriptionId }] : [],
+    r.periodStart
+      ? [
+          {
+            userId: r.id,
+            clerkId: r.clerkId,
+            ref: r.periodStart.toISOString(),
+            since: r.periodStart.getTime(),
+            subscriptionId: r.subscriptionId,
+            firstCharge: firstChargeFailed({ status: "past_due", currentPeriodStart: r.periodStart, trialEnd: r.trialEnd, currentPeriodEnd: r.periodStart }),
+          },
+        ]
+      : [],
   );
 }
 
@@ -145,7 +164,7 @@ const payment: EmailSequence<PaymentCandidate> = {
   candidates: () => paymentCandidates(),
   // Still unpaid for the same period.
   stillDue: async (c) => (await paymentCandidates(eq(users.id, c.userId))).some((r) => r.ref === c.ref),
-  build: async (c, step, contact) => paymentFailedEmail(step, { firstName: contact.firstName, payUrl: await payUrl(c, step) }),
+  build: async (c, step, contact) => paymentFailedEmail(step, { firstName: contact.firstName, payUrl: await payUrl(c, step), firstCharge: c.firstCharge }),
 };
 
 /**

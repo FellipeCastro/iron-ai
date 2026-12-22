@@ -27,7 +27,7 @@ export const notLinked = () =>
   `Olá! Eu sou o <b>Iron AI</b> 💪\n\nPara começar, crie sua conta e toque em <b>Conectar Telegram</b> em ${link(SETTINGS_URL, "Configurações")}. O link abre esta conversa já vinculada.`;
 
 export const subscriptionRequired = () =>
-  `Para continuar usando o <b>Iron AI</b>, ative sua assinatura em ${link(SETTINGS_URL, "Configurações")}. Os planos começam em R$ 14,90 por mês e você pode cancelar quando quiser. 💪`;
+  `Para continuar usando o <b>Iron AI</b>, escolha um plano em ${link(SETTINGS_URL, "Configurações")}. Você pode cancelar quando quiser. 💪`;
 
 export const linkInvalid =() => `Esse link de conexão expirou ou já foi usado. Gere um novo em ${link(SETTINGS_URL, "Configurações")}.`;
 

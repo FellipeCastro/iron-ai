@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { ArrowRightIcon } from "@/components/landing/icons";
-import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { PRIVACY_URL, TERMS_URL } from "@/lib/routes";
 
 export default function LegalLayout({ children }: { children: React.ReactNode }) {
@@ -10,7 +9,6 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
       <header className="mx-auto flex h-20 w-full max-w-[1180px] items-center justify-between px-4 sm:px-6">
         <Logo />
         <div className="flex items-center gap-2 sm:gap-3">
-          <ThemeToggle />
           <Link href="/" className="inline-flex items-center gap-2 text-[15px] font-medium hover:opacity-70">
             Voltar ao site <ArrowRightIcon className="size-4" />
           </Link>
