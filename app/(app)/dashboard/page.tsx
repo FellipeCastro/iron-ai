@@ -4,7 +4,7 @@ import { auth } from "@clerk/nextjs/server";
 import { CalendarCheck, ChartLine, Flame, History, LayoutDashboard, Sparkles, TrendingUp, TriangleAlert, Trophy } from "lucide-react";
 import { Badge, Card, CardTitle, DayBadge, IconTile, StatTile } from "@/components/app/ui";
 import { Button } from "@/components/ui/button";
-import { TelegramConnect } from "@/components/app/telegram-connect";
+import { TelegramCard } from "@/components/app/telegram-card";
 import { LineChart } from "@/components/charts/line-chart";
 import { ArrowRightIcon, TelegramColorIcon } from "@/components/landing/icons";
 import { getDashboard } from "@/lib/data";
@@ -14,7 +14,7 @@ import { HISTORY_URL, ROUTINE_URL, SETTINGS_URL, exerciseUrl } from "@/lib/route
 export const metadata: Metadata = { title: "Painel" };
 
 export default async function DashboardPage() {
-  await auth.protect();
+  const { userId } = await auth.protect();
   const data = await getDashboard();
   const now = new Date(data.now);
   const { nextDay, stats, week, lastSession, telegram } = data;
@@ -43,14 +43,16 @@ export default async function DashboardPage() {
           >
             <TelegramColorIcon className="size-5 shrink-0" />
             <span className="min-w-0 truncate">
-              Telegram conectado
+              Abrir Telegram
               {telegram.username?.startsWith("@") ? ` · ${telegram.username}` : ""}
-              <span className="text-muted-foreground max-sm:hidden"> — abrir conversa</span>
+              <span className="text-muted-foreground max-sm:hidden"> — agente conectado</span>
             </span>
             <ArrowRightIcon className="ml-auto size-4 shrink-0 sm:ml-0" />
           </Link>
         ) : (
-          <TelegramConnect />
+          <div className="w-full basis-full">
+            <TelegramCard telegram={telegram} autoGenerateFor={userId} />
+          </div>
         )}
       </div>
 
