@@ -53,7 +53,7 @@ describe("winback-campaign", () => {
     expect(await send(3, STEP_3)).toEqual(result(1));
 
     expect(await log(user.id)).toEqual(["winback_1:sent", "winback_2:sent", "winback_3:sent"]);
-    expect(resendCalls.map((c) => c.subject)).toEqual(["O que faltou?", "7 dias para testar o Iron AI", "Encerrando por aqui"]);
+    expect(resendCalls.map((c) => c.subject)).toEqual(["O que faltou?", "Agora dá para testar o Iron AI de graça", "Encerrando por aqui"]);
     expect(resendCalls.map((c) => c.idempotencyKey)).toEqual([1, 2, 3].map((s) => `winback-${user.id}-${s}`));
     for (const call of resendCalls) expect(call.headers?.["List-Unsubscribe"]).toContain(`/api/email/unsubscribe?u=${user.id}&t=`);
     expect(resendCalls[1].text).not.toContain("não escreveria mais");

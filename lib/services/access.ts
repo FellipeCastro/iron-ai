@@ -19,6 +19,8 @@ const PERIOD_BOUND_STATUSES = ["trialing", "active"];
  * retry schedule (Dashboard > Billing > failed payments) is longer than a billing period, so keep it shorter and end
  * the subscription (cancel or unpaid) after the final retry. Once the window closes, the user pays the open invoice
  * through the billing flow (lib/services/billing.ts, recoveryUrl).
+ *
+ * No grace for the first charge after the free trial: nothing was ever paid, so access ends as soon as it fails.
  */
 export const PAST_DUE_GRACE_MS = 7 * 86_400_000;
 
@@ -26,8 +28,13 @@ type AccessSubscription = {
   status: string;
   currentPeriodStart?: Date | null;
   currentPeriodEnd: Date;
+  trialEnd?: Date | null;
   updatedAt?: Date | null;
 };
+
+/** past_due on the period that starts when the trial ends (Stripe opens it at trial_end): the first charge failed. */
+export const firstChargeFailed = (sub: AccessSubscription) =>
+  sub.status === "past_due" && sub.trialEnd != null && sub.currentPeriodStart != null && sub.currentPeriodStart.getTime() <= sub.trialEnd.getTime();
 
 /** `complimentary` accounts (created before billing launched) never need a subscription. */
 export const hasAccess = (sub: AccessSubscription | null | undefined, complimentary = false) => {
@@ -35,6 +42,7 @@ export const hasAccess = (sub: AccessSubscription | null | undefined, compliment
   if (!sub || !ACCESS_STATUSES.includes(sub.status)) return false;
   const now = Date.now();
   if (sub.status === "past_due") {
+    if (firstChargeFailed(sub)) return false;
     // Rows synced before current_period_start existed fall back to the last sync, which is at or after the renewal
     // failure; the next Stripe event fills the real value in.
     const since = sub.currentPeriodStart ?? sub.updatedAt;

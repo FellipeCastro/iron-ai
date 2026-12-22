@@ -56,7 +56,10 @@ Código puro, sem I/O, coberto por testes.
 - **Relatórios:** por exercício e por grupo, em texto no Telegram com link para o site.
 
 ### 5. Assinatura
-- **Sem teste grátis:** a primeira cobrança é feita no Checkout. R$ 14,90/mês ou R$ 139,90/ano (à vista, sem parcelamento e sem fidelidade).
+- **Teste grátis de 14 dias** (`TRIAL_DAYS` em `lib/pricing.ts`), nos dois planos: o cartão é cadastrado no Checkout, nada é cobrado no dia e o Stripe cobra o plano sozinho no 15º dia. Um teste por conta: só quem nunca teve assinatura, nem no banco nem no Stripe (`lib/services/trial.ts`, decidido no servidor dentro da trava do checkout). Cancelar durante o teste não cobra nada.
+- **Primeira cobrança recusada:** o acesso é cortado na hora, sem os 7 dias de carência das renovações (`hasAccess`). Pagou a fatura em aberto, o acesso volta.
+- **Planos:** R$ 14,90/mês ou R$ 139,90/ano (à vista, sem parcelamento e sem fidelidade). Contas que já tiveram assinatura pagam na hora.
+- **Painel do Stripe (sem código):** em Billing > Subscriptions, falha de pagamento no fim do teste deixa a assinatura `past_due` com novas tentativas (padrão); ligue o e-mail de aviso antes do fim do teste; no Customer Portal, deixe o cancelamento habilitado (vale também durante o teste).
 - **Customer Portal:** cancelamento, troca de plano, cartão e faturas.
 - **Controle de risco:** disputa aberta ou reembolso total cancelam a assinatura na hora.
 
@@ -96,8 +99,10 @@ Campanha única para contas criadas antes de 22/12/2026 que nunca assinaram. Nã
 | Etapa | E-mail | Datas aceitas | Quem recebe |
 |---|---|---|---|
 | 1 | Pergunta | 22 a 29/12 | quem nunca recebeu a recuperação automática |
-| 2 | 7 dias grátis | 4 e 5/1 | os mesmos, e quem já recebeu o último e-mail da recuperação (`cart_3`) |
-| 3 | Encerramento | 7 a 9/1 | os da etapa 1 |
+| 2 | Teste grátis de 14 dias | 4 e 5/1 | os mesmos, e quem já recebeu o último e-mail da recuperação (`cart_3`) |
+| 3 | Encerramento (lembra do teste grátis) | 7 a 9/1 | os da etapa 1 |
+
+A etapa 2 leva para `/assinar`, onde o teste grátis do próprio site começa. **O teste grátis precisa estar em produção (site e Trigger.dev) antes de 4/1**; se não estiver, não dispare a etapa 2.
 
 Quem está no meio da recuperação automática, assinou, tem cortesia ou se descadastrou fica fora.
 
@@ -105,12 +110,7 @@ Quem está no meio da recuperação automática, assinou, tem cortesia ou se des
 2. Envie: `{ "step": 1, "dryRun": false }`. Repetir não reenvia. Se `failed` for maior que 0, rode de novo depois de 15 minutos e em até 23 horas.
 3. Nas etapas 2 e 3, passe quem já respondeu: `"exclude": ["user_..."]` (o id está na Clerk, em Users).
 
-Quem responder "quero" recebe a cortesia, que **não expira sozinha**. Libere e, no 7º dia, desligue:
-
-```sql
-update users set complimentary = true  where clerk_id = 'user_...';
-update users set complimentary = false where clerk_id = 'user_...';
-```
+Não há mais cortesia manual: a oferta é o teste grátis do site. Quem já recebeu cortesia antes continua com direito ao teste, porque nunca teve assinatura.
 
 ### Voltar a versão do Trigger.dev
 **Antes de voltar o Trigger.dev para uma versão sem a `stripe-event-recovery`:** o `purge` antigo apaga todo evento do Stripe com mais de 90 dias, inclusive os não concluídos, e a migração não impede isso. Veja se há algum perto do prazo:

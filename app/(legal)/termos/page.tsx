@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Callout, LegalPage, List, Strong, type LegalSection } from "@/components/legal/legal-page";
-import { ANNUAL_PRICE, MONTHLY_PRICE } from "@/lib/pricing";
+import { ANNUAL_PRICE, MONTHLY_PRICE, TRIAL_DAYS } from "@/lib/pricing";
 import { PRIVACY_URL, SETTINGS_URL } from "@/lib/routes";
 
 export const metadata: Metadata = {
@@ -98,8 +98,20 @@ const sections: LegalSection[] = [
             incluem os mesmos recursos. Os valores estão em reais e podem incluir tributos, quando aplicáveis.
           </li>
           <li>
-            <Strong>Primeira cobrança:</Strong> não há teste grátis. O valor do plano escolhido é cobrado no cartão assim que
-            você conclui a assinatura.
+            <Strong>Teste grátis:</Strong> a primeira assinatura de cada conta começa com {TRIAL_DAYS} dias de teste grátis, com todos
+            os recursos liberados, no plano mensal ou no anual. O teste vale uma vez por conta: quem já teve uma assinatura do Iron AI,
+            em qualquer situação, não tem um novo teste.
+          </li>
+          <li>
+            <Strong>Cartão obrigatório:</Strong> para começar o teste é preciso cadastrar um cartão de crédito. Nada é cobrado no dia
+            em que você assina; a Stripe apenas confere o cartão.
+          </li>
+          <li>
+            <Strong>Primeira cobrança:</Strong> ao fim dos {TRIAL_DAYS} dias de teste, o valor do plano escolhido é cobrado
+            automaticamente no cartão cadastrado, e a assinatura passa a se renovar como descrito abaixo. Se você cancelar antes do
+            fim do teste, nada é cobrado e o acesso continua até o último dia do teste. Se a primeira cobrança for recusada, o acesso
+            é bloqueado na hora e volta assim que a fatura em aberto for paga. Contas sem direito ao teste pagam o valor do plano no
+            cartão assim que concluem a assinatura.
           </li>
           <li>
             <Strong>Renovação automática:</Strong> a assinatura se renova ao fim de cada período (mês ou ano) e o cartão é
@@ -107,7 +119,7 @@ const sections: LegalSection[] = [
           </li>
           <li>
             <Strong>Pagamento:</Strong> é processado pela Stripe. Não vemos nem guardamos o número do seu cartão. Se uma cobrança
-            falhar, a assinatura fica com pagamento pendente e o acesso é mantido enquanto a Stripe tenta cobrar de novo; se
+            falhar numa renovação, a assinatura fica com pagamento pendente e o acesso é mantido por até 7 dias enquanto a Stripe tenta cobrar de novo; se
             as tentativas falharem, a assinatura é encerrada e o acesso é bloqueado.
           </li>
           <li>
@@ -121,7 +133,7 @@ const sections: LegalSection[] = [
           <li>
             <Strong>Reembolso:</Strong> se você contratou pela internet, pode se arrepender em até 7 dias corridos contados da
             cobrança, com devolução do valor (art. 49 do Código de Defesa do Consumidor). Escreva para{" "}
-            fehcastru@gmail.com. Fora desse prazo, cobranças já feitas não são reembolsadas, salvo
+            contato@ironai.app.br. Fora desse prazo, cobranças já feitas não são reembolsadas, salvo
             cobrança indevida ou quando a lei exigir.
           </li>
           <li>
@@ -317,7 +329,7 @@ const sections: LegalSection[] = [
     title: "Contato",
     content: (
       <p>
-        Dúvidas sobre estes termos: fehcastru@gmail.com.
+        Dúvidas sobre estes termos: contato@ironai.app.br.
       </p>
     ),
   },
@@ -328,7 +340,7 @@ export default function TermsPage() {
     <LegalPage
       eyebrow="Legal"
       title="Termos de serviço"
-      updatedAt="28 de outubro de 2026"
+      updatedAt="22 de dezembro de 2026"
       intro={
         <p>
           Leia com atenção. Estes termos explicam como o Iron AI funciona, o que você pode esperar dele e o que esperamos de

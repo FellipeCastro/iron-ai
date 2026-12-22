@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ANNUAL_PRICE, MONTHLY_PRICE } from "@/lib/pricing";
+import { ANNUAL_PRICE, MONTHLY_PRICE, TRIAL_DAYS } from "@/lib/pricing";
 import { Button } from "@/components/ui/button";
 import { signUpForPlan } from "@/lib/routes";
 
@@ -56,7 +56,7 @@ function Plan({ plan, name, price, period, note, highlight = false }: PlanProps)
         ))}
       </ul>
       <Button size="lg" variant={highlight ? "inverse" : "default"} asChild className="mt-auto">
-        <Link href={signUpForPlan(plan)}>Assinar agora</Link>
+        <Link href={signUpForPlan(plan)}>Começar teste grátis</Link>
       </Button>
     </article>
   );
@@ -84,7 +84,9 @@ export function Pricing() {
           highlight
         />
       </div>
-      <p className="mt-8 text-center text-[14px] text-muted-foreground">Cancele quando quiser, sem fidelidade em nenhum dos planos.</p>
+      <p className="mt-8 text-center text-[14px] text-muted-foreground">
+        O teste grátis dura {TRIAL_DAYS} dias, em qualquer plano. Cancele quando quiser, sem fidelidade.
+      </p>
     </section>
   );
 }

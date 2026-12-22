@@ -1,13 +1,17 @@
 "use client";
 
-import { useEffect } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useLayoutEffect } from "react";
 import { DARK_QUERY } from "@/lib/theme";
 import { applyTheme } from "./use-theme";
 
-/** Keeps the page in step with the device theme and with a choice made in another tab. */
+/** Keeps the page in step with the device theme, with a choice made in another tab and with the current page. */
 export function ThemeSync() {
+  // Only the app follows the theme: moving between the landing page and the app switches it, before the new page paints.
+  const pathname = usePathname();
+  useLayoutEffect(applyTheme, [pathname]);
+
   useEffect(() => {
-    applyTheme();
     const media = window.matchMedia(DARK_QUERY);
     media.addEventListener("change", applyTheme);
     window.addEventListener("storage", applyTheme);

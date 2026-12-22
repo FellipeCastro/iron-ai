@@ -56,7 +56,11 @@ const KCAL_PER_KG_LIFTED = 0.035;
 /** Estimated calories burned for a given lifted volume (Σ weight × reps, in kg). */
 export const estimateCalories = (volumeKg: number) => volumeKg * KCAL_PER_KG_LIFTED;
 
-export const formatKcal = (kcal: number) => `~${Math.round(kcal).toLocaleString("pt-BR")} kcal`;
+/** "~240 kcal": the value is an estimate. Zero is exact, so it drops the "~". `compact` gives "1,2 mil kcal". */
+export function formatKcal(kcal: number, { compact: short = false } = {}) {
+  const rounded = Math.round(kcal);
+  return `${rounded === 0 ? "" : "~"}${short ? compact.format(rounded) : rounded.toLocaleString("pt-BR")} kcal`;
+}
 
 /** Calendar date (YYYY-MM-DD) of an instant in a timezone. */
 export const dateKey = (date: Date, timeZone: string) => date.toLocaleDateString("en-CA", { timeZone });

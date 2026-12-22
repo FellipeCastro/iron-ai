@@ -68,6 +68,7 @@ vi.mock("@/lib/data", () => ({
 }));
 vi.mock("@/lib/services/users", () => ({ ensureUser: h.ensureUser }));
 vi.mock("@/lib/services/access", () => ({ userHasAccess: h.userHasAccess }));
+vi.mock("@/lib/services/trial", () => ({ hasNoSubscriptionRow: vi.fn(async () => true) }));
 vi.mock("@/lib/services/billing", () => ({ syncSubscription: h.syncSubscription }));
 vi.mock("@/lib/stripe", () => ({ stripe: () => ({ checkout: { sessions: { retrieve: vi.fn() } } }) }));
 vi.mock("@/lib/env", () => ({ siteUrl: () => "http://localhost:3000" }));

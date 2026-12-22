@@ -4,17 +4,17 @@ import { auth } from "@clerk/nextjs/server";
 import { CalendarCheck, ChartLine, Flame, History, LayoutDashboard, Sparkles, TrendingUp, TriangleAlert, Trophy } from "lucide-react";
 import { Badge, Card, CardTitle, DayBadge, IconTile, StatTile } from "@/components/app/ui";
 import { Button } from "@/components/ui/button";
-import { TelegramConnect } from "@/components/app/telegram-connect";
+import { TelegramCard } from "@/components/app/telegram-card";
 import { LineChart } from "@/components/charts/line-chart";
 import { ArrowRightIcon, TelegramColorIcon } from "@/components/landing/icons";
 import { getDashboard } from "@/lib/data";
-import { formatCompact, formatDuration, formatKg, formatRelativeDay, formatSigned } from "@/lib/format";
+import { formatDuration, formatKcal, formatKg, formatRelativeDay, formatSigned } from "@/lib/format";
 import { HISTORY_URL, ROUTINE_URL, SETTINGS_URL, exerciseUrl } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "Painel" };
 
 export default async function DashboardPage() {
-  await auth.protect();
+  const { userId } = await auth.protect();
   const data = await getDashboard();
   const now = new Date(data.now);
   const { nextDay, stats, week, lastSession, telegram } = data;
@@ -43,14 +43,16 @@ export default async function DashboardPage() {
           >
             <TelegramColorIcon className="size-5 shrink-0" />
             <span className="min-w-0 truncate">
-              Telegram conectado
+              Abrir Telegram
               {telegram.username?.startsWith("@") ? ` · ${telegram.username}` : ""}
-              <span className="text-muted-foreground max-sm:hidden"> — abrir conversa</span>
+              <span className="text-muted-foreground max-sm:hidden"> — agente conectado</span>
             </span>
             <ArrowRightIcon className="ml-auto size-4 shrink-0 sm:ml-0" />
           </Link>
         ) : (
-          <TelegramConnect />
+          <div className="w-full basis-full">
+            <TelegramCard telegram={telegram} autoGenerateFor={userId} />
+          </div>
         )}
       </div>
 
@@ -70,7 +72,8 @@ export default async function DashboardPage() {
             </Button>
           </section>
         ) : (
-          <section className="rounded-lg border border-surface-dark bg-surface-dark p-6 text-white shadow-panel sm:p-8 lg:col-span-2">
+          // Flex column: on lg the card is as tall as the right column, so the week footer is pinned to the bottom.
+          <section className="flex flex-col rounded-lg border border-surface-dark bg-surface-dark p-6 text-white shadow-panel sm:p-8 lg:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-4">
                 <span className="flex size-14 items-center justify-center rounded-lg bg-white text-[24px] font-bold text-surface-dark">{nextDay.letter}</span>
@@ -93,7 +96,7 @@ export default async function DashboardPage() {
               </p>
             </div>
 
-            <ul className="mt-6 grid gap-2">
+            <ul className="my-6 grid gap-2">
               {nextDay.exercises.map((e) => {
                 const target = e.targets[0];
                 return (
@@ -122,7 +125,7 @@ export default async function DashboardPage() {
               })}
             </ul>
 
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-dashed border-white/15 pt-5">
+            <div className="mt-auto flex flex-wrap items-center justify-between gap-4 border-t border-dashed border-white/15 pt-5">
               <div className="flex items-center gap-3">
                 <div className="flex gap-1.5" aria-hidden>
                   {Array.from({ length: Math.max(week.planned, week.done) }, (_, i) => (
@@ -222,7 +225,7 @@ export default async function DashboardPage() {
         <StatTile
           label="Calorias em 7 dias"
           icon={Flame}
-          value={`~${formatCompact(Math.round(stats.calories7d))} kcal`}
+          value={formatKcal(stats.calories7d, { compact: true })}
           hint="vs. semana anterior"
           delta={
             caloriesDelta !== null

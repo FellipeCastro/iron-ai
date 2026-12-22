@@ -23,7 +23,7 @@ const sections: LegalSection[] = [
         </p>
         <p>
           Encarregado pelo tratamento de dados (DPO): Fellipe da Silva Castro —{" "}
-          fehcastru@gmail.com.
+          contato@ironai.app.br.
         </p>
       </>
     ),
@@ -278,7 +278,7 @@ const sections: LegalSection[] = [
         </Callout>
         <p>
           Você também pode exercer os demais direitos do art. 18 da LGPD — confirmação e acesso, portabilidade, informação sobre
-          compartilhamento, oposição e revisão — escrevendo para fehcastru@gmail.com. Responderemos
+          compartilhamento, oposição e revisão — escrevendo para contato@ironai.app.br. Responderemos
           em até 15 dias. Você também pode reclamar à Autoridade Nacional de
           Proteção de Dados (ANPD).
         </p>
@@ -332,7 +332,7 @@ const sections: LegalSection[] = [
     title: "Contato",
     content: (
       <p>
-        Dúvidas sobre privacidade: fehcastru@gmail.com.
+        Dúvidas sobre privacidade: contato@ironai.app.br.
       </p>
     ),
   },

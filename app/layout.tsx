@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Funnel_Display } from "next/font/google";
 import Script from "next/script";
+import { Suspense } from "react";
 import { ClerkProvider } from "@clerk/nextjs";
 import { ptBR } from "@clerk/localizations";
 import { DASHBOARD_URL, SIGN_IN_URL, SIGN_UP_URL } from "@/lib/routes";
@@ -9,7 +10,7 @@ import { siteUrl } from "@/lib/env";
 import { Analytics } from "@vercel/analytics/next";
 import { ThemeSync } from "@/components/theme/theme-sync";
 import { Toaster } from "@/components/ui/sonner";
-import { THEME_COLOR, THEME_SCRIPT } from "@/lib/theme";
+import { HEAD_THEME_SCRIPT, THEME_COLOR } from "@/lib/theme";
 import "./globals.css";
 
 // Same typeface as the Avvance reference design.
@@ -74,10 +75,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   const gaId = process.env.GOOGLE_ANALYTICS_ID;
   return (
-    // THEME_SCRIPT adds the `dark` class before React hydrates, hence suppressHydrationWarning.
+    // HEAD_THEME_SCRIPT adds the `dark` class (app pages only) before React hydrates, hence suppressHydrationWarning.
     <html lang="pt-BR" className={`${funnel.variable} ${funnel.className} h-full antialiased`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: HEAD_THEME_SCRIPT }} />
       </head>
       {/* Browser extensions (ColorZilla's cz-shortcut-listen, Grammarly, ...) add attributes to <body> before React
           hydrates. This only silences attribute mismatches on this one element, not in its children. */}
@@ -103,7 +104,9 @@ gtag('config', '${gaId}');`}
         >
           {children}
         </ClerkProvider>
-        <ThemeSync />
+        <Suspense fallback={null}>
+          <ThemeSync />
+        </Suspense>
         <Toaster />
         <Analytics />
       </body>

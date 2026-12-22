@@ -4,7 +4,6 @@ import Link from "next/link";
 import { Chip } from "@/components/brand/chip";
 import { Logo } from "@/components/brand/logo";
 import { ArrowRightIcon, StarIcon } from "@/components/landing/icons";
-import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 const highlights = ["Registro por texto livre", "Metas automáticas de 6 a 12 reps", "Gráficos de evolução e PRs"];
 
@@ -18,7 +17,6 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <header className="flex h-20 items-center justify-between px-6 lg:px-12">
           <Logo />
           <div className="flex items-center gap-2 sm:gap-3">
-            <ThemeToggle />
             <Link href="/" className="inline-flex items-center gap-2 text-[15px] font-medium hover:opacity-70">
               Voltar ao site <ArrowRightIcon className="size-4" />
             </Link>

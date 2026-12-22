@@ -3,7 +3,7 @@
 import { toast } from "sonner";
 import { useTransition } from "react";
 import { openBillingPortalAction } from "@/app/(app)/actions";
-import { ANNUAL_PRICE, MONTHLY_PRICE } from "@/lib/pricing";
+import { ANNUAL_PRICE, MONTHLY_PRICE, TRIAL_DAYS } from "@/lib/pricing";
 import type { Billing } from "@/lib/data/types";
 import { formatDate } from "@/lib/format";
 import { CreditCard } from "lucide-react";
@@ -13,6 +13,23 @@ import { useCheckout } from "./use-checkout";
 
 const brl = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const PLAN_NAME = { monthly: "Mensal", annual: "Anual" } as const;
+
+/** The line under the title while the subscription grants access. */
+function accessLine(billing: Billing, day: (iso: string) => string) {
+  if (billing.status === "past_due") return "Não conseguimos cobrar seu cartão. Atualize a forma de pagamento para não perder o acesso.";
+  if (billing.status === "trialing") {
+    const end = day(billing.trialEnd ?? billing.currentPeriodEnd!);
+    return billing.cancelAtPeriodEnd ? `Teste cancelado: acesso até ${end}, nada será cobrado.` : `Teste grátis até ${end}. Cancele quando quiser.`;
+  }
+  if (billing.cancelAtPeriodEnd) return `Cancelada: você continua com acesso até ${day(billing.currentPeriodEnd!)}.`;
+  return `Próxima cobrança em ${day(billing.currentPeriodEnd!)}.`;
+}
+
+function accessBadge(status: string | null) {
+  if (status === "past_due") return <Badge tone="warn">Pagamento pendente</Badge>;
+  if (status === "trialing") return <Badge tone="good">Teste grátis</Badge>;
+  return <Badge tone="good">● Ativa</Badge>;
+}
 
 export function BillingCard({ billing, timezone, checkout }: { billing: Billing; timezone: string; checkout?: string }) {
   const [openingPortal, startTransition] = useTransition();
@@ -44,21 +61,9 @@ export function BillingCard({ billing, timezone, checkout }: { billing: Billing;
           title="Assinatura"
           icon={CreditCard}
           subtitle={billing.plan ? `Plano ${PLAN_NAME[billing.plan]}` : "Iron AI"}
-          action={
-            billing.status === "past_due" ? (
-              <Badge tone="warn">Pagamento pendente</Badge>
-            ) : (
-              <Badge tone="good">● Ativa</Badge>
-            )
-          }
+          action={accessBadge(billing.status)}
         />
-        <p className="mt-4 text-[14px] text-strong">
-          {billing.status === "past_due"
-            ? "Não conseguimos cobrar seu cartão. Atualize a forma de pagamento para não perder o acesso."
-            : billing.cancelAtPeriodEnd
-              ? `Cancelada: você continua com acesso até ${day(billing.currentPeriodEnd!)}.`
-              : `Próxima cobrança em ${day(billing.currentPeriodEnd!)}.`}
-        </p>
+        <p className="mt-4 text-[14px] text-strong">{accessLine(billing, day)}</p>
         <div className="mt-6">
           <Button variant={billing.status === "past_due" ? "default" : "outline"} disabled={pending} onClick={() => go(openBillingPortalAction)}>
             Gerenciar assinatura
@@ -102,7 +107,9 @@ export function BillingCard({ billing, timezone, checkout }: { billing: Billing;
         subtitle={
           billing.status
             ? "Assinatura encerrada"
-            : "Tudo liberado. Cancele quando quiser."
+            : billing.trialEligible
+              ? `Teste grátis de ${TRIAL_DAYS} dias em qualquer plano. Cancele quando quiser.`
+              : "Tudo liberado. Cancele quando quiser."
         }
       />
       {checkout === "error" && (
@@ -112,7 +119,7 @@ export function BillingCard({ billing, timezone, checkout }: { billing: Billing;
       )}
       {checkout === "success" && (
         <p className="mt-4 rounded-md border border-success/20 bg-success-bg px-4 py-3 text-[14px] text-success">
-          Pagamento recebido! Estamos ativando sua assinatura, atualize a página em alguns segundos.
+          Tudo certo! Estamos ativando seu acesso, atualize a página em alguns segundos.
         </p>
       )}
       <div className="mt-6 flex flex-wrap gap-3">
