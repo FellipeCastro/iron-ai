@@ -94,17 +94,17 @@ Telegram → POST /api/telegram/webhook   valida o secret, aplica os limites (60
 - **`stripe-event-recovery`** (de hora em hora): reenfileira eventos do Stripe recebidos há mais de 15 minutos e ainda não concluídos.
 
 ### Campanha de reativação (`winback-campaign`, manual)
-Campanha única para contas criadas antes de 22/12/2026 que nunca assinaram. Não tem cron: cada etapa é disparada no Trigger.dev (ambiente **prod** → Tasks → `winback-campaign` → Test).
+Campanha única para todas as contas (login feito) que nunca assinaram. Não tem cron: cada etapa é disparada no Trigger.dev (ambiente **prod** → Tasks → `winback-campaign` → Test).
 
 | Etapa | E-mail | Datas aceitas | Quem recebe |
 |---|---|---|---|
-| 1 | Pergunta | 22 a 29/12 | quem nunca recebeu a recuperação automática |
-| 2 | Teste grátis de 14 dias | 4 e 5/1 | os mesmos, e quem já recebeu o último e-mail da recuperação (`cart_3`) |
-| 3 | Encerramento (lembra do teste grátis) | 7 a 9/1 | os da etapa 1 |
+| 1 | Pergunta | 22 a 29/12 | todos os leads; quem já recebeu o último e-mail da recuperação (`cart_3`) lê uma frase a mais |
+| 2 | Teste grátis de 14 dias | 4 e 5/1 | todos os leads |
+| 3 | Encerramento (lembra do teste grátis) | 7 a 9/1 | todos os leads |
 
 A etapa 2 leva para `/assinar`, onde o teste grátis do próprio site começa. **O teste grátis precisa estar em produção (site e Trigger.dev) antes de 4/1**; se não estiver, não dispare a etapa 2.
 
-Quem está no meio da recuperação automática, assinou, tem cortesia ou se descadastrou fica fora.
+Quem já teve assinatura (mesmo cancelada ou em teste grátis), tem cortesia ou se descadastrou fica fora. Quem está no meio da recuperação automática recebe os dois e-mails.
 
 1. Simule: `{ "step": 1 }`. A saída lista quem receberia (ids internos e da Clerk), sem enviar.
 2. Envie: `{ "step": 1, "dryRun": false }`. Repetir não reenvia. Se `failed` for maior que 0, rode de novo depois de 15 minutos e em até 23 horas.

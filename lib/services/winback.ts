@@ -1,41 +1,30 @@
-import { and, eq, inArray, isNull, lt, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNull, type SQL } from "drizzle-orm";
 import { db, emailLog, subscriptions, users } from "@/db/client";
 import { sequenceKinds, sequenceStepOfKind } from "@/lib/engine/email-sequences";
-import { type CartLogRow, WINBACK_SIGNUP_BEFORE, type WinbackGroup, winbackGroup, winbackReceives, type WinbackStep } from "@/lib/engine/winback";
+import { type CartLogRow, type WinbackGroup, winbackGroup, type WinbackStep } from "@/lib/engine/winback";
 
 type EmailKind = (typeof emailLog.$inferSelect)["kind"];
 
 export type WinbackLead = { userId: string; clerkId: string; group: WinbackGroup };
 
-/** Leads (never subscribed, not complimentary, not opted out) who receive `step` at `now`, sent already or not. */
-export async function winbackLeads(step: WinbackStep, now: number, where?: SQL): Promise<WinbackLead[]> {
+/** Every lead (never subscribed, not complimentary, not opted out), sent already or not: all of them get every step. */
+export async function winbackLeads(where?: SQL): Promise<WinbackLead[]> {
   const rows = await db
-    .select({ userId: users.id, clerkId: users.clerkId, createdAt: users.createdAt, kind: emailLog.kind, status: emailLog.status, claimedAt: emailLog.sentAt })
+    .select({ userId: users.id, clerkId: users.clerkId, kind: emailLog.kind, status: emailLog.status })
     .from(users)
     .leftJoin(subscriptions, eq(subscriptions.userId, users.id))
     .leftJoin(emailLog, and(eq(emailLog.userId, users.id), inArray(emailLog.kind, sequenceKinds("cart") as EmailKind[])))
-    .where(
-      and(
-        eq(users.complimentary, false),
-        isNull(users.marketingOptOutAt),
-        isNull(subscriptions.userId),
-        lt(users.createdAt, new Date(WINBACK_SIGNUP_BEFORE)),
-        where,
-      ),
-    )
+    .where(and(eq(users.complimentary, false), isNull(users.marketingOptOutAt), isNull(subscriptions.userId), where))
     .orderBy(users.createdAt, users.id);
 
-  const leads = new Map<string, { clerkId: string; createdAt: number; cart: CartLogRow[] }>();
+  const leads = new Map<string, { clerkId: string; cart: CartLogRow[] }>();
   for (const r of rows) {
-    const lead = leads.get(r.userId) ?? { clerkId: r.clerkId, createdAt: r.createdAt.getTime(), cart: [] };
+    const lead = leads.get(r.userId) ?? { clerkId: r.clerkId, cart: [] };
     const cartStep = r.kind && sequenceStepOfKind("cart", r.kind);
-    if (cartStep && r.status && r.claimedAt) lead.cart.push({ step: cartStep, status: r.status, claimedAt: r.claimedAt.getTime() });
+    if (cartStep && r.status) lead.cart.push({ step: cartStep, status: r.status });
     leads.set(r.userId, lead);
   }
-  return [...leads].flatMap(([userId, { clerkId, createdAt, cart }]) => {
-    const group = winbackGroup(cart, createdAt, now);
-    return group && winbackReceives(group, step) ? [{ userId, clerkId, group }] : [];
-  });
+  return [...leads].map(([userId, { clerkId, cart }]) => ({ userId, clerkId, group: winbackGroup(cart) }));
 }
 
 /** Clerk ids that match no account: a typo in the exclusion list would otherwise e-mail someone who asked out. */

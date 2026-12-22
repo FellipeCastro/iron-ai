@@ -34,7 +34,7 @@ export async function runWinback({ step, dryRun, exclude }: WinbackPayload, now:
   const unknown = await unknownClerkIds(exclude);
   if (unknown.length) throw new AbortTaskRunError(`Ids in "exclude" match no account: ${unknown.join(", ")}`);
   const excluded = new Set(exclude);
-  const leads = async (where?: Parameters<typeof winbackLeads>[2]) => (await winbackLeads(step, now, where)).filter((l) => !excluded.has(l.clerkId));
+  const leads = async (where?: Parameters<typeof winbackLeads>[0]) => (await winbackLeads(where)).filter((l) => !excluded.has(l.clerkId));
 
   if (dryRun) {
     const due = await leads();
