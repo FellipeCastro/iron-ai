@@ -60,25 +60,37 @@ describe("winback-campaign", () => {
     expect(resendCalls[2].text).toContain("utm_medium=winback");
   });
 
-  it("quem já recebeu o último e-mail da recuperação recebe só a oferta, com o texto adaptado", async () => {
-    await farewellLead();
+  it("quem já recebeu o último e-mail da recuperação recebe as três etapas, com o primeiro texto adaptado", async () => {
+    const user = await farewellLead();
 
-    expect(await send(1, STEP_1)).toEqual(result(0));
+    expect(await send(1, STEP_1)).toEqual(result(1));
     expect(await send(2, STEP_2)).toEqual(result(1));
-    expect(await send(3, STEP_3)).toEqual(result(0));
+    expect(await send(3, STEP_3)).toEqual(result(1));
+    expect(await log(user.id)).toEqual(["cart_3:sent", "winback_1:sent", "winback_2:sent", "winback_3:sent"]);
     expect(resendCalls[0].text).toContain("Eu tinha dito que não escreveria mais");
+    expect(resendCalls[1].text).not.toContain("não escreveria mais");
   });
 
-  it("não envia para assinante, cortesia, descadastrado, conta nova ou quem está na recuperação automática", async () => {
+  it("não envia para assinante (mesmo cancelado ou em teste), cortesia ou descadastrado", async () => {
     await createSubscription((await lead()).id, { status: "canceled" });
+    await createSubscription((await lead()).id, { status: "trialing" });
     await lead({ complimentary: true });
     await lead({ marketingOptOutAt: new Date() });
-    await lead({ createdAt: new Date(STEP_1 + DAY) });
-    await lead({ createdAt: new Date(STEP_1 - 5 * DAY) });
-    await db.insert(emailLog).values({ userId: (await lead()).id, kind: "cart_1", status: "sent" });
 
     expect(await send(1, STEP_1)).toEqual(result(0));
     expect(resendCalls).toHaveLength(0);
+  });
+
+  it("envia para conta nova e para quem está na recuperação automática", async () => {
+    const after = await lead({ createdAt: new Date(STEP_1 + DAY) });
+    const recent = await lead({ createdAt: new Date(STEP_1 - 5 * DAY) });
+    const inCart = await lead();
+    await db.insert(emailLog).values({ userId: inCart.id, kind: "cart_1", status: "sent" });
+
+    // Dentro da janela da etapa 1 e depois do cadastro da conta nova.
+    expect(await send(1, STEP_1 + 2 * DAY)).toEqual(result(3));
+    for (const u of [after, recent]) expect(await log(u.id)).toEqual(["winback_1:sent"]);
+    expect(await log(inCart.id)).toEqual(["cart_1:sent", "winback_1:sent"]);
   });
 
   it("respeita exclude, e um id desconhecido na lista impede o envio", async () => {

@@ -71,22 +71,22 @@ export function cartRecoveryEmail(step: CartStep, { firstName, subscribeUrl, uns
 // ---------- Win-back: one-off campaign for old leads (marketing, with unsubscribe) ----------
 
 const WINBACK_COPY: Record<WinbackStep, (hi: string, group: WinbackGroup) => Copy> = {
-  1: (hi) => ({
+  1: (hi, group) => ({
     subject: "O que faltou?",
     preheader: "Pode responder em uma linha.",
     paragraphs: [
       hi,
+      ...(group === "farewell" ? ["Eu tinha dito que não escreveria mais, mas agora tenho uma novidade e uma pergunta."] : []),
       "Você criou uma conta no Iron AI e não chegou a assinar. Queria entender o motivo: foi o preço, o Telegram, ou não ficou claro como funciona?",
       "Pode responder em uma linha. Sou eu que leio.",
       `Ah, e uma novidade: agora dá para testar o Iron AI grátis por ${TRIAL_DAYS} dias.`,
     ],
   }),
-  2: (hi, group) => ({
+  2: (hi) => ({
     subject: "Agora dá para testar o Iron AI de graça",
     preheader: `${TRIAL_DAYS} dias com tudo liberado. Cancele quando quiser.`,
     paragraphs: [
       hi,
-      ...(group === "farewell" ? ["Eu tinha dito que não escreveria mais, mas agora tenho algo novo para oferecer."] : []),
       `Agora o Iron AI tem teste grátis. Ele dura ${TRIAL_DAYS} dias, com tudo liberado, e você cancela quando quiser.`,
       "Você manda “supino 3x10 com 20kg” no Telegram, e ele guarda o treino e calcula a carga do próximo.",
       { link: ["Sua conta continua criada. Para ", "começar seu teste grátis", ", é só escolher o plano."] },
