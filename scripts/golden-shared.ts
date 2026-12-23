@@ -27,6 +27,10 @@ type Intent = ParsedMessage["intent"];
  * the one in progress. Both sides are compared in one shape: single sets, named exercise.
  */
 function canonical(intent: Intent, context: ParserContext): Intent {
+  // log_sets likewise: "8 reps × 30 kg" written twice may come back as one group of 2 sets or two single sets.
+  if (intent.type === "log_sets") {
+    return { ...intent, groups: intent.groups.flatMap((g) => (g.set_number === null ? Array.from({ length: g.sets }, () => ({ ...g, sets: 1 })) : [g])) };
+  }
   if (intent.type !== "replace_sets") return intent;
   return {
     ...intent,

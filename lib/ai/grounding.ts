@@ -17,9 +17,18 @@ const WORDS: Record<string, number> = {
 
 /** Every number the message states: digits ("22,5" = 22.5) and number words. */
 export function numbersIn(text: string): Set<number> {
-  const out = new Set<number>();
-  for (const m of text.matchAll(/\d+(?:[.,]\d+)?/g)) out.add(Number(m[0].replace(",", ".")));
+  const out = new Set<number>(numberCounts(text).keys());
   for (const word of normalize(text).split(" ")) if (word in WORDS) out.add(WORDS[word]);
+  return out;
+}
+
+/** How many times each number is written in digits. */
+function numberCounts(text: string): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const m of text.matchAll(/\d+(?:[.,]\d+)?/g)) {
+    const n = Number(m[0].replace(",", "."));
+    out.set(n, (out.get(n) ?? 0) + 1);
+  }
   return out;
 }
 
@@ -36,7 +45,15 @@ export function numbersGrounded(parsed: ParsedMessage, text: string, earlier?: E
   const pounds = POUNDS.test(normalize(text));
   const ok = (n: number | null) => n === null || said.has(n);
   const okWeight = (w: number | null) => pounds || ok(w);
-  if (intent.type === "log_sets") return intent.groups.every((g) => ok(g.reps) && okWeight(g.weight_kg) && (g.sets === 1 || ok(g.sets)));
+  if (intent.type === "log_sets") {
+    // A set count the user never wrote is fine when it only merges sets they listed one by one ("8 reps × 30 kg" on
+    // two lines = 2 sets): every merged set needs its own occurrence of the rep count in the message.
+    const counts = numberCounts(text);
+    const repsUsed = new Map<number, number>();
+    for (const g of intent.groups) repsUsed.set(g.reps, (repsUsed.get(g.reps) ?? 0) + g.sets);
+    const listed = (g: (typeof intent.groups)[number]) => (repsUsed.get(g.reps) ?? 0) <= (counts.get(g.reps) ?? 0);
+    return intent.groups.every((g) => ok(g.reps) && okWeight(g.weight_kg) && (g.sets === 1 || ok(g.sets) || listed(g)));
+  }
   if (intent.type === "correct_set") return ok(intent.reps) && okWeight(intent.weight_kg);
   if (intent.type === "replace_sets") {
     // A restatement may reuse what the user said before or what is already logged ("é a terceira série" keeps the

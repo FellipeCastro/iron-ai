@@ -204,7 +204,7 @@ async function apply(ctx: Ctx, intent: Intent, ids: Record<string, string>): Pro
         { exerciseId: ids.x ?? null, setNumber: intent.set_number },
         { weight: intent.weight_kg, reps: intent.reps },
       );
-      if (!result) return [{ text: render.nothingToCorrect() }];
+      if (!result) return correctionAsLog(ctx, intent, ids);
       return [{ text: await correctionText(ctx, result) }];
     }
     case "delete_set": {
@@ -229,6 +229,20 @@ async function apply(ctx: Ctx, intent: Intent, ids: Record<string, string>): Pro
       if (!ctx.routine && (intent.reason === "greeting" || intent.reason === "help")) return [{ text: render.onboardingPrompt() }];
       return [{ text: render.clarify(intent.reason) }];
   }
+}
+
+/**
+ * A "correction" with nothing to correct that states a whole set ("supino 8 reps 30kg" read as a fix) was most likely
+ * a set to log: the user is asked to confirm it, never left with "não achei". Anything less stays "não achei".
+ */
+async function correctionAsLog(ctx: Ctx, intent: Extract<Intent, { type: "correct_set" }>, ids: Record<string, string>): Promise<Out[]> {
+  if (!ids.x || intent.set_number !== null || intent.reps === null || intent.weight_kg === null) return [{ text: render.nothingToCorrect() }];
+  const log: LogSetsIntent = {
+    type: "log_sets",
+    groups: [{ exercise: intent.exercise ?? "", exercise_named: true, weight_kg: intent.weight_kg, reps: intent.reps, sets: 1, set_number: null }],
+  };
+  // Confidence 0: always the confirmation step, since this is not what the model read.
+  return execute(ctx, log, { g0: ids.x }, 0, false);
 }
 
 type Correction = NonNullable<Awaited<ReturnType<typeof applyCorrection>>>;
