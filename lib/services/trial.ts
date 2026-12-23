@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db, subscriptions } from "@/db/client";
 import { TRIAL_DAYS } from "@/lib/pricing";
+import { stripe } from "@/lib/stripe-client";
 
 // The free trial: who gets one and how Checkout asks Stripe for it. One trial per account: only an account that never
 // had any subscription. The decision is always made here, on the server; the browser only sends the plan.
@@ -9,6 +10,12 @@ import { TRIAL_DAYS } from "@/lib/pricing";
 export async function hasNoSubscriptionRow(userId: string) {
   const row = await db.query.subscriptions.findFirst({ where: eq(subscriptions.userId, userId), columns: { userId: true } });
   return !row;
+}
+
+/** Stripe knows no subscription of this customer, in any status: one is enough to rule the trial out. */
+export async function noStripeSubscription(customerId: string) {
+  const { data } = await stripe().subscriptions.list({ customer: customerId, status: "all", limit: 1 });
+  return data.length === 0;
 }
 
 /**

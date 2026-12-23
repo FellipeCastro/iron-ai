@@ -1,0 +1,26 @@
+# Imagem de DESENVOLVIMENTO (docker-compose.yml): app, migrações e worker do Trigger.dev.
+# Não há imagem de produção: a produção roda na Vercel.
+#
+# O código não é copiado: o compose monta a pasta do projeto em /app. Só as dependências ficam na imagem, e daí
+# num volume nomeado (/app/node_modules), porque os binários nativos de Linux (lightningcss, oxide, swc) não podem
+# vir do node_modules do Windows/macOS.
+
+# Mesma versão principal do .nvmrc.
+FROM node:22-bookworm-slim
+
+# Sem NEXT_TELEMETRY_DISABLED: com a telemetria desligada, o `next dev` apaga do AGENTS.md o bloco do
+# experimental.agentFeedback (next.config.ts), que o projeto mantém versionado.
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+# O hash do lock acompanha o node_modules: o entrypoint reinstala quando o package-lock.json montado mudar.
+RUN npm ci --no-audit --no-fund \
+  && sha256sum package-lock.json | cut -d' ' -f1 > node_modules/.package-lock.sha256
+
+COPY docker/entrypoint-dev.sh /usr/local/bin/entrypoint-dev
+# Remove CRLF caso o git do Windows tenha convertido o script.
+RUN sed -i 's/\r$//' /usr/local/bin/entrypoint-dev && chmod +x /usr/local/bin/entrypoint-dev
+
+EXPOSE 3000
+ENTRYPOINT ["entrypoint-dev"]
+CMD ["npm", "run", "dev"]

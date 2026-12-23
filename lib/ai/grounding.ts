@@ -47,11 +47,19 @@ export function numbersGrounded(parsed: ParsedMessage, text: string, earlier?: E
   const okWeight = (w: number | null) => pounds || ok(w);
   if (intent.type === "log_sets") {
     // A set count the user never wrote is fine when it only merges sets they listed one by one ("8 reps × 30 kg" on
-    // two lines = 2 sets): every merged set needs its own occurrence of the rep count in the message.
-    const counts = numberCounts(text);
-    const repsUsed = new Map<number, number>();
-    for (const g of intent.groups) repsUsed.set(g.reps, (repsUsed.get(g.reps) ?? 0) + g.sets);
-    const listed = (g: (typeof intent.groups)[number]) => (repsUsed.get(g.reps) ?? 0) <= (counts.get(g.reps) ?? 0);
+    // two lines = 2 sets): every merged set needs its own entry with that rep count, under the same exercise.
+    const blocks = setBlocks(text);
+    const blockOf = (g: (typeof intent.groups)[number]) => {
+      const name = normalize(g.exercise);
+      // -1: no heading names it (or there are none), so every entry of the message counts.
+      return blocks.findIndex((b) => b.heading !== null && name !== "" && (b.heading.includes(name) || name.includes(b.heading)));
+    };
+    const entriesIn = (block: number) => (block < 0 ? blocks.flatMap((b) => b.entries) : blocks[block].entries);
+    const used = new Map<string, number>();
+    const keyOf = (g: (typeof intent.groups)[number]) => `${blockOf(g)}|${g.reps}`;
+    for (const g of intent.groups) used.set(keyOf(g), (used.get(keyOf(g)) ?? 0) + g.sets);
+    const listed = (g: (typeof intent.groups)[number]) =>
+      (used.get(keyOf(g)) ?? 0) <= entriesIn(blockOf(g)).filter((e) => statesReps(e, g.reps)).length;
     return intent.groups.every((g) => ok(g.reps) && okWeight(g.weight_kg) && (g.sets === 1 || ok(g.sets) || listed(g)));
   }
   if (intent.type === "correct_set") return ok(intent.reps) && okWeight(intent.weight_kg);
@@ -65,6 +73,31 @@ export function numbersGrounded(parsed: ParsedMessage, text: string, earlier?: E
     return intent.groups.every((g) => okKnown(g.reps) && (pounds || okKnown(g.weight_kg)) && okCount(g.sets));
   }
   return true;
+}
+
+/**
+ * The message cut into set entries (lines, or pieces between ";" and ","), each under the exercise heading above it:
+ * a piece with no number ("• Supino reto:") starts a block. Entries before any heading are in a block without one.
+ */
+function setBlocks(text: string): { heading: string | null; entries: string[] }[] {
+  const blocks: { heading: string | null; entries: string[] }[] = [{ heading: null, entries: [] }];
+  // A comma followed by a digit is a decimal ("22,5"), not a separator.
+  for (const piece of text.split(/\n|;|,(?!\d)/)) {
+    if (/\d/.test(piece)) blocks.at(-1)!.entries.push(piece);
+    else if (normalize(piece)) blocks.push({ heading: normalize(piece), entries: [] });
+  }
+  return blocks;
+}
+
+// A number followed by a weight unit is a load ("10kg"), never a rep count.
+const UNIT_AFTER = /^\s*(kgs?|kilos?|quilos?|lbs?|libras?)\b/i;
+
+/** Whether the entry states `reps` as a rep count, not only as a load ("supino 10 reps 10kg" states 10 reps once). */
+function statesReps(entry: string, reps: number) {
+  for (const m of entry.matchAll(/\d+(?:[.,]\d+)?/g)) {
+    if (Number(m[0].replace(",", ".")) === reps && !UNIT_AFTER.test(entry.slice(m.index + m[0].length))) return true;
+  }
+  return false;
 }
 
 /** What the user said or logged before this message: allowed sources for a restatement (replace_sets). */

@@ -5,12 +5,14 @@ on:
     branches: [main]
   pull_request:
 
+# Actions fixadas pelo SHA do commit (a tag fica no comentário): uma tag movida não muda o que roda aqui.
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -35,17 +37,85 @@ jobs:
           CLERK_SECRET_KEY: sk_test_placeholder
 
   integration:
-    # Banco compartilhado entre execuções do CI (branch de teste do Neon só do CI; a execução local usa outra branch)
-    # e a suíte faz TRUNCATE: só uma execução por vez.
-    # PRs de forks não recebem secrets, então o job é pulado nesse caso.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    # PRs e push: Postgres descartável, criado para esta execução, atrás do proxy HTTP do Neon (o driver neon-http só
+    # fala HTTP; db/neon-local.ts manda os hosts *.localtest.me para a porta 4444). Cada execução tem o seu banco:
+    # sem fila entre PRs e sem secrets, então roda também em PRs de forks.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          # Superusuário só para o proxy (lê pg_authid). Os testes usam a role iron_owner, sem superusuário, como no Neon.
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+      neon-proxy:
+        image: ghcr.io/timowilhelm/local-neon-http-proxy:main@sha256:cd2ae14edf2feafbc3330492de5c80506f77274c3bd013154cdef697bdeb768a
+        env:
+          PG_CONNECTION_STRING: postgres://postgres:postgres@postgres:5432/postgres
+        ports:
+          - 4444:4444
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Preparar o Postgres (role dona e bancos, como no compose)
+        run: psql -v ON_ERROR_STOP=1 "postgres://postgres:postgres@localhost:5432/postgres" -f docker/postgres/init.sql
+      - name: Esperar o proxy do Neon
+        run: |
+          for _ in $(seq 1 30); do
+            if curl -sf -X POST http://localhost:4444/sql \
+              -H "Neon-Connection-String: postgres://iron_owner:iron@test.localtest.me:5432/iron_test" \
+              -d '{"query":"select 1","params":[]}' > /dev/null; then
+              echo "proxy pronto"; exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::O proxy do Neon (porta 4444) não respondeu."
+          exit 1
+      - run: npm ci
+      - name: Criar .env.test
+        run: |
+          {
+            # test.localtest.me resolve para 127.0.0.1, onde as portas dos services estão publicadas.
+            echo "DATABASE_URL=postgres://iron_owner:iron@test.localtest.me:5432/iron_test"
+            echo "TEST_DB_HOST=test.localtest.me"
+            # Serviços externos são simulados nos testes: estes valores só precisam existir.
+            echo "NEXT_PUBLIC_SITE_URL=http://localhost:3000"
+            echo "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_ZXhhbXBsZS5jbGVyay5hY2NvdW50cy5kZXYk"
+            echo "CLERK_SECRET_KEY=sk_test_placeholder"
+            echo "CLERK_WEBHOOK_SIGNING_SECRET=whsec_dGVzdC1zZWNyZXQtZm9yLWNp"
+            echo "TRIGGER_SECRET_KEY=tr_dev_placeholder"
+            echo "STRIPE_SECRET_KEY=sk_test_placeholder"
+            echo "STRIPE_WEBHOOK_SECRET=whsec_test_placeholder"
+            echo "STRIPE_PRICE_MONTHLY=price_test_monthly"
+            echo "STRIPE_PRICE_ANNUAL=price_test_annual"
+            echo "TELEGRAM_BOT_TOKEN=123456:test-token"
+            echo "TELEGRAM_BOT_USERNAME=iron_ai_test_bot"
+            echo "TELEGRAM_WEBHOOK_SECRET=test-telegram-secret"
+            echo "OPENAI_API_KEY=sk-test-placeholder"
+          } > .env.test
+      - run: npm run test:integration
+
+  integration-neon:
+    # Só no push da main, antes de tocar a produção: a mesma suíte no Neon de verdade, para pegar diferenças entre o
+    # proxy local e o Neon. Banco compartilhado entre execuções do CI (branch de teste do Neon só do CI; a execução
+    # local usa o Postgres do compose) e a suíte faz TRUNCATE: só uma execução por vez.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency:
       group: integration-db
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -80,6 +150,9 @@ jobs:
           } > .env.test
       - run: npm run test:integration
 
+  # Os jobs abaixo usam o Environment `production` (Settings → Environments, restrito à branch main, sem revisores):
+  # os secrets de produção ficam nele, e não no repositório, e só estes jobs os recebem. O deploy segue automático.
+
   migrate-prod:
     # Aplica as migrações pendentes no banco de produção (Neon) antes de publicar o Trigger.dev.
     # Roda como owner (DDL). Use a URL direta (sem pooler). O app conecta como a mesma role (DATABASE_URL) e, nas
@@ -89,16 +162,18 @@ jobs:
     # usuários seguem como owner e os isolam pelos filtros por user_id.
     # O deploy de produção da Vercel só roda depois deste job (ver deploy-vercel): o auto-deploy da main
     # pela integração Git está desligado em vercel.json. Ainda assim, o código antigo segue atendendo
-    # durante a migração, então escreva migrações compatíveis com ele (adicionar antes de remover/renomear).
-    needs: [check, integration]
+    # durante a migração (e volta a atender se o deploy for revertido), então escreva migrações compatíveis com ele
+    # (adicionar antes de remover/renomear).
+    needs: [check, integration, integration-neon]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: production
     concurrency:
       group: migrate-prod
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -108,11 +183,16 @@ jobs:
           DATABASE_URL_OWNER: ${{ secrets.DATABASE_URL_OWNER }}
 
   deploy-vercel:
-    # Publica o app em produção só depois que as migrações foram aplicadas. Requer os secrets
-    # VERCEL_TOKEN, VERCEL_ORG_ID e VERCEL_PROJECT_ID. Previews de PR continuam pela integração Git.
-    needs: [check, integration, migrate-prod]
+    # Publica o app em produção só depois que as migrações foram aplicadas, confere o deploy em /api/health e, se ele
+    # não responder com o commit novo, volta para o deployment anterior. Requer os secrets VERCEL_TOKEN,
+    # VERCEL_ORG_ID e VERCEL_PROJECT_ID (Environment production) e a variável PRODUCTION_URL (ex.: https://dominio).
+    # Previews de PR continuam pela integração Git.
+    needs: [check, integration, integration-neon, migrate-prod]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
     concurrency:
       group: deploy-vercel
       cancel-in-progress: false
@@ -120,27 +200,70 @@ jobs:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm i -g vercel@latest
+      - name: Conferir PRODUCTION_URL
+        run: |
+          if [ -z "$PRODUCTION_URL" ]; then
+            echo "::error::Variável PRODUCTION_URL não configurada (Settings → Environments → production → Variables)."
+            exit 1
+          fi
+      # Versão fixa, como a do trigger.dev: atualize de propósito, não a cada execução.
+      - run: npm i -g vercel@69.8.0
       - run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
       - run: vercel build --prod --token="$VERCEL_TOKEN"
-      - run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+        env:
+          # Lido por next.config.ts e devolvido por /api/health: é como o smoke test reconhece o deploy novo.
+          APP_COMMIT_SHA: ${{ github.sha }}
+      - name: Guardar o deployment de produção atual (alvo do rollback)
+        id: previous
+        run: |
+          host="${PRODUCTION_URL#*://}"
+          host="${host%%/*}"
+          previous=$(vercel inspect "$host" --json --token="$VERCEL_TOKEN" 2>/dev/null \
+            | node -e 'let s="";process.stdin.on("data",(c)=>s+=c).on("end",()=>{try{const d=JSON.parse(s);console.log(d.id??d.uid??"")}catch{console.log("")}})' || true)
+          if [ -z "$previous" ]; then
+            echo "::warning::Não foi possível identificar o deployment de produção atual: se o smoke test falhar, o rollback terá de ser manual (vercel rollback <deployment>)."
+          else
+            echo "Deployment atual: $previous"
+          fi
+          echo "id=$previous" >> "$GITHUB_OUTPUT"
+      - name: Deploy
+        run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+      - name: Smoke test (/api/health)
+        id: smoke
+        run: node scripts/smoke-health.mjs "$PRODUCTION_URL" "${{ github.sha }}"
+      - name: Rollback
+        # Só quando o deploy foi publicado e não confirmou. Não desfaz migrações: por isso elas precisam ser
+        # compatíveis com o código anterior (ver migrate-prod). O job falha mesmo assim, e o deploy-trigger não roda.
+        if: failure() && steps.smoke.outcome == 'failure'
+        env:
+          PREVIOUS_DEPLOYMENT: ${{ steps.previous.outputs.id }}
+        run: |
+          if [ -z "$PREVIOUS_DEPLOYMENT" ]; then
+            echo "::error::Smoke test falhou e não há deployment anterior registrado. Faça o rollback manual na Vercel."
+            exit 1
+          fi
+          vercel rollback "$PREVIOUS_DEPLOYMENT" --yes --token="$VERCEL_TOKEN"
+          echo "::error::Smoke test falhou: produção voltou para $PREVIOUS_DEPLOYMENT."
 
   deploy-trigger:
     # Depois da Vercel: um cron novo (ex.: cart-recovery) pode rodar assim que é publicado, e os links que ele
-    # envia (descadastro em /api/email/unsubscribe) precisam já estar no ar.
-    needs: [check, integration, migrate-prod, deploy-vercel]
+    # envia (descadastro em /api/email/unsubscribe) precisam já estar no ar. Se o smoke test reverter o deploy da
+    # Vercel, este job não roda.
+    needs: [check, integration, integration-neon, migrate-prod, deploy-vercel]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: production
     concurrency: deploy-trigger
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: npm

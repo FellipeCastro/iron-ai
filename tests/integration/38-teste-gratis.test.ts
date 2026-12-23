@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { startCheckoutAction } from "@/app/(app)/actions";
 import { POST } from "@/app/api/webhooks/stripe/route";
+import { trialOffered } from "@/lib/data/load";
 import { userHasAccess } from "@/lib/services/access";
 import { lifecycleEmails } from "@/trigger/lifecycle-emails";
 import { createSubscription, createUser } from "./helpers/factories";
@@ -208,5 +209,26 @@ describe("e-mail da primeira cobrança recusada", () => {
     expect(resendCalls[0].text).toContain("o acesso está suspenso");
     expect(resendCalls[0].text).not.toContain("continua normal");
     expect(resendCalls[0].html).toContain("https://invoice.stripe.com/i/first");
+  });
+});
+
+describe("oferta do teste grátis nas páginas (/assinar e Configurações)", () => {
+  it("quando a conta nunca teve assinatura (no banco nem no Stripe), então o teste é oferecido", async () => {
+    expect(await trialOffered(await createUser())).toBe(true);
+    expect(await trialOffered(await createUser({ stripeCustomerId: "cus_new" }))).toBe(true);
+  });
+
+  it("quando só o Stripe conhece uma assinatura antiga, então o teste não é prometido (o Checkout também não daria)", async () => {
+    const user = await createUser({ stripeCustomerId: "cus_old" });
+    putSubscription({ id: "sub_old", customer: "cus_old", status: "canceled", created: unix(Date.now() - 90 * DAY) });
+
+    expect(await trialOffered(user)).toBe(false);
+  });
+
+  it("quando o Stripe não responde, então o teste não é prometido", async () => {
+    const user = await createUser({ stripeCustomerId: "cus_new" });
+    stripeState.fail.set("subscriptions.list", new Error("boom"));
+
+    expect(await trialOffered(user)).toBe(false);
   });
 });

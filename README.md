@@ -130,7 +130,36 @@ Além das agendadas, há tasks disparadas pelo app: `telegram-handle-update`, `s
 
 ## 🚀 Como Rodar Localmente
 
-### Pré-requisitos
+Há dois caminhos: **com Docker** (só o Docker Desktop instalado; banco local, sem branch do Neon) ou **sem Docker** (Node, ngrok e Stripe CLI instalados na máquina e uma branch do Neon). Nos dois, as contas externas continuam necessárias: Clerk, Stripe, OpenAI, Telegram e Trigger.dev.
+
+### Rodando com Docker
+
+Requer o [Docker Desktop](https://www.docker.com/products/docker-desktop/) (no Windows, com o backend WSL 2). O `docker-compose.yml` sobe:
+
+| Serviço | O que faz |
+|---|---|
+| `postgres` | Postgres 17 com dois bancos: `iron_dev` (host `db.localtest.me`) e `iron_test` (host `test.localtest.me`, usado pelos testes de integração). A role dona (`iron_owner`) não é superusuário, como no Neon (`docker/postgres/init.sql`). |
+| `neon-proxy` | Proxy HTTP compatível com o Neon na porta 4444. O driver `neon-http` não fala o protocolo do Postgres; `db/neon-local.ts` manda as consultas de hosts `*.localtest.me` para esse proxy. Hosts de produção não mudam. |
+| `migrate` | Roda `npm run db:setup` (migrações e catálogo) a cada `up` e termina. |
+| `app` | `npm run dev` em http://localhost:3000, com hot reload. |
+| `trigger`, `stripe`, `ngrok` | Só com `--profile full`: worker do Trigger.dev, Stripe CLI e túnel do ngrok. |
+
+```bash
+cp .env.example .env              # preencha as chaves do Clerk e as demais
+docker compose up                 # banco + migrações + app em http://localhost:3000
+docker compose --profile full up  # + Trigger.dev, Stripe CLI e ngrok
+docker compose run --rm app npm run telegram:webhook -- https://<seu-dominio>.ngrok-free.app   # o mesmo NGROK_DOMAIN do .env
+docker compose run --rm app npm run db:seed-demo -- <clerk_user_id>
+docker compose run --rm app npm run test:integration   # testes de integração no banco iron_test
+docker compose down -v            # para tudo e apaga também o banco local
+```
+
+- **Banco:** os containers sempre usam o Postgres local, mesmo que o `.env` aponte para o Neon. O `localtest.me` é um domínio público que resolve qualquer subdomínio para `127.0.0.1`, e as portas 5432 e 4444 ficam publicadas no `localhost`: com o compose no ar, os comandos `npm` rodados fora do Docker também alcançam o banco local pela mesma URL (`DATABASE_URL` do `.env.example`). Sem internet, adicione `127.0.0.1 db.localtest.me test.localtest.me` ao arquivo `hosts`.
+- **`--profile full`:** preencha também `TRIGGER_ACCESS_TOKEN` (Trigger.dev → Account → Personal Access Tokens; o login pelo navegador não funciona dentro do container), `NGROK_AUTHTOKEN` e `NGROK_DOMAIN` (o domínio fixo grátis, sem `https://`; veja [ngrok](#ngrok)). O segredo do Stripe aparece em `docker compose logs stripe`: copie o `whsec_...` para `STRIPE_WEBHOOK_SECRET` e reinicie o app (`docker compose restart app`). O inspetor do ngrok fica em http://localhost:4040. Os webhooks do Clerk e do Telegram são configurados como no passo 6 abaixo, usando o domínio do ngrok.
+- **Dependências:** o `node_modules` dos containers fica num volume próprio (binários de Linux). Quando o `package-lock.json` muda, o `npm ci` roda sozinho no próximo `up`. Se mudar o `Dockerfile.dev`, rode `docker compose build`.
+- **Hot reload:** a pasta do projeto é montada no container e o Next usa polling (`NEXT_POLL_INTERVAL_MS`), porque o Docker Desktop não repassa os eventos de arquivo do Windows/macOS. Se ficar lento, o caminho sem Docker é mais rápido.
+
+### Sem Docker: pré-requisitos
 
 Além do **Node.js** (22 ou mais recente, veja `.nvmrc`) e do **Git**, o ambiente local usa duas ferramentas de linha de comando que **não** vêm com o `npm install`: o **ngrok** (túnel público para os webhooks do Clerk e do Telegram) e o **Stripe CLI** (encaminha os webhooks do Stripe). Se o terminal mostrar `'ngrok' não é reconhecido como um comando interno...` ou o mesmo erro com `stripe`, a ferramenta não está instalada ou o terminal foi aberto antes da instalação.
 
@@ -187,7 +216,7 @@ Além do **Node.js** (22 ou mais recente, veja `.nvmrc`) e do **Git**, o ambient
    ```
    O comando mostra um código de pareamento e abre o navegador. Confirme que o código é o mesmo e autorize. O login vale por 90 dias. Quando expirar, o `stripe listen` responde com 401 "Expired API Key" e basta rodar `stripe login` de novo.
 
-### Passo a passo
+### Sem Docker: passo a passo
 
 1. **Clone o repositório:**
    ```bash
@@ -201,7 +230,7 @@ Além do **Node.js** (22 ou mais recente, veja `.nvmrc`) e do **Git**, o ambient
    npx trigger.dev@latest login   # abre o navegador para autorizar o CLI
    ```
 
-3. **Configure as variáveis de ambiente.** Crie um arquivo `.env` na raiz:
+3. **Configure as variáveis de ambiente.** Crie um arquivo `.env` na raiz (o modelo completo, com comentários, está em `.env.example`: `cp .env.example .env`):
    ```bash
    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=   # Clerk Dashboard → API Keys
    CLERK_SECRET_KEY=                    # Clerk Dashboard → API Keys
@@ -249,6 +278,11 @@ Além do **Node.js** (22 ou mais recente, veja `.nvmrc`) e do **Git**, o ambient
    EMAIL_SEND_INTERVAL_MS=600           # pausa entre e-mails automáticos (limite do Resend: 2 req/s)
    GOOGLE_ANALYTICS_ID=                 # G-...; vazio = Google Analytics desligado
    GOOGLE_SITE_VERIFICATION=            # token de verificação do Google Search Console
+   APP_COMMIT_SHA=                      # só no build: commit devolvido por /api/health (o CI define; padrão VERCEL_GIT_COMMIT_SHA ou "dev")
+   NEXT_POLL_INTERVAL_MS=               # liga o polling do hot reload (o docker-compose.yml define; fora do Docker, deixe vazio)
+   TRIGGER_ACCESS_TOKEN=                # só no Docker (--profile full) e no deploy do CI: token do CLI do Trigger.dev
+   NGROK_AUTHTOKEN=                     # só no Docker (--profile full)
+   NGROK_DOMAIN=                        # só no Docker (--profile full): domínio fixo do ngrok, sem https://
    ```
    </details>
 
@@ -272,7 +306,7 @@ Além do **Node.js** (22 ou mais recente, veja `.nvmrc`) e do **Git**, o ambient
    stripe listen --all-snapshot --forward-to localhost:3000/api/webhooks/stripe
    ```
 
-   O `npm run trigger:dev` roda `npx trigger.dev@4.9.0 dev` com `NODE_OPTIONS=--no-experimental-webstorage`. A versão do CLI deve ser a mesma de `@trigger.dev/sdk` no `package.json`. O ngrok e o Stripe CLI precisam estar instalados antes (veja [Pré-requisitos](#pré-requisitos)).
+   O `npm run trigger:dev` roda `npx trigger.dev@4.9.0 dev` com `NODE_OPTIONS=--no-experimental-webstorage`. A versão do CLI deve ser a mesma de `@trigger.dev/sdk` no `package.json`. O ngrok e o Stripe CLI precisam estar instalados antes (veja [Sem Docker: pré-requisitos](#sem-docker-pré-requisitos)).
 
 6. **Aponte os webhooks para o ambiente local:**
    - **Stripe:** o `stripe listen` imprime um segredo `whsec_...`. Coloque em `STRIPE_WEBHOOK_SECRET` e reinicie o `npm run dev`. Esse segredo é sempre o mesmo para a mesma conta e máquina, então só precisa ser copiado uma vez.
@@ -342,17 +376,26 @@ npm run test:all           # unitários + integração
 npm run test:e2e           # navegador, com Clerk e Stripe em modo teste (uma vez antes: npx playwright install chromium)
 ```
 
-Os testes de integração leem só o `.env.test` (nunca o `.env`) e recriam o schema e fazem `TRUNCATE` nas tabelas a cada execução. Por isso, em `.env.test`:
+Os testes de integração leem só o `.env.test` (nunca o `.env`) e recriam o schema e fazem `TRUNCATE` nas tabelas a cada execução. O modelo pronto para o Docker está em `.env.test.example` (`cp .env.test.example .env.test`); com ele, rode `docker compose run --rm app npm run test:integration` (ou `npm run test:integration` no host, com o compose no ar). Em `.env.test`:
 
-- `DATABASE_URL`: uma branch **descartável do Neon só para execuções locais**, separada da branch usada pelo CI (duas suítes no mesmo banco apagam os dados uma da outra no meio da execução).
-- `TEST_DB_HOST`: o host dessa branch local. A suíte aborta se não for o host de `DATABASE_URL` ou se for o de algum banco em `.env*`.
-- `CI_TEST_DB_HOST`: o host da branch de teste do CI (o mesmo do secret `TEST_DATABASE_URL`). Obrigatório fora do CI: a suíte aborta sem ele ou se `DATABASE_URL` apontar para esse host.
+- `DATABASE_URL`: o banco `iron_test` do compose (`postgres://iron_owner:iron@test.localtest.me:5432/iron_test`). Sem Docker, uma branch **descartável do Neon só para execuções locais**, separada da branch usada pelo CI (duas suítes no mesmo banco apagam os dados uma da outra no meio da execução).
+- `TEST_DB_HOST`: o host de `DATABASE_URL` (`test.localtest.me` no Docker). A suíte aborta se não for o host de `DATABASE_URL` ou se for o de algum banco em `.env*` (por isso o banco de dev usa outro host, `db.localtest.me`).
+- `CI_TEST_DB_HOST`: o host da branch de teste do Neon usada pelo job `integration-neon` do CI (o mesmo do secret `TEST_DATABASE_URL`). Obrigatório fora do CI: a suíte aborta sem ele ou se `DATABASE_URL` apontar para esse host. Sem acesso a essa branch, use o placeholder do `.env.test.example`.
 - Só uma execução por vez usa cada banco: a segunda para antes de apagar qualquer coisa e avisa. Se uma execução for interrompida, a trava expira em até 1 minuto (`tests/integration/lock.ts`).
-- As demais variáveis exigidas pelo app, com valores falsos (Stripe, Clerk, OpenAI e Telegram são simulados): `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `CLERK_WEBHOOK_SIGNING_SECRET`, `TRIGGER_SECRET_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_ANNUAL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` e `OPENAI_API_KEY`. A lista completa, com valores de exemplo, está no passo "Criar .env.test" de `.github/workflows/ci.yml`.
+- As demais variáveis exigidas pelo app, com valores falsos (Stripe, Clerk, OpenAI e Telegram são simulados): `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `CLERK_WEBHOOK_SIGNING_SECRET`, `TRIGGER_SECRET_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_ANNUAL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` e `OPENAI_API_KEY`. A lista completa, com valores de exemplo, está em `.env.test.example`.
 
 O teste no navegador (`e2e/`) usa o mesmo banco do `.env.test` (apagado a cada execução, com a mesma trava) e, do `.env`, só as chaves de **modo teste** do Clerk e do Stripe e os 2 preços; com chave de produção ele para antes de começar. Ele sobe o app na porta 3100, então feche antes o `npm run dev` deste projeto. As contas que cria no Clerk e no Stripe são apagadas no fim de cada teste. Os webhooks não são cobertos: o pagamento entra no app pela volta do checkout. Fica fora do CI.
 
-O CI (`.github/workflows/ci.yml`) roda lint, typecheck, `db:check`, testes unitários, build e testes de integração em cada push na `main` e em cada PR. Em PRs vindos de forks, que não recebem os secrets, os testes de integração são pulados.
+O CI (`.github/workflows/ci.yml`) roda lint, typecheck, `db:check`, testes unitários, build e testes de integração em cada push na `main` e em cada PR. Os testes de integração (`integration`) usam um Postgres descartável criado para cada execução, atrás do mesmo proxy do Neon do compose: não precisam de secrets (rodam também em PRs de forks) e PRs simultâneos não esperam uns pelos outros. No push na `main`, o job `integration-neon` roda a mesma suíte no Neon de verdade (branch de teste do CI, uma execução por vez) antes de qualquer passo de produção.
+
+### Deploy (CD)
+
+No push na `main`, depois dos testes: `migrate-prod` (migrações no Neon) → `deploy-vercel` → `deploy-trigger`.
+
+- **Environment `production`** (Settings → Environments): restrito à branch `main`, sem revisores (o deploy segue automático). Os secrets de produção ficam nele, não no repositório: `DATABASE_URL_OWNER`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` e `TRIGGER_ACCESS_TOKEN`. Também nele, a variável `PRODUCTION_URL` (ex.: `https://seu-dominio.com`). Continuam no repositório: `TEST_DATABASE_URL` (job `integration-neon`) e `STRIPE_TEST_SECRET_KEY` (job `check`).
+- **Smoke test e rollback:** o build roda com `APP_COMMIT_SHA` = commit do push. Depois do `vercel deploy --prod`, `scripts/smoke-health.mjs` chama `PRODUCTION_URL/api/health` até 10 vezes, esperando `ok: true` e esse `sha`. Se não confirmar, o job volta a produção para o deployment anterior (`vercel rollback`, registrado antes do deploy) e falha, e o `deploy-trigger` não roda. O rollback automático só existe se o deployment anterior foi registrado: se esse passo falhar (por exemplo, o `vercel inspect` falha), o job só avisa e o deploy segue; se o smoke test falhar depois, a produção fica no deploy novo e é preciso voltar à mão para o deployment anterior (`vercel rollback <deployment>` ou pelo painel da Vercel). O mesmo vale se o job for interrompido entre a publicação e o fim do smoke test. O rollback não desfaz migrações: elas precisam ser compatíveis com o código anterior.
+- **`/api/health`** é público: devolve `{ ok: true, sha }` (200) ou `{ ok: false }` (503, erro no Sentry). Só faz `select 1`.
+- As actions são fixadas pelo SHA do commit (tag no comentário) e o CLI da Vercel numa versão exata (`vercel@69.8.0`), como o do Trigger.dev. Para atualizar, troque de propósito.
 
 ### Avaliação do parser de IA
 ```bash

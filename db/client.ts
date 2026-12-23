@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { neon, type NeonQueryFunction, type NeonQueryPromise } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
+import "./neon-local";
 import * as schema from "./schema";
 
 // Sem `server-only` de propósito: o worker do Trigger.dev e os scripts `tsx` rodam fora do Next.js,

@@ -343,7 +343,7 @@ export default function PrivacyPage() {
     <LegalPage
       eyebrow="Legal"
       title="Política de privacidade"
-      updatedAt="21 de dezembro de 2026"
+      updatedAt="23 de dezembro de 2026"
       intro={
         <p>
           Esta política explica, de forma direta, quais dados o Iron AI trata quando você usa o site e o bot no Telegram, para

@@ -34,6 +34,9 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# Modelos sem segredos (cp .env.example .env)
+!.env.example
+!.env.test.example
 
 # vercel
 .vercel

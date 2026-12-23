@@ -137,6 +137,10 @@ export function TelegramCard({ telegram: initialTelegram, linkedSince = null, us
             <Button variant="outline" onClick={() => router.refresh()}>
               Já conectei
             </Button>
+            {/* The saved link may already be used or expired: a fresh one replaces it. */}
+            <Button variant="ghost" disabled={pending} onClick={() => generateLink()}>
+              Gerar novo link
+            </Button>
           </div>
         </div>
       ) : (

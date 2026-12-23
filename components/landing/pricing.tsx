@@ -85,7 +85,8 @@ export function Pricing() {
         />
       </div>
       <p className="mt-8 text-center text-[14px] text-muted-foreground">
-        O teste grátis dura {TRIAL_DAYS} dias, em qualquer plano. Cancele quando quiser, sem fidelidade.
+        O teste grátis dura {TRIAL_DAYS} dias, em qualquer plano, e vale para a primeira assinatura da conta. Cancele quando
+        quiser, sem fidelidade.
       </p>
     </section>
   );

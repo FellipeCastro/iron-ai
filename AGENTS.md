@@ -1,6 +1,6 @@
 # Iron AI
 
-Contato de treino no Telegram (registro de séries em texto livre, progressão, lembretes, relatórios) com site Next.js 16 (painel, rotina, histórico, gráficos). Detalhes de produto e setup: `README.md`. Plano histórico: `PLAN.md`.
+Contato de treino no Telegram (registro de séries em texto livre, progressão, lembretes, relatórios) com site Next.js 16 (painel, rotina, histórico, gráficos). Detalhes de produto e setup: `README.md`.
 
 ## Princípio central
 
@@ -94,7 +94,8 @@ Valem para toda mudança, mesmo pequena e mesmo que o pedido não os cite. Se um
 
 ```bash
 npm run lint && npm run typecheck && npm test   # rode antes de concluir; o CI também roda db:check e build
-npm run test:integration   # banco de teste do `.env.test`
+npm run test:integration   # banco de teste do `.env.test` (padrão: iron_test do docker compose)
+docker compose up     # dev local: Postgres + proxy HTTP do Neon + migrações + app; `--profile full` soma Trigger, Stripe CLI e ngrok
 npm run test:all      # unitários + integração (não inclui o navegador)
 npm run test:e2e      # navegador: cadastro e pagamento, com Clerk e Stripe em modo teste (fora do CI)
 npm run db:setup      # migrações + catálogo
@@ -104,6 +105,7 @@ npm run ai:eval -- <modelo> --fast   # compara modelos com mensagens reais (scri
 
 ## Armadilhas
 
+- Todo `neon(...)` que roda fora do Next precisa de `db/neon-local.ts` importado antes (manda hosts `*.localtest.me` para o proxy local na porta 4444). `db/client.ts`, o seed e a config de integração já importam; script novo que crie o próprio cliente também importa.
 - O CLI `trigger.dev` e `@trigger.dev/sdk` devem ter a mesma versão (hoje 4.8.1). Atualize `package.json`, o script `trigger:dev` e `.github/workflows/ci.yml` juntos.
 - Antes de mexer em tasks, carregue a skill Trigger.dev adequada (ver `CLAUDE.md`).
 - Os preços em `lib/pricing.ts` devem bater com os do Stripe.

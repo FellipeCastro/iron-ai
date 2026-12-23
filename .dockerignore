@@ -1,0 +1,13 @@
+# Contexto do build de Dockerfile.dev: só package.json, package-lock.json e docker/ são usados.
+# O código entra por bind mount no compose, nunca na imagem.
+node_modules
+.next
+.trigger
+.vercel
+.git
+test-results
+playwright-report
+coverage
+*.tsbuildinfo
+# Segredos nunca entram na imagem.
+.env*
