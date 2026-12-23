@@ -158,6 +158,7 @@ const PUBLIC: Record<string, string> = {
   "api/webhooks/stripe/route.ts": "assinatura verificada (constructEvent)",
   "api/telegram/webhook/route.ts": "secret token do Telegram",
   "api/email/unsubscribe/route.ts": "token HMAC do link de descadastro (verifyUnsubscribeToken)",
+  "api/health/route.ts": "sem dados: só `select 1` e o sha do commit (smoke test do deploy, 40-health)",
 };
 
 const ROOT = join(process.cwd(), "app");

@@ -1,4 +1,5 @@
 import "../env";
+import "../neon-local";
 import { sql } from "drizzle-orm";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";

@@ -1,0 +1,152 @@
+# Ambiente de DESENVOLVIMENTO local (veja "Rodando com Docker" no README). A produção continua na Vercel e no Neon.
+#
+#   docker compose up                    Postgres + proxy do Neon + migrações + app em http://localhost:3000
+#   docker compose --profile full up     + worker do Trigger.dev, Stripe CLI e ngrok
+#   docker compose down -v               para tudo e apaga o banco local
+#
+# As chaves das contas externas (Clerk, Stripe, OpenAI, Telegram, Trigger.dev) vêm do `.env` (modelo: .env.example).
+# O banco NÃO vem do `.env`: os serviços Node sempre usam o Postgres local abaixo, mesmo que o `.env` aponte para o Neon.
+
+name: iron-ai
+
+x-local-db: &local-db
+  # db.localtest.me é alias do container do Postgres na rede do compose. Fora dos containers, o domínio público
+  # localtest.me resolve para 127.0.0.1, onde as portas estão publicadas: a mesma URL vale nos dois lados.
+  DATABASE_URL: postgres://iron_owner:iron@db.localtest.me:5432/iron_dev
+  DATABASE_URL_OWNER: postgres://iron_owner:iron@db.localtest.me:5432/iron_dev
+
+x-node: &node
+  build:
+    context: .
+    dockerfile: Dockerfile.dev
+  image: iron-ai-dev
+  init: true
+  volumes:
+    - .:/app
+    # Binários nativos de Linux: não podem vir do node_modules/.next do host.
+    - node_modules:/app/node_modules
+    - next:/app/.next
+    # Cache do npm/npx (ex.: CLI do trigger.dev baixado pelo `npx`).
+    - npm-cache:/root/.npm
+  environment:
+    <<: *local-db
+
+services:
+  postgres:
+    # Mesma versão principal do Neon do projeto.
+    image: postgres:17.12
+    environment:
+      # Superusuário só para o proxy (lê pg_authid para autenticar). O app usa a role iron_owner (init.sql).
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      # 5432: Postgres (TCP, drizzle-kit via `pg`). 4444: proxy HTTP do Neon (driver neon-http). O proxy divide a
+      # rede com este container, então as portas dele são publicadas aqui.
+      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:4444:4444"
+    networks:
+      default:
+        aliases:
+          - db.localtest.me # banco de desenvolvimento (iron_dev)
+          - test.localtest.me # banco da suíte de integração (iron_test)
+    healthcheck:
+      # Por TCP: durante o init.sql o Postgres temporário só escuta no socket local, e o pg_isready não engana.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "iron_test"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  neon-proxy:
+    # Proxy do próprio Neon (modo local) que aceita o protocolo HTTP do driver neon-http (`/sql`, porta 4444).
+    # Atende os dois bancos: usuário, senha e banco vêm da connection string de cada consulta.
+    image: ghcr.io/timowilhelm/local-neon-http-proxy:main@sha256:cd2ae14edf2feafbc3330492de5c80506f77274c3bd013154cdef697bdeb768a
+    network_mode: service:postgres
+    environment:
+      PG_CONNECTION_STRING: postgres://postgres:postgres@localhost:5432/postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -sf
+        - -X
+        - POST
+        - http://localhost:4444/sql
+        - -H
+        - "Neon-Connection-String: postgres://iron_owner:iron@db.localtest.me:5432/iron_dev"
+        - -d
+        - '{"query":"select 1","params":[]}'
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  migrate:
+    # Roda uma vez a cada `up`: migrações (drizzle-kit, TCP) e catálogo de exercícios (neon-http, proxy).
+    <<: *node
+    command: npm run db:setup
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      neon-proxy:
+        condition: service_healthy
+
+  app:
+    <<: *node
+    command: npm run dev -- --hostname 0.0.0.0
+    ports:
+      - "3000:3000"
+    environment:
+      <<: *local-db
+      # Hot reload com a pasta montada do Windows/macOS: o Docker Desktop não repassa os eventos do sistema de
+      # arquivos. NEXT_POLL_INTERVAL_MS liga o polling do Turbopack (next.config.ts); WATCHPACK_POLLING, o do webpack.
+      NEXT_POLL_INTERVAL_MS: "1000"
+      WATCHPACK_POLLING: "true"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  trigger:
+    # Worker local do Trigger.dev. TRIGGER_ACCESS_TOKEN (Trigger.dev → Personal Access Tokens) evita o login no
+    # navegador, que não abre dentro do container.
+    <<: *node
+    profiles: [full]
+    command: npm run trigger:dev
+    environment:
+      <<: *local-db
+      TRIGGER_ACCESS_TOKEN: ${TRIGGER_ACCESS_TOKEN:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  stripe:
+    # Encaminha os webhooks do Stripe (modo teste) para o app. O segredo whsec_ aparece em
+    # `docker compose logs stripe`: copie para STRIPE_WEBHOOK_SECRET no .env.
+    image: stripe/stripe-cli:v1.57.0
+    profiles: [full]
+    command: listen --api-key ${STRIPE_SECRET_KEY:-} --all-snapshot --forward-to app:3000/api/webhooks/stripe
+    depends_on:
+      - app
+
+  ngrok:
+    # Túnel público (webhooks do Clerk e do Telegram). NGROK_DOMAIN: o domínio fixo grátis, sem https://.
+    # Inspetor de requisições em http://localhost:4040.
+    image: ngrok/ngrok:3.39.17-debian
+    profiles: [full]
+    command: http app:3000 --url=${NGROK_DOMAIN:-}
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+    ports:
+      - "127.0.0.1:4040:4040"
+    depends_on:
+      - app
+
+volumes:
+  pgdata:
+  node_modules:
+  next:
+  npm-cache:
