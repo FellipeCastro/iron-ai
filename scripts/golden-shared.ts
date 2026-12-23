@@ -29,6 +29,10 @@ type Intent = ParsedMessage["intent"];
 function canonical(intent: Intent, context: ParserContext): Intent {
   // log_sets likewise: "8 reps × 30 kg" written twice may come back as one group of 2 sets or two single sets.
   if (intent.type === "log_sets") {
+    // Except when the grouping changes what the bot does: a single group of several sets, with sets already logged in
+    // the workout, may ask "more or total?" (addOrTotal in lib/bot/intents.ts), while the same sets one by one never do.
+    const [only] = intent.groups;
+    if (intent.groups.length === 1 && only.sets > 1 && context.sessionSets.length > 0) return intent;
     return { ...intent, groups: intent.groups.flatMap((g) => (g.set_number === null ? Array.from({ length: g.sets }, () => ({ ...g, sets: 1 })) : [g])) };
   }
   if (intent.type !== "replace_sets") return intent;

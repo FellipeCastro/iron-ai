@@ -148,7 +148,7 @@ Requer o [Docker Desktop](https://www.docker.com/products/docker-desktop/) (no W
 cp .env.example .env              # preencha as chaves do Clerk e as demais
 docker compose up                 # banco + migrações + app em http://localhost:3000
 docker compose --profile full up  # + Trigger.dev, Stripe CLI e ngrok
-docker compose run --rm app npm run telegram:webhook -- https://$NGROK_DOMAIN
+docker compose run --rm app npm run telegram:webhook -- https://<seu-dominio>.ngrok-free.app   # o mesmo NGROK_DOMAIN do .env
 docker compose run --rm app npm run db:seed-demo -- <clerk_user_id>
 docker compose run --rm app npm run test:integration   # testes de integração no banco iron_test
 docker compose down -v            # para tudo e apaga também o banco local
@@ -393,7 +393,7 @@ O CI (`.github/workflows/ci.yml`) roda lint, typecheck, `db:check`, testes unit�
 No push na `main`, depois dos testes: `migrate-prod` (migrações no Neon) → `deploy-vercel` → `deploy-trigger`.
 
 - **Environment `production`** (Settings → Environments): restrito à branch `main`, sem revisores (o deploy segue automático). Os secrets de produção ficam nele, não no repositório: `DATABASE_URL_OWNER`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` e `TRIGGER_ACCESS_TOKEN`. Também nele, a variável `PRODUCTION_URL` (ex.: `https://seu-dominio.com`). Continuam no repositório: `TEST_DATABASE_URL` (job `integration-neon`) e `STRIPE_TEST_SECRET_KEY` (job `check`).
-- **Smoke test e rollback:** o build roda com `APP_COMMIT_SHA` = commit do push. Depois do `vercel deploy --prod`, `scripts/smoke-health.mjs` chama `PRODUCTION_URL/api/health` até 10 vezes, esperando `ok: true` e esse `sha`. Se não confirmar, o job volta a produção para o deployment anterior (`vercel rollback`, registrado antes do deploy) e falha, e o `deploy-trigger` não roda. O rollback não desfaz migrações: elas precisam ser compatíveis com o código anterior.
+- **Smoke test e rollback:** o build roda com `APP_COMMIT_SHA` = commit do push. Depois do `vercel deploy --prod`, `scripts/smoke-health.mjs` chama `PRODUCTION_URL/api/health` até 10 vezes, esperando `ok: true` e esse `sha`. Se não confirmar, o job volta a produção para o deployment anterior (`vercel rollback`, registrado antes do deploy) e falha, e o `deploy-trigger` não roda. O rollback automático só existe se o deployment anterior foi registrado: se esse passo falhar (por exemplo, o `vercel inspect` falha), o job só avisa e o deploy segue; se o smoke test falhar depois, a produção fica no deploy novo e é preciso voltar à mão para o deployment anterior (`vercel rollback <deployment>` ou pelo painel da Vercel). O mesmo vale se o job for interrompido entre a publicação e o fim do smoke test. O rollback não desfaz migrações: elas precisam ser compatíveis com o código anterior.
 - **`/api/health`** é público: devolve `{ ok: true, sha }` (200) ou `{ ok: false }` (503, erro no Sentry). Só faz `select 1`.
 - As actions são fixadas pelo SHA do commit (tag no comentário) e o CLI da Vercel numa versão exata (`vercel@69.8.0`), como o do Trigger.dev. Para atualizar, troque de propósito.
 

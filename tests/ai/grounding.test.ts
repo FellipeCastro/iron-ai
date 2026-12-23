@@ -53,6 +53,17 @@ describe("numbersGrounded", () => {
     expect(numbersGrounded(log(g("supino", 10, 20, { sets: 2 })), "supino 10 reps 20kg")).toBe(false);
   });
 
+  it("does not count the load as a second set entry when it equals the reps", () => {
+    expect(numbersGrounded(log(g("supino", 10, 10, { sets: 2 })), "supino 10 reps 10kg")).toBe(false);
+    expect(numbersGrounded(log(g("supino", 10, 10, { sets: 2 })), "supino 10 reps 10kg\nsupino 10 reps 10kg")).toBe(true);
+  });
+
+  it("counts merged sets only from the entries under the same exercise", () => {
+    const list = "Supino:\n8 reps × 30 kg\n8 reps × 30 kg\nTríceps:\n8 reps × 30 kg\n8 reps × 30 kg";
+    expect(numbersGrounded(log(g("supino", 8, 30, { sets: 3 }), g("triceps", 8, 30)), list)).toBe(false);
+    expect(numbersGrounded(log(g("supino", 8, 30, { sets: 2 }), g("triceps", 8, 30, { sets: 2 })), list)).toBe(true);
+  });
+
   it("does not check loads converted from pounds", () => {
     expect(numbersGrounded(log(g("supino", 10, 22.7)), "supino 10 reps 50 lb")).toBe(true);
   });

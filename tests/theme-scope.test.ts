@@ -33,3 +33,19 @@ describe("tema só no app", () => {
     }
   });
 });
+
+describe("404 dentro das seções do app", () => {
+  // Caminhos sob uma seção que não existem: o Next responde com a página 404, que é pública e fica clara.
+  const NOT_FOUND_PAGES = ["/dashboard/x", "/settings/abc", "/routine/1", "/history/abc/edit", "/exercises/abc/x", "/history/"];
+
+  it("quando o caminho não é seção nem página de detalhe, então fica claro (também no script do <head>)", () => {
+    for (const path of NOT_FOUND_PAGES) {
+      expect(allowsTheme(path), path).toBe(false);
+      expect(runHeadScript(path, "dark", true), path).toBe(false);
+    }
+  });
+
+  it("quando é página de detalhe válida, então segue o tema (também no script do <head>)", () => {
+    for (const path of ["/history/abc-123", "/exercises/abc-123"]) expect(runHeadScript(path, "dark", false), path).toBe(true);
+  });
+});

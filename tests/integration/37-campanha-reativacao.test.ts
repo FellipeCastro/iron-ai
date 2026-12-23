@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { db, emailLog, users } from "@/db";
 import { runWinback, winbackPayload } from "@/trigger/winback";
 import { createSubscription, createUser } from "./helpers/factories";
-import { clerkState, resendCalls, resendState } from "./helpers/mocks";
+import { clerkMock, clerkState, resendCalls, resendState } from "./helpers/mocks";
 
 // Campanha de reativação: roda contra o banco real, com Clerk e Resend simulados.
 
@@ -69,6 +69,20 @@ describe("winback-campaign", () => {
     expect(await log(user.id)).toEqual(["cart_3:sent", "winback_1:sent", "winback_2:sent", "winback_3:sent"]);
     expect(resendCalls[0].text).toContain("Eu tinha dito que não escreveria mais");
     expect(resendCalls[1].text).not.toContain("não escreveria mais");
+  });
+
+  it("o texto segue o grupo relido antes do envio: o cart_3 pendente concluído no meio da execução vira despedida", async () => {
+    const user = await lead();
+    await db.insert(emailLog).values({ userId: user.id, kind: "cart_3", status: "pending" });
+    // A busca dos contatos na Clerk roda entre a lista de candidatos e a checagem final: o cart_3 é concluído ali.
+    const original = clerkMock.getUserList.getMockImplementation()!;
+    clerkMock.getUserList.mockImplementationOnce(async (args) => {
+      await db.update(emailLog).set({ status: "sent" }).where(eq(emailLog.userId, user.id));
+      return original(args);
+    });
+
+    expect(await send(1, STEP_1)).toEqual(result(1));
+    expect(resendCalls[0].text).toContain("Eu tinha dito que não escreveria mais");
   });
 
   it("não envia para assinante (mesmo cancelado ou em teste), cortesia ou descadastrado", async () => {

@@ -1,5 +1,6 @@
 import "server-only";
 import { auth } from "@clerk/nextjs/server";
+import * as Sentry from "@sentry/nextjs";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { cache } from "react";
@@ -9,7 +10,7 @@ import { localTime } from "@/lib/engine/reminders";
 import { dailyMessageLimit, messagesToday } from "@/lib/limits";
 import { findSubscription, hasAccess } from "@/lib/services/access";
 import { loadRoutine } from "@/lib/services/routine";
-import { hasNoSubscriptionRow } from "@/lib/services/trial";
+import { hasNoSubscriptionRow, noStripeSubscription } from "@/lib/services/trial";
 import { planOf } from "@/lib/stripe";
 import { DeletedAccountError, ensureUser } from "@/lib/services/users";
 import { loadLog, loadTargets, nextRoutineDay } from "@/lib/services/workout";
@@ -31,8 +32,24 @@ export async function ensureUserOrLeave(clerkId: string) {
   }
 }
 
-/** Whether the plan picker offers the free trial: the account never had a subscription (Checkout checks Stripe too). */
-export const trialOffered = (userId: string) => hasNoSubscriptionRow(userId);
+/**
+ * Whether the pages promise the free trial: the same rule as Checkout (no subscription row, none in Stripe either), so
+ * the promise never meets a Checkout that charges at once.
+ */
+export async function trialOffered(user: { id: string; stripeCustomerId: string | null }) {
+  return (await hasNoSubscriptionRow(user.id)) && (await stripeTrialFree(user.stripeCustomerId));
+}
+
+/** Stripe's side of the rule. When Stripe cannot be asked, the trial is not promised: Checkout still decides. */
+async function stripeTrialFree(customerId: string | null) {
+  if (!customerId) return true;
+  try {
+    return await noStripeSubscription(customerId);
+  } catch (err) {
+    Sentry.captureException(err);
+    return false;
+  }
+}
 
 /**
  * Everything the (app) pages derive their view models from, for the signed-in user. Memoized per request,
@@ -62,10 +79,12 @@ async function buildUserData(user: Awaited<ReturnType<typeof currentAppUser>>) {
   ]);
 
   const routineIds = routine?.days.flatMap((d) => d.exercises.map((e) => e.exerciseId)) ?? [];
-  const [targets, next, usedToday] = await Promise.all([
+  const [targets, next, usedToday, trialEligible] = await Promise.all([
     loadTargets(user.id, routineIds),
     nextRoutineDay(user.id, routine),
     link ? messagesToday(user.id, localTime(now, timeZone).date) : Promise.resolve(0),
+    // Same rule as the plan picker (trialOffered); the subscription row was read above.
+    !subscription && !user.complimentary ? stripeTrialFree(user.stripeCustomerId) : Promise.resolve(false),
   ]);
 
   // ---- Sessions (newest first) with per-set records ----
@@ -142,7 +161,7 @@ async function buildUserData(user: Awaited<ReturnType<typeof currentAppUser>>) {
       complimentary: user.complimentary,
       plan: subscription ? planOf(subscription.priceId) : null,
       trialEnd: subscription?.status === "trialing" ? (subscription.trialEnd?.toISOString() ?? null) : null,
-      trialEligible: !subscription && !user.complimentary,
+      trialEligible,
       currentPeriodEnd: subscription?.currentPeriodEnd.toISOString() ?? null,
       cancelAtPeriodEnd: subscription?.cancelAtPeriodEnd ?? false,
     },

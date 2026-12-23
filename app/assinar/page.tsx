@@ -44,7 +44,7 @@ async function Plans({ searchParams }: { searchParams: Promise<{ plan?: string }
   // The pricing cards on the landing page preselect the plan the visitor clicked.
   const { plan } = await searchParams;
 
-  const trial = await trialOffered(user.id);
+  const trial = await trialOffered(user);
 
   return (
     <>

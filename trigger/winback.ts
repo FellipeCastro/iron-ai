@@ -45,13 +45,24 @@ export async function runWinback({ step, dryRun, exclude }: WinbackPayload, now:
 
   if (!winbackWindowOpen(step, now)) throw new AbortTaskRunError(`Step ${step} is outside its sending dates (lib/engine/winback.ts)`);
 
+  // The lead as re-read right before sending: its group may have changed since the candidate list (cart_3 sent meanwhile).
+  const fresh = new Map<string, WinbackLead>();
   const sequence: EmailSequence<SequenceCandidate & WinbackLead> = {
     name: "winback",
     marketing: true,
     candidates: async () => (await leads()).map((l) => ({ ...l, ref: "", since: winbackSince(step, now) })),
-    stillDue: async (c) => (await leads(eq(users.id, c.userId))).length > 0,
+    stillDue: async (c) => {
+      const [lead] = await leads(eq(users.id, c.userId));
+      if (lead) fresh.set(c.userId, lead);
+      return Boolean(lead);
+    },
     build: async (c, s, contact, unsubscribe) =>
-      winbackEmail(s as WinbackPayload["step"], { firstName: contact.firstName, group: c.group, subscribeUrl: subscribeUrl(), unsubscribeUrl: unsubscribe! }),
+      winbackEmail(s as WinbackPayload["step"], {
+        firstName: contact.firstName,
+        group: (fresh.get(c.userId) ?? c).group,
+        subscribeUrl: subscribeUrl(),
+        unsubscribeUrl: unsubscribe!,
+      }),
   };
   return { dryRun: false as const, ...(await runSequence(sequence, now, MAX_SENDS)) };
 }
