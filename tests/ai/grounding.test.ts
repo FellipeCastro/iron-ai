@@ -41,6 +41,18 @@ describe("numbersGrounded", () => {
     expect(numbersGrounded(log(g("supino", 10, 20, { sets: 2 })), "supino duas séries de dez com vinte quilos")).toBe(true);
   });
 
+  it("accepts identical lines of a list merged into one group (the whole-workout message)", () => {
+    const list = "• Supino reto com barra:\n  8 reps × 30 kg\n  8 reps × 30 kg\n• Tríceps na polia (barra):\n  8 reps × 30 kg\n  8 reps × 30 kg";
+    expect(numbersGrounded(log(g("supino", 8, 30, { sets: 2 }), g("triceps", 8, 30, { sets: 2 })), list)).toBe(true);
+    expect(numbersGrounded(log(g("supino", 8, 30), g("supino", 8, 30), g("triceps", 8, 30, { sets: 2 })), list)).toBe(true);
+  });
+
+  it("still rejects a merged set count with more sets than the lines written", () => {
+    const list = "Supino:\n8 reps × 30 kg\n8 reps × 30 kg";
+    expect(numbersGrounded(log(g("supino", 8, 30, { sets: 3 })), list)).toBe(false);
+    expect(numbersGrounded(log(g("supino", 10, 20, { sets: 2 })), "supino 10 reps 20kg")).toBe(false);
+  });
+
   it("does not check loads converted from pounds", () => {
     expect(numbersGrounded(log(g("supino", 10, 22.7)), "supino 10 reps 50 lb")).toBe(true);
   });

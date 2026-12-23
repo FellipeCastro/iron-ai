@@ -431,5 +431,216 @@
       ]
     },
     "reviewed": true
+  },
+  {
+    "note": "Treino inteiro mandado de uma vez, fora do horário e sem sessão aberta: registra tudo (o bot escolhe o dia pelos exercícios).",
+    "text": "• Supino reto com barra:\n  8 reps × 30 kg\n  8 reps × 30 kg\n• Crucifixo na máquina (peck deck):\n  5 reps × 65 kg\n  10 reps × 70 kg\n• Desenvolvimento na máquina:\n  10 reps × 30 kg\n  10 reps × 30 kg\n• Elevação lateral na máquina:\n  10 reps × 10 kg\n  10 reps × 10 kg\n• Tríceps na polia (barra):\n  8 reps × 30 kg\n  8 reps × 30 kg\n• Tríceps francês:\n  6 reps × 20 kg\n  6 reps × 20 kg",
+    "context": {
+      "onboarding": false,
+      "routine": [
+        {
+          "letter": "A",
+          "title": "Push",
+          "exercises": [
+            "Supino reto com barra",
+            "Crucifixo na máquina (peck deck)",
+            "Desenvolvimento na máquina",
+            "Elevação lateral na máquina",
+            "Tríceps na polia (barra)",
+            "Tríceps francês"
+          ]
+        },
+        {
+          "letter": "B",
+          "title": "Pull",
+          "exercises": [
+            "Puxada frontal na polia",
+            "Remada baixa"
+          ]
+        }
+      ],
+      "today": {
+        "letter": "B",
+        "title": "Pull",
+        "exercises": [
+          {
+            "name": "Puxada frontal na polia",
+            "target": null
+          },
+          {
+            "name": "Remada baixa",
+            "target": null
+          }
+        ]
+      },
+      "sessionSets": [],
+      "history": []
+    },
+    "expected": {
+      "type": "log_sets",
+      "groups": [
+        {
+          "exercise": "Supino reto com barra",
+          "exercise_named": true,
+          "weight_kg": 30,
+          "reps": 8,
+          "sets": 1,
+          "set_number": null
+        },
+        {
+          "exercise": "Supino reto com barra",
+          "exercise_named": true,
+          "weight_kg": 30,
+          "reps": 8,
+          "sets": 1,
+          "set_number": null
+        },
+        {
+          "exercise": "Crucifixo na máquina (peck deck)",
+          "exercise_named": true,
+          "weight_kg": 65,
+          "reps": 5,
+          "sets": 1,
+          "set_number": null
+        },
+        {
+          "exercise": "Crucifixo na máquina (peck deck)",
+          "exercise_named": true,
+          "weight_kg": 70,
+          "reps": 10,
+          "sets": 1,
+          "set_number": null
+        },
+        {
+          "exercise": "Desenvolvimento na máquina",
+          "exercise_named": true,
+          "weight_kg": 30,
+          "reps": 10,
+          "sets": 1,
+          "set_number": null
+        },
+        {
+          "exercise": "Desenvolvimento na máquina",
+          "exercise_named": true,
+          "weight_kg": 30,
+          "reps": 10,
+          "sets": 1,
+          "set_number": null
+        },
+        {
+          "exercise": "Elevação lateral na máquina",
+          "exercise_named": true,
+          "weight_kg": 10,
+          "reps": 10,
+          "sets": 1,
+          "set_number": null
+        },
+        {
+          "exercise": "Elevação lateral na máquina",
+          "exercise_named": true,
+          "weight_kg": 10,
+          "reps": 10,
+          "sets": 1,
+          "set_number": null
+        },
+        {
+          "exercise": "Tríceps na polia (barra)",
+          "exercise_named": true,
+          "weight_kg": 30,
+          "reps": 8,
+          "sets": 1,
+          "set_number": null
+        },
+        {
+          "exercise": "Tríceps na polia (barra)",
+          "exercise_named": true,
+          "weight_kg": 30,
+          "reps": 8,
+          "sets": 1,
+          "set_number": null
+        },
+        {
+          "exercise": "Tríceps francês",
+          "exercise_named": true,
+          "weight_kg": 20,
+          "reps": 6,
+          "sets": 1,
+          "set_number": null
+        },
+        {
+          "exercise": "Tríceps francês",
+          "exercise_named": true,
+          "weight_kg": 20,
+          "reps": 6,
+          "sets": 1,
+          "set_number": null
+        }
+      ]
+    },
+    "reviewed": true
+  },
+  {
+    "note": "Reenvio depois de 'Não entendi direito', sem séries registradas: é registro, não correção.",
+    "text": "supino 8 reps 30kg",
+    "context": {
+      "onboarding": false,
+      "routine": [
+        {
+          "letter": "A",
+          "title": "Push",
+          "exercises": [
+            "Supino reto com barra",
+            "Crucifixo na máquina (peck deck)",
+            "Desenvolvimento na máquina",
+            "Elevação lateral na máquina",
+            "Tríceps na polia (barra)",
+            "Tríceps francês"
+          ]
+        },
+        {
+          "letter": "B",
+          "title": "Pull",
+          "exercises": [
+            "Puxada frontal na polia",
+            "Remada baixa"
+          ]
+        }
+      ],
+      "today": {
+        "letter": "B",
+        "title": "Pull",
+        "exercises": [
+          {
+            "name": "Puxada frontal na polia",
+            "target": null
+          },
+          {
+            "name": "Remada baixa",
+            "target": null
+          }
+        ]
+      },
+      "sessionSets": [],
+      "history": [
+        {
+          "user": "• Supino reto com barra:\n  8 reps × 30 kg\n  8 reps × 30 kg",
+          "bot": "Não entendi direito. Pode reformular? Ex.: supino 10 reps 20kg."
+        }
+      ]
+    },
+    "expected": {
+      "type": "log_sets",
+      "groups": [
+        {
+          "exercise": "Supino reto com barra",
+          "exercise_named": true,
+          "weight_kg": 30,
+          "reps": 8,
+          "sets": 1,
+          "set_number": null
+        }
+      ]
+    },
+    "reviewed": true
   }
 ]
