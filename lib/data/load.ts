@@ -32,6 +32,9 @@ export async function ensureUserOrLeave(clerkId: string) {
   }
 }
 
+/** Whether the plan picker offers the free trial: the account never had a subscription (Checkout checks Stripe too). */
+export const trialOffered = (userId: string) => hasNoSubscriptionRow(userId);
+
 /**
  * Whether the pages promise the free trial: the same rule as Checkout (no subscription row, none in Stripe either), so
  * the promise never meets a Checkout that charges at once.
