@@ -483,7 +483,8 @@ describe("#3 syncSubscription com snapshots fora de ordem", () => {
     });
 
     const slow = syncSubscription("sub_1");
-    await new Promise((r) => setTimeout(r, 15));
+    // Antes do Stripe há uma consulta ao banco: um tempo fixo deixaria a 2ª chamada passar na frente e ficar no `gate`.
+    await vi.waitFor(() => expect(stripeMock.subscriptions.retrieve).toHaveBeenCalledTimes(1), { timeout: 10_000 });
     await syncSubscription("sub_1");
     release();
     await slow;

@@ -7,7 +7,12 @@
 -- O superusuário `postgres` fica só para o proxy HTTP do Neon, que lê `pg_authid` para autenticar.
 --
 -- Senha fixa e pública de propósito: o banco só existe na máquina de quem roda e no runner do CI.
+--
+-- scram_iterations = 1: o proxy confere a senha a cada consulta HTTP, e as 4096 iterações padrão somavam uns 25 ms em
+-- cada uma. O número fica gravado no hash da senha e só pesa contra força bruta, que não importa numa senha pública.
+SET scram_iterations = 1;
 CREATE ROLE iron_owner LOGIN CREATEROLE CREATEDB PASSWORD 'iron';
+RESET scram_iterations;
 
 -- Dois bancos no mesmo servidor: o de desenvolvimento e o da suíte de integração (que apaga tudo a cada execução).
 -- Cada um é acessado por um hostname próprio (db.localtest.me e test.localtest.me), o que mantém as travas de

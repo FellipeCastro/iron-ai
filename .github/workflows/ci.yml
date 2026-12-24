@@ -58,6 +58,7 @@ jobs:
         image: ghcr.io/timowilhelm/local-neon-http-proxy:main@sha256:cd2ae14edf2feafbc3330492de5c80506f77274c3bd013154cdef697bdeb768a
         env:
           PG_CONNECTION_STRING: postgres://postgres:postgres@postgres:5432/postgres
+          RUST_LOG: warn # no padrão (info), umas 10 linhas de log por consulta
         ports:
           - 4444:4444
     steps:
@@ -68,6 +69,20 @@ jobs:
           cache: npm
       - name: Preparar o Postgres (role dona e bancos, como no compose)
         run: psql -v ON_ERROR_STOP=1 "postgres://postgres:postgres@localhost:5432/postgres" -f docker/postgres/init.sql
+      - name: Aumentar o limite de conexões (como no compose)
+        # Os arquivos de teste rodam em paralelo e o proxy abre várias conexões por consulta: as 100 do padrão acabam.
+        # `services` não aceita `command`, e max_connections só muda reiniciando o Postgres.
+        run: |
+          psql -v ON_ERROR_STOP=1 "postgres://postgres:postgres@localhost:5432/postgres" -c "ALTER SYSTEM SET max_connections = 300"
+          docker restart "${{ job.services.postgres.id }}"
+          for _ in $(seq 1 30); do
+            if [ "$(psql -At "postgres://postgres:postgres@localhost:5432/postgres" -c "SHOW max_connections" 2>/dev/null)" = "300" ]; then
+              echo "Postgres pronto"; exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::O Postgres não voltou com max_connections = 300."
+          exit 1
       - name: Esperar o proxy do Neon
         run: |
           for _ in $(seq 1 30); do
