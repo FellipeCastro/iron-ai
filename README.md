@@ -376,9 +376,17 @@ npm run test:all           # unitários + integração
 npm run test:e2e           # navegador, com Clerk e Stripe em modo teste (uma vez antes: npx playwright install chromium)
 ```
 
+**O padrão local é o Postgres do Docker**, não o Neon: `docker compose up -d postgres neon-proxy` basta (não precisa do app no ar). Nele, até 4 arquivos de teste rodam ao mesmo tempo, cada worker num banco próprio (`iron_test_w1`, `iron_test_w2`...), copiado do `iron_test` migrado e apagado no fim (`tests/integration/worker-db.ts`). Uma branch do Neon serve só para uma checagem pontual: lá a suíte roda em série e leva uns 25 minutos, e o CI já confere o Neon no push na `main`.
+
+Se o volume do Postgres foi criado antes de o `docker/postgres/init.sql` definir `scram_iterations`, rode uma vez o comando abaixo (ou recrie o banco com `docker compose down -v`). Sem ele tudo funciona, mas cada consulta local fica umas 2 vezes mais lenta:
+
+```bash
+docker compose exec postgres psql -U postgres -c "SET scram_iterations = 1" -c "ALTER ROLE iron_owner PASSWORD 'iron'"
+```
+
 Os testes de integração leem só o `.env.test` (nunca o `.env`) e recriam o schema e fazem `TRUNCATE` nas tabelas a cada execução. O modelo pronto para o Docker está em `.env.test.example` (`cp .env.test.example .env.test`); com ele, rode `docker compose run --rm app npm run test:integration` (ou `npm run test:integration` no host, com o compose no ar). Em `.env.test`:
 
-- `DATABASE_URL`: o banco `iron_test` do compose (`postgres://iron_owner:iron@test.localtest.me:5432/iron_test`). Sem Docker, uma branch **descartável do Neon só para execuções locais**, separada da branch usada pelo CI (duas suítes no mesmo banco apagam os dados uma da outra no meio da execução).
+- `DATABASE_URL`: o banco `iron_test` do compose (`postgres://iron_owner:iron@test.localtest.me:5432/iron_test`). Sem Docker, ou para a checagem pontual, uma branch **descartável do Neon só para execuções locais**, separada da branch usada pelo CI (duas suítes no mesmo banco apagam os dados uma da outra no meio da execução).
 - `TEST_DB_HOST`: o host de `DATABASE_URL` (`test.localtest.me` no Docker). A suíte aborta se não for o host de `DATABASE_URL` ou se for o de algum banco em `.env*` (por isso o banco de dev usa outro host, `db.localtest.me`).
 - `CI_TEST_DB_HOST`: o host da branch de teste do Neon usada pelo job `integration-neon` do CI (o mesmo do secret `TEST_DATABASE_URL`). Obrigatório fora do CI: a suíte aborta sem ele ou se `DATABASE_URL` apontar para esse host. Sem acesso a essa branch, use o placeholder do `.env.test.example`.
 - Só uma execução por vez usa cada banco: a segunda para antes de apagar qualquer coisa e avisa. Se uma execução for interrompida, a trava expira em até 1 minuto (`tests/integration/lock.ts`).

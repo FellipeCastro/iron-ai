@@ -16,7 +16,7 @@ Valem para toda mudança, mesmo pequena e mesmo que o pedido não os cite. Se um
 - Se o comportamento testado mudou de propósito, mostre qual teste muda e por quê, e espere a aprovação do dono antes de editá-lo. Criar testes novos é livre e esperado.
 - Rota, Server Action, webhook, task ou serviço novo (ou com regra alterada) exige teste em `tests/integration/` que chame o handler real com o Postgres de teste. Só serviços externos são simulados (`helpers/mocks.ts`).
 - Correção de bug começa por um teste que falha por causa do bug.
-- A suíte usa só o `.env.test`. Nunca afrouxe as travas que impedem rodá-la em outro banco (`tests/integration/env.ts`, `global-setup.ts`). Os arquivos compartilham o banco: não rode dois ao mesmo tempo.
+- A suíte usa só o `.env.test`. Nunca afrouxe as travas que impedem rodá-la em outro banco (`tests/integration/env.ts`, `global-setup.ts`). Não rode duas execuções ao mesmo tempo. No Postgres local os arquivos rodam em paralelo, um banco por worker (`tests/integration/worker-db.ts`); no Neon, em série. Roles são do servidor inteiro, não do banco: teste não cria, altera nem apaga role.
 
 ### 2. Confiança no cliente
 

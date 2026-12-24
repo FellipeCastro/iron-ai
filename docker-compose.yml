@@ -35,6 +35,9 @@ services:
   postgres:
     # Mesma versão principal do Neon do projeto.
     image: postgres:17.12
+    # O proxy abre até 3 conexões por consulta, e a suíte de integração roda em até 4 workers: as 100 do padrão acabam
+    # ("too many clients already").
+    command: postgres -c max_connections=300
     environment:
       # Superusuário só para o proxy (lê pg_authid para autenticar). O app usa a role iron_owner (init.sql).
       POSTGRES_PASSWORD: postgres
@@ -62,9 +65,18 @@ services:
     # Proxy do próprio Neon (modo local) que aceita o protocolo HTTP do driver neon-http (`/sql`, porta 4444).
     # Atende os dois bancos: usuário, senha e banco vêm da connection string de cada consulta.
     image: ghcr.io/timowilhelm/local-neon-http-proxy:main@sha256:cd2ae14edf2feafbc3330492de5c80506f77274c3bd013154cdef697bdeb768a
+    # Liga o reuso de conexões (o driver não envia o cabeçalho que o pede): sem ele, cada consulta abre um processo novo
+    # no Postgres e a suíte de integração fica uns 25% mais lenta. O start.sh da imagem não aceita opções, daí a cópia
+    # alterada. A imagem é fixada pelo digest: ao atualizá-la, confira se o start.sh ainda tem essa linha.
+    entrypoint:
+      - bash
+      - -c
+      - sed 's/--auth-backend=postgres/& --sql-over-http-pool-opt-in=false/' start.sh > /tmp/start.sh && exec bash /tmp/start.sh
     network_mode: service:postgres
     environment:
       PG_CONNECTION_STRING: postgres://postgres:postgres@localhost:5432/postgres
+      # No nível padrão (info) são umas 10 linhas por consulta: custa CPU e esconde os erros.
+      RUST_LOG: warn
     depends_on:
       postgres:
         condition: service_healthy
