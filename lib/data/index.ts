@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { runAsUser } from "@/db";
+import { markOutage } from "@/lib/db-errors";
 import { isStagnant } from "@/lib/engine/stagnation";
 import { dateKey, estimate1rm, estimateCalories, formatDate } from "@/lib/format";
 import { CHECKOUT_URL } from "@/lib/routes";
@@ -202,5 +203,6 @@ export async function getSettings(): Promise<Settings> {
 
 export async function getCatalog(): Promise<ExerciseRef[]> {
   const user = await currentAppUser();
-  return (await runAsUser(user.id, () => loadCatalog(user.id))).map((e) => ({ id: e.id, name: e.name, muscleGroup: e.muscleGroup }));
+  const catalog = await markOutage(() => runAsUser(user.id, () => loadCatalog(user.id)));
+  return catalog.map((e) => ({ id: e.id, name: e.name, muscleGroup: e.muscleGroup }));
 }

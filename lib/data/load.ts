@@ -5,6 +5,7 @@ import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { db, routineDays, runAsUser, sessions, telegramLinks } from "@/db";
+import { markOutage } from "@/lib/db-errors";
 import { caloriesOf, recordsByExercise } from "@/lib/engine/reports";
 import { localTime } from "@/lib/engine/reminders";
 import { dailyMessageLimit, messagesToday } from "@/lib/limits";
@@ -25,7 +26,7 @@ export const currentAppUser = cache(async () => {
 /** ensureUser, sending a session that outlived its deleted account to the landing page instead of erroring. */
 export async function ensureUserOrLeave(clerkId: string) {
   try {
-    return await ensureUser(clerkId);
+    return await markOutage(() => ensureUser(clerkId));
   } catch (err) {
     if (err instanceof DeletedAccountError) redirect("/");
     throw err;
@@ -58,7 +59,7 @@ async function stripeTrialFree(customerId: string | null) {
 export const loadUserData = cache(async () => {
   const user = await currentAppUser();
   // Every read below runs as the user, under RLS (runAsUser).
-  return runAsUser(user.id, () => buildUserData(user));
+  return markOutage(() => runAsUser(user.id, () => buildUserData(user)));
 });
 
 async function buildUserData(user: Awaited<ReturnType<typeof currentAppUser>>) {
