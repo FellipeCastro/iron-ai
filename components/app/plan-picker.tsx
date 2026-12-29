@@ -64,7 +64,7 @@ export function PlanPicker({ initial, trial }: { initial: Plan; trial: boolean }
       </RadioGroup>
 
       <div className="mt-8 flex flex-col items-center gap-3">
-        <Button size="lg" disabled={pending} onClick={() => startCheckout(selected)} className="px-8">
+        <Button size="lg" loading={pending} onClick={() => startCheckout(selected)} className="px-8 max-sm:w-full">
           {pending ? "Abrindo pagamento…" : trial ? "Começar teste grátis" : "Assinar agora"}
         </Button>
         <p className="text-center text-[14px] text-muted-foreground">

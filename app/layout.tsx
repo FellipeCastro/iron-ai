@@ -62,6 +62,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  // Without "cover", iOS reports every env(safe-area-inset-*) as 0.
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: THEME_COLOR.light },
     { media: "(prefers-color-scheme: dark)", color: THEME_COLOR.dark },

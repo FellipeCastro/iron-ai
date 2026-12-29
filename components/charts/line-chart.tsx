@@ -107,7 +107,7 @@ export function LineChart({
           onPointerLeave={(e) => e.pointerType === "mouse" && setActive(null)}
           onKeyDown={onKeyDown}
           onBlur={() => setActive(null)}
-          className="block touch-pan-y overflow-visible outline-none"
+          className="block touch-pan-y overflow-visible rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           {ticks.map((t) => (
             <g key={t}>

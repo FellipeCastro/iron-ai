@@ -5,15 +5,14 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { addSetAction, deleteExerciseFromSessionAction, deleteSessionAction } from "@/app/(app)/actions";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import type { ExerciseRef } from "@/lib/data/types";
 import { HISTORY_URL } from "@/lib/routes";
 import { searchByName } from "@/lib/search";
 import { ConfirmDialog } from "./confirm-dialog";
 import { ExerciseSearch } from "./exercise-search";
 import { PlusIcon, TrashIcon } from "./icons";
+import { UnitInput } from "./unit-input";
 
-const compactInput = "h-9 px-3 text-[14px]";
 const REQUEST_FAILED = "Não foi possível concluir. Verifique a conexão e tente de novo.";
 
 /**
@@ -39,7 +38,6 @@ function SetForm({
   exercise,
   attempt,
   initial,
-  submitLabel,
   onDone,
   onCancel,
 }: {
@@ -47,12 +45,11 @@ function SetForm({
   exercise: ExerciseRef;
   attempt: ReturnType<typeof useAttempt>;
   initial?: { weight: number; reps: number };
-  submitLabel: string;
   onDone: () => void;
   onCancel: () => void;
 }) {
   const [r, setR] = useState(String(initial?.reps ?? ""));
-  const [w, setW] = useState(String(initial?.weight ?? ""));
+  const [w, setW] = useState(String(initial?.weight ?? "").replace(".", ","));
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -80,43 +77,37 @@ function SetForm({
 
   return (
     <form
-      className="flex flex-wrap items-center gap-2"
+      className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap"
       onSubmit={(e) => {
         e.preventDefault();
-        save();
+        if (!pending) save();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && !pending) onCancel();
       }}
     >
-      <label className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-        <Input
-          type="text"
-          inputMode="numeric"
-          aria-label="Repetições"
-          value={r}
-          onChange={(e) => setR(e.target.value)}
-          autoFocus
-          className={`${compactInput} w-16`}
-        />
-        reps
-      </label>
-      <span className="text-[13px] text-muted-foreground">×</span>
-      <label className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-        <Input
-          type="text"
-          inputMode="decimal"
-          aria-label="Carga em kg"
-          value={w}
-          onChange={(e) => setW(e.target.value)}
-          className={`${compactInput} w-20`}
-        />
-        kg
-      </label>
-      <Button type="submit" size="compact" disabled={pending}>
-        {submitLabel}
+      <UnitInput
+        kind="integer"
+        unit="reps"
+        aria-label="Repetições"
+        placeholder="0"
+        value={r}
+        onChange={(e) => setR(e.target.value)}
+        autoFocus
+        wrapperClassName="sm:w-28"
+      />
+      <UnitInput kind="decimal" unit="kg" aria-label="Carga em kg" placeholder="0" value={w} onChange={(e) => setW(e.target.value)} wrapperClassName="sm:w-28" />
+      <Button type="submit" loading={pending} className="px-4">
+        Adicionar
       </Button>
-      <Button type="button" variant="ghost" size="compact" onClick={onCancel} disabled={pending} className="px-3 text-muted-foreground">
+      <Button type="button" variant="ghost" onClick={onCancel} disabled={pending} className="px-4 text-muted-foreground">
         Cancelar
       </Button>
-      {error && <span className="w-full text-[13px] text-danger">{error}</span>}
+      {error && (
+        <p role="alert" className="col-span-full text-[13px] text-danger sm:w-full">
+          {error}
+        </p>
+      )}
     </form>
   );
 }
@@ -127,7 +118,7 @@ export function AddSet({ sessionId, exercise, last }: { sessionId: string; exerc
   const attempt = useAttempt();
   if (!open) {
     return (
-      <Button variant="outline" size="compact" onClick={() => setOpen(true)}>
+      <Button variant="outline" onClick={() => setOpen(true)} className="max-sm:w-full">
         <PlusIcon /> Adicionar série
       </Button>
     );
@@ -138,7 +129,6 @@ export function AddSet({ sessionId, exercise, last }: { sessionId: string; exerc
       exercise={exercise}
       attempt={attempt}
       initial={last}
-      submitLabel="Adicionar"
       onDone={() => setOpen(false)}
       onCancel={() => setOpen(false)}
     />
@@ -160,7 +150,6 @@ export function AddExercise({ sessionId, catalog }: { sessionId: string; catalog
           sessionId={sessionId}
           exercise={picked}
           attempt={attempt}
-          submitLabel="Adicionar exercício"
           onDone={() => {
             setPicked(null);
             setQuery("");
@@ -201,10 +190,10 @@ export function DeleteExercise({ sessionId, exercise }: { sessionId: string; exe
       trigger={
         <Button
           variant="ghost"
-          size="icon-sm"
+          size="icon"
           aria-label={`Excluir ${exercise.name}`}
           title="Excluir exercício"
-          className="text-danger hover:bg-danger-bg hover:text-danger"
+          className="-mt-1 -mr-2 text-danger hover:bg-danger-bg hover:text-danger"
         >
           <TrashIcon className="size-4" />
         </Button>
@@ -242,7 +231,7 @@ export function DeleteSession({ sessionId }: { sessionId: string }) {
   return (
     <ConfirmDialog
       trigger={
-        <Button variant="ghost" size="compact" className="text-danger hover:bg-danger-bg hover:text-danger">
+        <Button variant="ghost" className="text-danger hover:bg-danger-bg hover:text-danger">
           <TrashIcon /> Excluir treino
         </Button>
       }

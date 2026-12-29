@@ -5,11 +5,10 @@ import { auth } from "@clerk/nextjs/server";
 import { Trophy } from "lucide-react";
 import { EditDuration } from "@/components/app/edit-duration";
 import { EditSetRow } from "@/components/app/edit-set-row";
-import { ChevronLeftIcon } from "@/components/app/icons";
 import { AddExercise, AddSet, DeleteExercise, DeleteSession } from "@/components/app/session-edit-tools";
-import { Badge, Card, DayBadge } from "@/components/app/ui";
+import { BackLink, Badge, Card, DayBadge } from "@/components/app/ui";
 import { getCatalog, getSession } from "@/lib/data";
-import { formatDate, formatDuration, formatKcal, formatTime } from "@/lib/format";
+import { formatDate, formatDuration, formatKcal, formatTime, plural } from "@/lib/format";
 import { HISTORY_URL, exerciseUrl } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "Editar treino" };
@@ -26,25 +25,25 @@ export default async function EditSessionPage({ params }: PageProps<"/history/[i
 
   return (
     <>
-      <Link href={HISTORY_URL} className="mb-6 inline-flex items-center gap-1 text-[14px] font-medium text-muted-foreground hover:text-foreground">
-        <ChevronLeftIcon className="size-4" /> Histórico
-      </Link>
+      <BackLink href={HISTORY_URL}>Histórico</BackLink>
 
-      <div className="flex flex-wrap items-center gap-4">
+      <div className="flex items-center gap-4">
         <DayBadge letter={s.letter} size="lg" />
-        <div>
-          <h1 className="text-[28px] leading-[36px] font-bold tracking-tight sm:text-[34px]">{s.title}</h1>
-          <p className="text-[15px] text-muted-foreground capitalize">
+        <div className="min-w-0">
+          <h1 className="text-[26px] leading-[1.15] font-bold tracking-tight text-balance sm:text-[34px]">{s.title}</h1>
+          <p className="mt-1 text-[15px] text-muted-foreground first-letter:uppercase">
             {formatDate(s.startedAt, timeZone, { weekday: "long", day: "2-digit", month: "long" })} · {formatTime(s.startedAt, timeZone)}
           </p>
         </div>
       </div>
 
-      <Card dark className="mt-8">
+      <Card dark className="mt-6 sm:mt-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2">
             <Badge dark>{formatDuration(s.startedAt, s.endedAt)}</Badge>
-            <Badge dark>{s.setCount} séries</Badge>
+            <Badge dark>
+              {s.setCount} {plural(s.setCount, "série", "séries")}
+            </Badge>
             <Badge dark>{formatKcal(s.calories)}</Badge>
             {s.prCount > 0 && (
               <Badge dark tone="record">
@@ -62,7 +61,7 @@ export default async function EditSessionPage({ params }: PageProps<"/history/[i
 
       <div className="mt-4 grid gap-4">
         {s.exercises.map((e) => (
-          <Card key={e.id} className="p-5 sm:p-6">
+          <Card key={e.id} className="p-4 sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <Link href={exerciseUrl(e.id)} className="inline-flex items-center gap-2 pt-1.5 text-[17px] font-semibold hover:underline">
                 {e.name}

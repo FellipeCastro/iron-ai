@@ -40,6 +40,9 @@ export function slugify(text: string) {
 const num = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
 const compact = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
 
+/** The word that goes with a count: plural(1, "treino", "treinos") is "treino". */
+export const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
 export const formatNumber = (n: number) => num.format(n);
 export const formatCompact = (n: number) => compact.format(n);
 export const formatKg = (n: number) => `${num.format(n)} kg`;

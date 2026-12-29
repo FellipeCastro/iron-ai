@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import { Dumbbell, Gauge, History, Target, TriangleAlert, Trophy } from "lucide-react";
 import { ExerciseChart } from "@/components/app/exercise-chart";
-import { ChevronLeftIcon } from "@/components/app/icons";
-import { Badge, Card, CardTitle, PageHeader, StatTile } from "@/components/app/ui";
+import { BackLink, Badge, Card, CardTitle, PageHeader, StatTile } from "@/components/app/ui";
 import { getExerciseDetail } from "@/lib/data";
 import { MUSCLE_LABEL, formatDate, formatKg, formatLoad, formatSigned } from "@/lib/format";
 import { EXERCISES_URL } from "@/lib/routes";
@@ -24,9 +22,7 @@ export default async function ExercisePage({ params }: PageProps<"/exercises/[id
 
   return (
     <>
-      <Link href={EXERCISES_URL} className="mb-6 inline-flex items-center gap-1 text-[14px] font-medium text-muted-foreground hover:text-foreground">
-        <ChevronLeftIcon className="size-4" /> Evolução
-      </Link>
+      <BackLink href={EXERCISES_URL}>Evolução</BackLink>
       <PageHeader
         eyebrow={MUSCLE_LABEL[exercise.muscleGroup]}
         icon={Dumbbell}
@@ -40,7 +36,7 @@ export default async function ExercisePage({ params }: PageProps<"/exercises/[id
         }
       />
 
-      <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:gap-6 lg:grid-cols-4">
         <StatTile dark
           label="Carga atual"
           icon={Dumbbell}
@@ -81,7 +77,7 @@ export default async function ExercisePage({ params }: PageProps<"/exercises/[id
               {targets.map((t) => (
                 <li key={t.position} className="flex items-center gap-4">
                   <span className="w-8 text-[14px] font-semibold text-subtle">S{t.position}</span>
-                  <span className="w-[140px] shrink-0 sm:w-[170px] text-[16px] font-semibold tabular-nums">
+                  <span className="w-[132px] shrink-0 text-[15px] font-semibold tabular-nums sm:w-[170px] sm:text-[16px]">
                     {formatLoad(t.weight, t.reps)}
                   </span>
                   <div className="flex flex-1 gap-1" aria-label={`${t.reps} de 12 repetições`}>
@@ -100,7 +96,7 @@ export default async function ExercisePage({ params }: PageProps<"/exercises/[id
           <ul className="mt-5 grid gap-3 border-t border-dashed pt-5">
             {data.recent.map((r) => (
               <li key={r.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-                <span className="w-[90px] shrink-0 text-[14px] text-muted-foreground capitalize">
+                <span className="w-[90px] shrink-0 text-[14px] text-muted-foreground first-letter:uppercase">
                   {formatDate(r.date, timeZone, { weekday: "short", day: "2-digit", month: "short" })}
                 </span>
                 <div className="flex flex-wrap gap-2">

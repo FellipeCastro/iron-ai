@@ -116,7 +116,7 @@ export function TelegramCard({ telegram: initialTelegram, linkedSince = null, us
 
       {telegram.connected ? (
         <div className="mt-6 flex flex-wrap items-center justify-start gap-4 border-t border-dashed pt-6">
-          <Button variant="outline" disabled={pending} onClick={disconnect}>
+          <Button variant="outline" loading={pending} onClick={disconnect}>
             Desconectar
           </Button>
         </div>
@@ -144,7 +144,7 @@ export function TelegramCard({ telegram: initialTelegram, linkedSince = null, us
           </div>
         </div>
       ) : (
-        <Button variant="default" onClick={() => generateLink()} disabled={pending} className="mt-6">
+        <Button variant="default" onClick={() => generateLink()} loading={pending} className="mt-6">
           Conectar Telegram
         </Button>
       )}

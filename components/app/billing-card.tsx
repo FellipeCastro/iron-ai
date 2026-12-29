@@ -57,7 +57,7 @@ export function BillingCard({ billing, timezone, checkout, verifyUrl }: BillingC
     return (
       <Card>
         <CardTitle title="Assinatura" subtitle="Iron AI" icon={CreditCard} action={<Badge tone="good">Acesso gratuito</Badge>} />
-        <p className="mt-4 text-[14px] text-strong">Acesso total ao Iron Ai, aproveite!.</p>
+        <p className="mt-4 text-[14px] text-strong">Acesso total ao Iron AI. Aproveite!</p>
       </Card>
     );
   }
@@ -73,7 +73,7 @@ export function BillingCard({ billing, timezone, checkout, verifyUrl }: BillingC
         />
         <p className="mt-4 text-[14px] text-strong">{accessLine(billing, day)}</p>
         <div className="mt-6">
-          <Button variant={billing.status === "past_due" ? "default" : "outline"} disabled={pending} onClick={() => go(openBillingPortalAction)}>
+          <Button variant={billing.status === "past_due" ? "default" : "outline"} loading={pending} onClick={() => go(openBillingPortalAction)}>
             Gerenciar assinatura
           </Button>
         </div>

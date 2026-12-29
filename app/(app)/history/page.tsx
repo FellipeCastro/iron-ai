@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
-import { CalendarDays, History, Trophy } from "lucide-react";
-import { ChevronLeftIcon, PencilIcon } from "@/components/app/icons";
-import { Badge, Card, CardTitle, DayBadge, Eyebrow, PageHeader, panelClass } from "@/components/app/ui";
+import { CalendarDays, CalendarPlus, Flame, History, Layers, Timer, Trophy } from "lucide-react";
+import { PencilIcon } from "@/components/app/icons";
+import { BackLink, Badge, Card, CardTitle, DayBadge, EmptyState, Eyebrow, PageHeader, panelClass } from "@/components/app/ui";
 import { Button } from "@/components/ui/button";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { getHistory, type CloseReason, type WorkoutSession } from "@/lib/data";
-import { WEEKDAYS, formatDate, formatDuration, formatKcal, formatKg, formatNumber, formatTime } from "@/lib/format";
+import { WEEKDAYS, formatDate, formatDuration, formatKcal, formatKg, formatNumber, formatTime, plural } from "@/lib/format";
 import { ROUTINE_URL, exerciseUrl, sessionUrl } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
@@ -31,25 +31,38 @@ export default async function HistoryPage() {
 
   return (
     <>
-      <Link href={ROUTINE_URL} className="mb-6 inline-flex items-center gap-1 text-[14px] font-medium text-muted-foreground hover:text-foreground">
-        <ChevronLeftIcon className="size-4" /> Treinos
-      </Link>
+      <BackLink href={ROUTINE_URL}>Treinos</BackLink>
       <PageHeader eyebrow="Histórico" icon={History} title="Seus treinos" />
 
-      <Card dark className="mt-8">
+      {sessions.length === 0 && (
+        <EmptyState
+          className="mt-6 sm:mt-8"
+          icon={CalendarPlus}
+          title="Nenhum treino registrado ainda"
+          description="Mande sua primeira série pelo Telegram, como “supino 40 kg 10 reps”. O treino aparece aqui quando terminar."
+          action={
+            <Button variant="outline" asChild>
+              <Link href={ROUTINE_URL}>Ver meus treinos</Link>
+            </Button>
+          }
+        />
+      )}
+
+      {sessions.length > 0 && (
+      <Card dark className="mt-6 sm:mt-8">
         <div className="flex flex-wrap items-start justify-between gap-6">
           <CardTitle dark title="Frequência" subtitle="Últimas 12 semanas" icon={CalendarDays} />
-          <dl className="flex flex-wrap gap-8">
+          <dl className="grid w-full grid-cols-3 gap-3 sm:flex sm:w-auto sm:gap-8">
             {[
               ["Treinos", String(stats.total)],
               ["Por semana", formatNumber(stats.perWeek)],
-              ["Duração média", `${stats.avgMinutes} min`],
+              ["Tempo médio", `${stats.avgMinutes} min`],
             ].map(([label, value]) => (
               <div key={label}>
                 <dt>
-                  <Eyebrow className="text-white/60">{label}</Eyebrow>
+                  <Eyebrow className="text-white/60 max-sm:text-[11px] max-sm:tracking-wide">{label}</Eyebrow>
                 </dt>
-                <dd className="mt-1 text-[24px] font-bold tracking-tight">{value}</dd>
+                <dd className="mt-1 text-[22px] font-bold tracking-tight tabular-nums sm:text-[24px]">{value}</dd>
               </div>
             ))}
           </dl>
@@ -85,15 +98,14 @@ export default async function HistoryPage() {
           </span>
         </div>
       </Card>
-
-      {sessions.length === 0 && (
-        <Card className="mt-6 text-center text-[15px] text-muted-foreground">Nenhum treino ainda. Registre sua primeira série pelo Telegram.</Card>
       )}
 
       {[...months].map(([month, list]) => (
         <section key={month} className="mt-10">
-          <h2 className="mb-4 text-[18px] font-bold tracking-tight capitalize">
-            {month} <span className="font-normal text-subtle">· {list.length} treinos</span>
+          <h2 className="mb-4 text-[18px] font-bold tracking-tight first-letter:uppercase">
+            {month} <span className="font-normal text-subtle">
+              · {list.length} {plural(list.length, "treino", "treinos")}
+            </span>
           </h2>
           <Accordion type="multiple" className="grid gap-3">
             {list.map((s) => (
@@ -109,27 +121,35 @@ export default async function HistoryPage() {
 function SessionCard({ session: s, timeZone }: { session: WorkoutSession; timeZone: string }) {
   return (
     <AccordionItem value={s.id} className={cn(panelClass, "last:border-b")}>
-      <AccordionTrigger className="flex-wrap items-center gap-4 px-5 py-4 text-base font-normal sm:px-6">
-        <DayBadge letter={s.letter} />
+      <AccordionTrigger className="items-center gap-3 px-4 py-4 text-base font-normal sm:gap-4 sm:px-6">
+        <DayBadge letter={s.letter} className="self-start sm:self-center" />
         <span className="min-w-0 flex-1">
-          <span className="block text-[16px] font-semibold">{s.title}</span>
-          <span className="block text-[14px] text-muted-foreground capitalize">
+          <span className="block text-[16px] leading-snug font-semibold">{s.title}</span>
+          <span className="mt-0.5 block text-[14px] text-muted-foreground first-letter:uppercase">
             {formatDate(s.startedAt, timeZone, { weekday: "short", day: "2-digit", month: "short" })} · {formatTime(s.startedAt, timeZone)}
           </span>
+          <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-strong tabular-nums [&_svg]:size-3.5 [&_svg]:text-subtle">
+            <span className="inline-flex items-center gap-1">
+              <Timer aria-hidden /> {formatDuration(s.startedAt, s.endedAt)}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Layers aria-hidden /> {s.setCount} {plural(s.setCount, "série", "séries")}
+            </span>
+            {/* Phones: only in the open card, so this stays on one line. */}
+            <span className="inline-flex items-center gap-1 max-sm:hidden">
+              <Flame aria-hidden /> {formatKcal(s.calories)}
+            </span>
+          </span>
         </span>
-        <span className="order-last flex basis-full flex-wrap items-center gap-2 sm:order-none sm:basis-auto">
-          <Badge>{formatDuration(s.startedAt, s.endedAt)}</Badge>
-          <Badge>{s.setCount} séries</Badge>
-          <Badge>{formatKcal(s.calories)}</Badge>
-          {s.prCount > 0 && (
-            <Badge tone="record">
-              <Trophy aria-hidden /> {s.prCount} {s.prCount === 1 ? "recorde" : "recordes"}
-            </Badge>
-          )}
-        </span>
+        {s.prCount > 0 && (
+          <Badge tone="record">
+            <Trophy aria-hidden /> {s.prCount}
+            <span className="max-sm:sr-only">{plural(s.prCount, "recorde", "recordes")}</span>
+          </Badge>
+        )}
       </AccordionTrigger>
 
-      <AccordionContent className="border-t border-dashed px-5 pt-4 pb-5 text-base sm:px-6">
+      <AccordionContent className="border-t border-dashed px-4 pt-4 pb-5 text-base sm:px-6">
         <ul className="grid gap-3">
           {s.exercises.map((e) => (
             <li key={e.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
@@ -157,7 +177,7 @@ function SessionCard({ session: s, timeZone }: { session: WorkoutSession; timeZo
           <p className="text-[13px] text-subtle">
             {closeLabel[s.closeReason]} · calorias estimadas {formatKcal(s.calories)}
           </p>
-          <Button variant="outline" size="compact" asChild>
+          <Button variant="outline" asChild className="px-4">
             <Link href={sessionUrl(s.id)} aria-label="Editar treino" title="Editar treino">
               <PencilIcon /> Editar
             </Link>

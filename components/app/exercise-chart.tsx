@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { LineChart } from "@/components/charts/line-chart";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Card } from "./ui";
+import { ChartLine } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, EmptyState } from "./ui";
 
 export type ExerciseChartPoint = { t: number; label: string; maxWeight: number; maxWeightReps: number; bestE1rm: number; calories: number; isPr: boolean };
 
@@ -56,9 +58,19 @@ export function ExerciseChart({ points, now }: { points: ExerciseChartPoint[]; n
             points={visible.map((p) => ({ label: p.label, value: p[metric], value2: secondary ? p[secondary.key] : undefined, record: m.records && p.isPr }))}
           />
         ) : (
-          <p className="flex h-[260px] items-center justify-center rounded-md border border-dashed bg-soft text-[14px] text-muted-foreground">
-            Poucos treinos neste período. Escolha um período maior.
-          </p>
+          <EmptyState
+            icon={ChartLine}
+            title="Ainda não dá para traçar a evolução"
+            description={points.length >= 2 ? "Há poucos treinos neste período." : "O gráfico aparece a partir do segundo treino com este exercício."}
+            action={
+              points.length >= 2 && (
+                <Button variant="outline" onClick={() => setPeriod("Tudo")}>
+                  Ver todo o período
+                </Button>
+              )
+            }
+            className="min-h-[260px] justify-center bg-soft py-8 sm:py-8"
+          />
         )}
       </div>
     </Card>
