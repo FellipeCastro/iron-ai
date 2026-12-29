@@ -91,16 +91,15 @@ export function TelegramCard({ telegram: initialTelegram, linkedSince = null, us
 
   return (
     <Card>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <TelegramColorIcon className="size-10 shrink-0" />
-          <div>
-            <h2 className="text-[18px] leading-6 font-semibold">Telegram</h2>
-            <p className="text-[14px] text-muted-foreground">
-              {telegram.connected
-                ? `${telegram.username}${linkedSince ? ` · conectado desde ${linkedSince}` : ""}`
-                : "Registre séries pelo chat"}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <TelegramColorIcon className="size-8 shrink-0" />
+          <div className="min-w-0">
+            <h2 className="text-[16px] leading-5 font-semibold">Telegram</h2>
+            <p className="truncate text-[13px] leading-[18px] text-muted-foreground">
+              {telegram.connected ? telegram.username : "Registre séries pelo chat"}
             </p>
+            {telegram.connected && linkedSince && <p className="text-[12px] leading-4 text-subtle">Desde {linkedSince}</p>}
           </div>
         </div>
         {telegram.connected ? (
@@ -115,17 +114,17 @@ export function TelegramCard({ telegram: initialTelegram, linkedSince = null, us
       </div>
 
       {telegram.connected ? (
-        <div className="mt-6 flex flex-wrap items-center justify-start gap-4 border-t border-dashed pt-6">
-          <Button variant="outline" disabled={pending} onClick={disconnect}>
+        <div className="mt-3 border-t border-dashed pt-3">
+          <Button variant="outline" loading={pending} onClick={disconnect}>
             Desconectar
           </Button>
         </div>
       ) : deepLink ? (
-        <div className="mt-6 rounded-md border border-dashed bg-soft p-5">
-          <p className="text-[14px] text-muted-foreground">
+        <div className="mt-3 rounded-md border border-dashed bg-soft p-3 sm:p-4">
+          <p className="text-[13px] text-muted-foreground">
             Abra o Telegram e toque em “Começar”. Vale por 15 min.
           </p>
-          <div className="mt-4 flex flex-wrap gap-3">
+          <div className="mt-3 flex flex-wrap gap-2">
             <Button variant="default" asChild>
               <a href={deepLink} target="_blank" rel="noreferrer">
                 Conectar Telegram
@@ -144,7 +143,7 @@ export function TelegramCard({ telegram: initialTelegram, linkedSince = null, us
           </div>
         </div>
       ) : (
-        <Button variant="default" onClick={() => generateLink()} disabled={pending} className="mt-6">
+        <Button variant="default" onClick={() => generateLink()} loading={pending} className="mt-3">
           Conectar Telegram
         </Button>
       )}

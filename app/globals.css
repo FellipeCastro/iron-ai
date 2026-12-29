@@ -70,12 +70,15 @@
   --clerk-hover: var(--accent);
   --clerk-surface: var(--card);
 
-  /* Toast bottom offset: clears the mobile bottom nav (app-nav.tsx, hidden from lg up). */
-  --toaster-offset-bottom: 96px;
+  /* Height of the mobile bottom nav (app-nav.tsx, hidden from lg up), including the iPhone home indicator. */
+  --bottom-nav-height: calc(3.5rem + env(safe-area-inset-bottom));
+  /* Toast bottom offset: clears that nav. */
+  --toaster-offset-bottom: calc(var(--bottom-nav-height) + 32px);
 }
 
 @media (min-width: 64rem) {
   :root {
+    --bottom-nav-height: 0px;
     --toaster-offset-bottom: 24px;
   }
 }
@@ -186,6 +189,14 @@
 
 html {
   scroll-behavior: smooth;
+  /* Touch feedback comes from the active states, not from the gray flash of mobile browsers. */
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 @layer base {
@@ -213,10 +224,25 @@ html {
   [aria-disabled="true"] {
     cursor: not-allowed;
   }
+
+  /* No double-tap zoom on controls tapped in sequence (the +/- of the sets). */
+  a[href],
+  button,
+  label,
+  [role="option"] {
+    touch-action: manipulation;
+  }
+
+  /* iOS centers the value of time inputs; keep it aligned with the other fields. */
+  ::-webkit-date-and-time-value {
+    text-align: start;
+  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-funnel), system-ui, sans-serif;
+  /* `viewport-fit=cover` (app/layout.tsx) draws under the notch in landscape: keep the content out of it. */
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }

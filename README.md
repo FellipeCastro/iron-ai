@@ -344,7 +344,7 @@ Em produção, crie o endpoint `https://<dominio>/api/webhooks/stripe` com os ev
 A interface usa shadcn/ui (`components/ui/*`) customizado para o visual do Iron AI, mais os blocos do app em `components/app/ui.tsx` (`PageHeader`, `Card`, `StatTile`, `Badge`...).
 
 - **Cores** vêm dos tokens de `app/globals.css` (`text-muted-foreground`, `bg-surface-dark`, `text-brand`...), nunca de classes com hex. Em `lib/clerk-appearance.ts`, use `--clerk-line` e `--clerk-hover` no lugar de `--border` e `--accent`, que o Clerk redefine.
-- **Tema claro e escuro:** os valores ficam em `:root` e `.dark` no `globals.css`. O padrão segue o aparelho, e a escolha feita no menu do cabeçalho fica no `localStorage` (`lib/theme.ts`, `components/theme/`).
+- **Tema claro e escuro:** os valores ficam em `:root` e `.dark` no `globals.css`. O padrão segue o aparelho, e a escolha feita no menu do cabeçalho (no celular, em Configurações) fica no `localStorage` (`lib/theme.ts`, `components/theme/`).
 - **Feedback:** toasts com `toast.success()` / `toast.error()` do Sonner e confirmações destrutivas com `ConfirmDialog` (`components/app/confirm-dialog.tsx`).
 - **Novo componente:** `npx shadcn@latest add <nome>`. Confira se ele importa `cn` de `@/lib/utils` e se não adicionou `next-themes`, `postcss.config` nem reescreveu o `globals.css` (o Tailwind 4 roda pelo loader do Turbopack em `next.config.ts` e o tema é próprio, em `lib/theme.ts`).
 

@@ -46,7 +46,7 @@ export function ConfirmDialog({
           {/* A plain button, not AlertDialogAction: the dialog stays open while the action runs. */}
           <Button
             variant="destructive"
-            disabled={pending}
+            loading={pending}
             onClick={async () => {
               if ((await onConfirm()) !== false) setOpen(false);
             }}

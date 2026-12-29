@@ -12,6 +12,7 @@ import {
   resizeSets,
   routineSavePayload,
   searchExcluding,
+  startingDays,
   withoutRemovals,
 } from "@/lib/routine-editor";
 
@@ -41,6 +42,15 @@ describe("routine editor rules", () => {
     const days = [day("A", "Push", [ex("1", "Supino")])];
     expect(isDirty(days, structuredClone(days))).toBe(false);
     expect(isDirty(days, [day("A", "Push", [ex("1", "Supino", 4)])])).toBe(true);
+  });
+
+  it("a new user starts with an empty A, which is not a change to save or a state discarding can empty", () => {
+    const start = startingDays([]);
+    expect(start).toEqual([day("A", "Treino A")]);
+    expect(isDirty(start, startingDays([]))).toBe(false);
+    expect(isDirty([day("A", "Treino A", [ex("1", "Supino")])], startingDays([]))).toBe(true);
+    const saved = [day("A", "Push")];
+    expect(startingDays(saved)).toBe(saved);
   });
 
   it("searchExcluding leaves out the given ids", () => {

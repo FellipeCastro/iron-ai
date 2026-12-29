@@ -265,7 +265,7 @@ export default function Home() {
             Mande suas séries em texto livre no chat do Telegram. O Iron AI registra, calcula a meta da
             próxima série e mostra sua evolução em gráficos.
           </p>
-          <CtaBadges className="mt-6" />
+          <CtaBadges signIn className="mt-6" />
         </div>
 
         {/* One set of images for every breakpoint (mobile layout first, lg: overrides), so each screenshot downloads

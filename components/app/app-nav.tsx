@@ -26,7 +26,7 @@ function NavLinks({ pathname, className }: { pathname: string | null; className:
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={`px-4 py-2 text-[15px] font-medium whitespace-nowrap transition-colors ${
+            className={`rounded-md px-3.5 py-2 text-[14px] font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
               active ? "text-brand" : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -62,11 +62,11 @@ function TabLinks({ pathname }: { pathname: string | null }) {
             <Link
               href={item.href}
               aria-current={active ? "page" : undefined}
-              className={`flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
+              className={`flex h-14 flex-col items-center justify-center gap-0.5 rounded-md text-[11px] font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset ${
                 active ? "text-brand" : "text-subtle active:text-foreground"
               }`}
             >
-              <span className="flex h-7 w-12 items-center justify-center">
+              <span className={`flex h-6 w-11 items-center justify-center rounded-md transition-colors ${active ? "bg-brand/10" : ""}`}>
                 <Icon className="size-5" />
               </span>
               {item.label}
@@ -87,7 +87,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Navegação principal"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-divider bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
     >
       <Suspense fallback={<TabLinks pathname={null} />}>
         <ActiveTabs />

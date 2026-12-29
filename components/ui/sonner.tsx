@@ -9,7 +9,7 @@ import {
 } from "lucide-react"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
-// Iron AI toast: a dark pill centered at the bottom, kept above the mobile bottom nav.
+// Iron AI toast: a dark card centered at the bottom, kept above the mobile bottom nav.
 // It is dark on both themes (colors below), so Sonner's own theme stays fixed.
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
@@ -46,7 +46,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--error-bg": "var(--surface-dark)",
           "--error-text": "#ffffff",
           "--error-border": "transparent",
-          "--border-radius": "9999px",
+          "--border-radius": "0.5rem",
           "--width": "min(420px, calc(100vw - 32px))",
         } as React.CSSProperties
       }

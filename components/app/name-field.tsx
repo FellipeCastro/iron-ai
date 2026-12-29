@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ExerciseRef } from "@/lib/data/types";
-import { MUSCLE_LABEL } from "@/lib/format";
+import { SuggestionList, useSuggestions } from "./suggestions";
 
 /** Exercise name that wraps onto as many lines as it needs, so it is never cut off. */
 export function NameField({
@@ -24,52 +24,42 @@ export function NameField({
     el.style.height = "auto";
     el.style.height = `${el.scrollHeight}px`;
   }, [value]);
-  const open = typing && value.trim() !== "";
+  const open = typing && value.trim() !== "" && suggestions.length > 0;
+  const { inputProps, listProps } = useSuggestions({
+    query: value,
+    items: suggestions,
+    open,
+    onPick: (picked) => {
+      setTyping(false);
+      onPick(picked);
+    },
+    onClose: () => setTyping(false),
+  });
+
   return (
-    <div
-      className="relative"
-      // Close only when focus leaves the whole field, so tabbing into a suggestion keeps the list open.
-      onBlur={(ev) => {
-        if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) setTyping(false);
-      }}
-    >
+    <div className="relative" onBlur={() => setTyping(false)}>
       <textarea
         ref={ref}
         rows={1}
         value={value}
         maxLength={80}
+        enterKeyHint="done"
+        autoComplete="off"
+        {...inputProps}
         onChange={(ev) => {
           setTyping(true);
           onChange(ev.target.value.replace(/\s+/g, " "));
         }}
         onKeyDown={(ev) => {
-          if (ev.key === "Enter") ev.preventDefault();
-          if (ev.key === "Escape") setTyping(false);
+          inputProps.onKeyDown(ev);
+          // Without a highlighted suggestion, Enter keeps the typed name and closes the phone keyboard.
+          if (ev.key !== "Enter" || ev.defaultPrevented || ev.nativeEvent.isComposing) return;
+          ev.preventDefault();
+          ev.currentTarget.blur();
         }}
-        className="-mx-2 block w-[calc(100%+1rem)] resize-none overflow-hidden rounded-md border border-transparent bg-transparent px-2 py-0.5 text-[16px] leading-[22px] font-semibold outline-none hover:border-border focus:border-foreground"
+        className="-mx-2 block w-[calc(100%+1rem)] scroll-mt-24 scroll-mb-32 resize-none overflow-hidden rounded-md border border-transparent bg-transparent px-2 py-1.5 text-[16px] leading-[22px] font-semibold outline-none hover:border-border focus:border-ring focus:ring-[3px] focus:ring-ring/15"
       />
-      {open && suggestions.length > 0 && (
-        <ul className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-lg border bg-popover shadow-popover">
-          {suggestions.map((r) => (
-            <li key={r.id}>
-              <button
-                type="button"
-                // Keep focus in the textarea on mouse press; the pick itself happens on click.
-                onMouseDown={(ev) => ev.preventDefault()}
-                onClick={() => {
-                  setTyping(false);
-                  onPick(r);
-                  ref.current?.focus();
-                }}
-                className="flex w-full items-center justify-between gap-4 px-4 py-2.5 text-left hover:bg-soft"
-              >
-                <span className="text-[14px] font-medium">{r.name}</span>
-                <span className="text-[12px] font-normal text-muted-foreground">{MUSCLE_LABEL[r.muscleGroup]}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      {open && <SuggestionList label="Exercícios parecidos" {...listProps} />}
     </div>
   );
 }

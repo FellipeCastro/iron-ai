@@ -5,11 +5,10 @@ import { auth } from "@clerk/nextjs/server";
 import { Trophy } from "lucide-react";
 import { EditDuration } from "@/components/app/edit-duration";
 import { EditSetRow } from "@/components/app/edit-set-row";
-import { ChevronLeftIcon } from "@/components/app/icons";
 import { AddExercise, AddSet, DeleteExercise, DeleteSession } from "@/components/app/session-edit-tools";
-import { Badge, Card, DayBadge } from "@/components/app/ui";
+import { BackLink, Badge, Card, DayBadge } from "@/components/app/ui";
 import { getCatalog, getSession } from "@/lib/data";
-import { formatDate, formatDuration, formatKcal, formatTime } from "@/lib/format";
+import { formatDate, formatDuration, formatKcal, formatTime, plural } from "@/lib/format";
 import { HISTORY_URL, exerciseUrl } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "Editar treino" };
@@ -26,25 +25,25 @@ export default async function EditSessionPage({ params }: PageProps<"/history/[i
 
   return (
     <>
-      <Link href={HISTORY_URL} className="mb-6 inline-flex items-center gap-1 text-[14px] font-medium text-muted-foreground hover:text-foreground">
-        <ChevronLeftIcon className="size-4" /> Histórico
-      </Link>
+      <BackLink href={HISTORY_URL}>Histórico</BackLink>
 
-      <div className="flex flex-wrap items-center gap-4">
+      <div className="flex items-center gap-3">
         <DayBadge letter={s.letter} size="lg" />
-        <div>
-          <h1 className="text-[28px] leading-[36px] font-bold tracking-tight sm:text-[34px]">{s.title}</h1>
-          <p className="text-[15px] text-muted-foreground capitalize">
+        <div className="min-w-0">
+          <h1 className="text-[22px] leading-tight font-bold tracking-tight text-balance sm:text-[28px]">{s.title}</h1>
+          <p className="text-[13px] text-muted-foreground first-letter:uppercase">
             {formatDate(s.startedAt, timeZone, { weekday: "long", day: "2-digit", month: "long" })} · {formatTime(s.startedAt, timeZone)}
           </p>
         </div>
       </div>
 
-      <Card dark className="mt-8">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-2">
+      <Card dark className="mt-4 p-3 sm:mt-5 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5">
             <Badge dark>{formatDuration(s.startedAt, s.endedAt)}</Badge>
-            <Badge dark>{s.setCount} séries</Badge>
+            <Badge dark>
+              {s.setCount} {plural(s.setCount, "série", "séries")}
+            </Badge>
             <Badge dark>{formatKcal(s.calories)}</Badge>
             {s.prCount > 0 && (
               <Badge dark tone="record">
@@ -56,33 +55,33 @@ export default async function EditSessionPage({ params }: PageProps<"/history/[i
         </div>
       </Card>
 
-      <div className="mt-6">
+      <div className="mt-3 sm:mt-4">
         <AddExercise sessionId={s.id} catalog={addable} />
       </div>
 
-      <div className="mt-4 grid gap-4">
+      <div className="mt-3 grid gap-3 sm:mt-4 sm:gap-4">
         {s.exercises.map((e) => (
-          <Card key={e.id} className="p-5 sm:p-6">
-            <div className="flex items-start justify-between gap-3">
-              <Link href={exerciseUrl(e.id)} className="inline-flex items-center gap-2 pt-1.5 text-[17px] font-semibold hover:underline">
+          <Card key={e.id} className="p-3 sm:p-4">
+            <div className="flex items-center justify-between gap-3">
+              <Link href={exerciseUrl(e.id)} className="inline-flex items-center gap-2 py-2 text-[15px] font-semibold hover:underline">
                 {e.name}
                 {e.sets[0]?.isExtra && <Badge>extra</Badge>}
               </Link>
               <DeleteExercise sessionId={s.id} exercise={e} />
             </div>
-            <div className="mt-4 grid gap-3 border-t border-dashed pt-4">
+            <div className="mt-2 grid gap-2 border-t border-dashed pt-3">
               {e.sets.map((set) => (
                 <EditSetRow key={`${set.id}:${set.weight}:${set.reps}`} setId={set.id} position={set.position} weight={set.weight} reps={set.reps} isPr={set.isPr} />
               ))}
             </div>
-            <div className="mt-4">
+            <div className="mt-3">
               <AddSet sessionId={s.id} exercise={e} last={e.sets.at(-1) ?? { weight: 0, reps: 0 }} />
             </div>
           </Card>
         ))}
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
+      <div className="mt-3 flex flex-wrap items-center justify-end gap-3">
         <DeleteSession sessionId={s.id} />
       </div>
     </>

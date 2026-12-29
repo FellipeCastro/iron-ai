@@ -21,9 +21,10 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { Settings } from "@/lib/data/types";
-import { WEEKDAYS } from "@/lib/format";
+import { WEEKDAYS, plural } from "@/lib/format";
 import { PRIVACY_URL, TERMS_URL } from "@/lib/routes";
 import { Clock, MessageSquare, ShieldCheck, Trash2 } from "lucide-react";
+import { AccountCard } from "./account-card";
 import { BillingCard } from "./billing-card";
 import { FeedbackButton } from "./feedback-button";
 import { TelegramCard } from "./telegram-card";
@@ -91,35 +92,38 @@ export function SettingsForm({
   }
 
   return (
-    <div className="mt-8 grid gap-6">
+    <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 sm:mt-5 sm:gap-4">
+      <AccountCard className="lg:hidden" />
+
       {/* Preferences */}
       <Card>
         <CardTitle title="Dias e horário de treino" subtitle="Lembrete no Telegram" icon={Clock} />
 
-        <div className="mt-6 grid gap-8 border-t border-dashed pt-6">
-          <fieldset>
-            <legend className="text-[15px] font-semibold">Dias de treino</legend>
+        <div className="mt-3 grid gap-4 border-t border-dashed pt-3">
+          {/* min-w-0: a fieldset is as wide as its content by default and overflows narrow phones. */}
+          <fieldset className="min-w-0">
+            <legend className="text-[14px] font-semibold">Dias de treino</legend>
             <ToggleGroup
               type="multiple"
               variant="pill"
               size="xl"
               spacing={2}
-              className="mt-3 grid w-full grid-cols-7 gap-1.5 sm:flex sm:w-fit sm:flex-wrap sm:gap-2"
+              className="mt-2 grid w-full grid-cols-7 gap-1.5 sm:flex sm:w-fit sm:flex-wrap sm:gap-2"
               value={prefs.trainingDays.map(String)}
               onValueChange={(days) => setPrefs((p) => ({ ...p, trainingDays: days.map(Number).sort((a, b) => a - b) }))}
             >
               {WEEKDAYS.map((d) => (
-                <ToggleGroupItem key={d.iso} value={String(d.iso)} aria-label={d.long} className="w-full min-w-0 px-0 sm:w-14">
+                <ToggleGroupItem key={d.iso} value={String(d.iso)} aria-label={d.long} className="w-full min-w-0 px-0 max-sm:text-[13px] sm:w-12">
                   {d.short}
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
-            <p className="mt-2 text-[13px] text-subtle">{prefs.trainingDays.length} dias por semana</p>
+            <p className="mt-1.5 text-[12px] text-subtle">{prefs.trainingDays.length === 0 ? "Escolha pelo menos um dia." : `${prefs.trainingDays.length} ${plural(prefs.trainingDays.length, "dia", "dias")} por semana`}</p>
           </fieldset>
 
-          <div className="grid gap-6 sm:grid-cols-2">
-            <div className="grid gap-2">
-              <Label htmlFor="reminder-time" className="text-[15px] font-semibold">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="reminder-time" className="text-[14px] font-semibold">
                 Horário do treino
               </Label>
               <Input
@@ -129,8 +133,8 @@ export function SettingsForm({
                 onChange={(e) => setPrefs({ ...prefs, reminderTime: e.target.value })}
               />
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="timezone" className="text-[15px] font-semibold">
+            <div className="grid gap-1.5">
+              <Label htmlFor="timezone" className="text-[14px] font-semibold">
                 Fuso horário
               </Label>
               <Select value={prefs.timezone} onValueChange={(timezone) => setPrefs({ ...prefs, timezone })}>
@@ -148,21 +152,21 @@ export function SettingsForm({
             </div>
           </div>
 
-          <fieldset>
-            <legend className="text-[15px] font-semibold">Incremento de carga</legend>
-            <p className="mt-1 text-[13px] text-subtle">Ao chegar em 12 reps.</p>
+          <fieldset className="min-w-0">
+            <legend className="text-[14px] font-semibold">Incremento de carga</legend>
+            <p className="text-[12px] text-subtle">Ao chegar em 12 reps.</p>
             <ToggleGroup
               type="single"
               variant="pill"
               size="xl"
               spacing={2}
-              className="mt-3 flex-wrap"
+              className="mt-2 grid w-full grid-cols-4 gap-1.5 sm:flex sm:w-fit sm:flex-wrap sm:gap-2"
               value={String(prefs.weightIncrementKg)}
               // Radix emits "" when the active item is clicked again; an increment must always be chosen.
               onValueChange={(kg) => kg && setPrefs({ ...prefs, weightIncrementKg: Number(kg) })}
             >
               {INCREMENTS.map((kg) => (
-                <ToggleGroupItem key={kg} value={String(kg)}>
+                <ToggleGroupItem key={kg} value={String(kg)} className="w-full px-0 max-sm:text-[13px] sm:w-auto sm:px-4">
                   +{String(kg).replace(".", ",")} kg
                 </ToggleGroupItem>
               ))}
@@ -170,8 +174,8 @@ export function SettingsForm({
           </fieldset>
         </div>
 
-        <div className="mt-8 flex flex-wrap gap-3 border-t border-dashed pt-6">
-          <Button disabled={!dirty || pending || prefs.trainingDays.length === 0} onClick={savePrefs}>
+        <div className="mt-4 flex flex-wrap gap-2 border-t border-dashed pt-3">
+          <Button disabled={!dirty || prefs.trainingDays.length === 0} loading={pending} onClick={savePrefs}>
             Salvar alterações
           </Button>
           {dirty && (
@@ -187,19 +191,16 @@ export function SettingsForm({
       <BillingCard billing={initial.billing} timezone={initial.timezone} checkout={checkout} verifyUrl={verifyUrl} />
 
       <Card>
-        <CardTitle title="Feedback" subtitle="Problemas e ideias" icon={MessageSquare} />
-        <div className="mt-6">
-          <FeedbackButton />
-        </div>
+        <CardTitle title="Feedback" subtitle="Problemas e ideias" icon={MessageSquare} action={<FeedbackButton />} />
       </Card>
 
       <Card>
         <CardTitle title="Privacidade e termos" subtitle="Dados e regras de uso" icon={ShieldCheck} />
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Button variant="outline" asChild>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button variant="outline" asChild className="max-sm:px-3">
             <Link href={PRIVACY_URL}>Política de privacidade</Link>
           </Button>
-          <Button variant="outline" asChild>
+          <Button variant="outline" asChild className="max-sm:px-3">
             <Link href={TERMS_URL}>Termos de serviço</Link>
           </Button>
         </div>
@@ -215,22 +216,23 @@ export function SettingsForm({
         />
         <AlertDialog onOpenChange={(open) => !open && setConfirmText("")}>
           <AlertDialogTrigger asChild>
-            <Button variant="outline" className="mt-6 border-danger-border text-danger hover:text-danger">
+            <Button variant="outline" className="mt-3 border-danger-border text-danger hover:text-danger">
               Excluir minha conta
             </Button>
           </AlertDialogTrigger>
-          <AlertDialogContent>
+          {/* Phones: near the top, so the keyboard does not cover the field and the buttons. */}
+          <AlertDialogContent className="max-sm:top-[max(1rem,env(safe-area-inset-top))] max-sm:translate-y-0">
             <AlertDialogHeader>
               <AlertDialogTitle>Excluir sua conta?</AlertDialogTitle>
               <AlertDialogDescription>
                 Todos os seus dados serão apagados. Não dá para desfazer.
               </AlertDialogDescription>
             </AlertDialogHeader>
-            <div className="grid gap-2">
+            <div className="grid gap-1.5">
               <Label htmlFor="confirm-delete" className="text-[14px] font-normal text-strong">
                 Digite <span className="font-semibold text-foreground">{CONFIRM_WORD}</span> para confirmar
               </Label>
-              <Input id="confirm-delete" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} autoComplete="off" />
+              <Input id="confirm-delete" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} autoComplete="off" autoCorrect="off" autoCapitalize="characters" spellCheck={false} enterKeyHint="done" />
             </div>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancelar</AlertDialogCancel>

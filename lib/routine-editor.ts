@@ -95,6 +95,9 @@ export const nextFreeLetter = (days: RoutineDay[]): DayLetter | undefined => DAY
 export const removeDayAndReletter = (days: RoutineDay[], letter: DayLetter): RoutineDay[] =>
   days.filter((d) => d.letter !== letter).map((d, i) => ({ ...d, letter: DAY_LETTERS[i] }));
 
+/** What the editor opens with: the saved days or, for someone who has none yet, an empty "A" to fill in. */
+export const startingDays = (saved: RoutineDay[]): RoutineDay[] => (saved.length > 0 ? saved : [{ letter: "A", title: "Treino A", exercises: [] }]);
+
 /** Whether the edited days differ from the last saved ones. */
 export const isDirty = (days: RoutineDay[], saved: RoutineDay[]) => {
   // `savedSets` is bookkeeping, not a change: +1 then -1 set leaves nothing to save.
