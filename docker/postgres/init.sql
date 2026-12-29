@@ -1,5 +1,5 @@
 -- Banco local (docker compose e CI). Roda uma vez, quando o volume do Postgres é criado
--- (/docker-entrypoint-initdb.d) ou, no CI, com `psql -f` contra o serviço recém-criado.
+-- (/docker-entrypoint-initdb.d). O CI sobe o mesmo compose, com um volume novo a cada execução.
 --
 -- Imita o Neon: a role dona dos bancos NÃO é superusuário (como o `neondb_owner`). Assim o RLS, os GRANTs e o
 -- `GRANT ... TO CURRENT_USER` das migrações (0027, 0033) se comportam como em produção. Com CREATEROLE, a role

@@ -31,7 +31,15 @@ function accessBadge(status: string | null) {
   return <Badge tone="good">● Ativa</Badge>;
 }
 
-export function BillingCard({ billing, timezone, checkout }: { billing: Billing; timezone: string; checkout?: string }) {
+type BillingCardProps = {
+  billing: Billing;
+  timezone: string;
+  checkout?: string;
+  /** Checks again a purchase the server could not check when the customer came back from Stripe. */
+  verifyUrl?: string;
+};
+
+export function BillingCard({ billing, timezone, checkout, verifyUrl }: BillingCardProps) {
   const [openingPortal, startTransition] = useTransition();
   const { pending: openingCheckout, startCheckout } = useCheckout();
   const pending = openingPortal || openingCheckout;
@@ -121,6 +129,15 @@ export function BillingCard({ billing, timezone, checkout }: { billing: Billing;
         <p className="mt-4 rounded-md border border-success/20 bg-success-bg px-4 py-3 text-[14px] text-success">
           Tudo certo! Estamos ativando seu acesso, atualize a página em alguns segundos.
         </p>
+      )}
+      {verifyUrl && (
+        <div className="mt-4 rounded-md border border-border bg-secondary px-4 py-3 text-[14px] text-strong">
+          <p>Um problema no servidor nos impediu de verificar seu pagamento. Se você já pagou, verifique de novo antes de escolher outro plano.</p>
+          <Button asChild variant="outline" size="sm" className="mt-3">
+            {/* Not a Link: the route syncs the subscription, so it must not be prefetched. */}
+            <a href={verifyUrl}>Verificar pagamento</a>
+          </Button>
+        </div>
       )}
       <div className="mt-6 flex flex-wrap gap-3">
         <Button disabled={pending} onClick={() => startCheckout("monthly")}>

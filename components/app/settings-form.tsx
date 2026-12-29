@@ -40,7 +40,17 @@ const TIMEZONES = [
 const INCREMENTS = [1, 2, 2.5, 5];
 const CONFIRM_WORD = "EXCLUIR";
 
-export function SettingsForm({ initial, linkedSince, checkout }: { initial: Settings; linkedSince: string | null; checkout?: string }) {
+export function SettingsForm({
+  initial,
+  linkedSince,
+  checkout,
+  verifyUrl,
+}: {
+  initial: Settings;
+  linkedSince: string | null;
+  checkout?: string;
+  verifyUrl?: string;
+}) {
   const [prefs, setPrefs] = useState({
     timezone: initial.timezone,
     reminderTime: initial.reminderTime,
@@ -174,7 +184,7 @@ export function SettingsForm({ initial, linkedSince, checkout }: { initial: Sett
 
       <TelegramCard telegram={initial.telegram} linkedSince={linkedSince} usage={initial.usage} />
 
-      <BillingCard billing={initial.billing} timezone={initial.timezone} checkout={checkout} />
+      <BillingCard billing={initial.billing} timezone={initial.timezone} checkout={checkout} verifyUrl={verifyUrl} />
 
       <Card>
         <CardTitle title="Feedback" subtitle="Problemas e ideias" icon={MessageSquare} />
