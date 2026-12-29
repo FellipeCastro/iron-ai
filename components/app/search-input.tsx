@@ -21,7 +21,7 @@ export function SearchInput({
   const ref = useRef<HTMLInputElement>(null);
   return (
     <div className="relative">
-      <SearchIcon className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-subtle" />
+      <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-subtle" />
       <Input
         ref={ref}
         type="text"
@@ -34,7 +34,7 @@ export function SearchInput({
         spellCheck={false}
         value={value}
         onChange={(e) => onValueChange(e.target.value)}
-        className={cn("pl-11", value !== "" && "pr-11", className)}
+        className={cn("pl-9", value !== "" && "pr-11", className)}
         {...props}
       />
       {value !== "" && (

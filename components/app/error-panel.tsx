@@ -21,17 +21,17 @@ export function ErrorPanel({ error, retry }: ErrorPageProps) {
 
   return (
     <div role="alert" className="mx-auto w-full max-w-[560px] py-8 sm:py-16">
-      <Card className="p-8 sm:p-10">
+      <Card className="p-5 sm:p-8">
         <IconTile icon={outage ? ServerCrash : TriangleAlert} />
-        <h1 className="mt-5 text-[24px] leading-tight font-bold tracking-tight sm:text-[28px]">
+        <h1 className="mt-4 text-[20px] leading-tight font-bold tracking-tight sm:text-[24px]">
           {outage ? "Estamos com problemas no servidor" : "Algo deu errado por aqui"}
         </h1>
-        <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+        <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
           {outage
             ? "O Iron AI está temporariamente fora do ar, mas voltaremos em breve. Tente de novo mais tarde."
             : "Já fomos avisados e vamos investigar. Tente novamente em instantes."}
         </p>
-        <Button className="mt-8" disabled={retrying} onClick={() => startTransition(retry)}>
+        <Button className="mt-5" disabled={retrying} onClick={() => startTransition(retry)}>
           {retrying ? "Tentando..." : "Tentar novamente"}
         </Button>
       </Card>

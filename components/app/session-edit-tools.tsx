@@ -144,8 +144,8 @@ export function AddExercise({ sessionId, catalog }: { sessionId: string; catalog
 
   if (picked) {
     return (
-      <div className="rounded-lg border bg-card p-4 shadow-panel">
-        <p className="mb-3 text-[15px] font-semibold">{picked.name}</p>
+      <div className="rounded-lg border bg-card p-3 shadow-panel">
+        <p className="mb-2 text-[14px] font-semibold">{picked.name}</p>
         <SetForm
           sessionId={sessionId}
           exercise={picked}
@@ -193,7 +193,7 @@ export function DeleteExercise({ sessionId, exercise }: { sessionId: string; exe
           size="icon"
           aria-label={`Excluir ${exercise.name}`}
           title="Excluir exercício"
-          className="-mt-1 -mr-2 text-danger hover:bg-danger-bg hover:text-danger"
+          className="-mr-2 text-danger hover:bg-danger-bg hover:text-danger"
         >
           <TrashIcon className="size-4" />
         </Button>

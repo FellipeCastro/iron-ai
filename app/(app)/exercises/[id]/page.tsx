@@ -36,7 +36,7 @@ export default async function ExercisePage({ params }: PageProps<"/exercises/[id
         }
       />
 
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:gap-6 lg:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:mt-5 sm:gap-4 lg:grid-cols-4">
         <StatTile dark
           label="Carga atual"
           icon={Dumbbell}
@@ -54,7 +54,7 @@ export default async function ExercisePage({ params }: PageProps<"/exercises/[id
         />
       </div>
 
-      <div className="mt-6">
+      <div className="mt-3 sm:mt-4">
         <ExerciseChart
           now={data.now}
           points={data.points.map((p) => ({
@@ -69,20 +69,20 @@ export default async function ExercisePage({ params }: PageProps<"/exercises/[id
         />
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mt-3 grid gap-3 sm:mt-4 sm:gap-4 lg:grid-cols-2">
         {targets.length > 0 && (
           <Card>
             <CardTitle title="Metas por série" subtitle="6 a 12 reps, depois sobe a carga" icon={Target} />
-            <ul className="mt-5 grid gap-4 border-t border-dashed pt-5">
+            <ul className="mt-3 grid gap-2.5 border-t border-dashed pt-3">
               {targets.map((t) => (
-                <li key={t.position} className="flex items-center gap-4">
-                  <span className="w-8 text-[14px] font-semibold text-subtle">S{t.position}</span>
-                  <span className="w-[132px] shrink-0 text-[15px] font-semibold tabular-nums sm:w-[170px] sm:text-[16px]">
+                <li key={t.position} className="flex items-center gap-2">
+                  <span className="w-7 text-[13px] font-semibold text-subtle">S{t.position}</span>
+                  <span className="w-[120px] shrink-0 text-[14px] font-semibold tabular-nums sm:w-[150px]">
                     {formatLoad(t.weight, t.reps)}
                   </span>
                   <div className="flex flex-1 gap-1" aria-label={`${t.reps} de 12 repetições`}>
                     {REP_RANGE.map((r) => (
-                      <span key={r} className={`h-2 flex-1 rounded-full ${r <= t.reps ? "bg-brand" : "bg-muted"}`} />
+                      <span key={r} className={`h-1.5 flex-1 rounded-full ${r <= t.reps ? "bg-brand" : "bg-muted"}`} />
                     ))}
                   </div>
                 </li>
@@ -93,17 +93,17 @@ export default async function ExercisePage({ params }: PageProps<"/exercises/[id
 
         <Card className={targets.length ? "" : "lg:col-span-2"}>
           <CardTitle title="Últimos treinos" icon={History} />
-          <ul className="mt-5 grid gap-3 border-t border-dashed pt-5">
+          <ul className="mt-3 grid gap-2.5 border-t border-dashed pt-3">
             {data.recent.map((r) => (
-              <li key={r.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-                <span className="w-[90px] shrink-0 text-[14px] text-muted-foreground first-letter:uppercase">
+              <li key={r.id} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
+                <span className="w-[90px] shrink-0 text-[13px] text-muted-foreground first-letter:uppercase">
                   {formatDate(r.date, timeZone, { weekday: "short", day: "2-digit", month: "short" })}
                 </span>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5">
                   {r.sets.map((s) => (
                     <span
                       key={s.position}
-                      className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[13px] tabular-nums ${s.isPr ? "border-record/30 bg-record-bg font-semibold text-record-foreground" : "border-transparent bg-muted text-strong"}`}
+                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[12px] sm:text-[13px] tabular-nums ${s.isPr ? "border-record/30 bg-record-bg font-semibold text-record-foreground" : "border-transparent bg-muted text-strong"}`}
                     >
                       {formatLoad(s.weight, s.reps)}
                       {s.isPr && <Trophy className="size-3.5" aria-label="recorde" />}

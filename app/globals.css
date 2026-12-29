@@ -71,7 +71,7 @@
   --clerk-surface: var(--card);
 
   /* Height of the mobile bottom nav (app-nav.tsx, hidden from lg up), including the iPhone home indicator. */
-  --bottom-nav-height: calc(4rem + env(safe-area-inset-bottom));
+  --bottom-nav-height: calc(3.5rem + env(safe-area-inset-bottom));
   /* Toast bottom offset: clears that nav. */
   --toaster-offset-bottom: calc(var(--bottom-nav-height) + 32px);
 }

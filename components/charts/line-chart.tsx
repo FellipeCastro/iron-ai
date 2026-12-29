@@ -6,9 +6,10 @@ import { CHART as CHART_LIGHT, CHART_DARK, formatAxis, formatValue, niceTicks, u
 /** `record`: a personal record was set at this point; drawn as an amber marker. */
 export type LinePoint = { label: string; value: number; value2?: number; detail?: string; record?: boolean };
 
-const HEIGHT = 260;
-const PAD = { top: 16, right: 16, bottom: 28, left: 44 };
-const PAD_DUAL_RIGHT = 44;
+/** Shorter on a phone-wide chart, so it keeps its proportion and leaves room for the rest of the page. */
+const heightFor = (width: number) => (width < 480 ? 180 : 220);
+const PAD = { top: 16, right: 16, bottom: 24, left: 36 };
+const PAD_DUAL_RIGHT = 36;
 
 const scaleOf = (values: number[]) => {
   const min = Math.min(...values);
@@ -47,7 +48,8 @@ export function LineChart({
   const { ticks, lo, hi } = scaleOf(points.map((p) => p.value));
   const s2 = dual ? scaleOf(points.map((p) => p.value2 ?? 0)) : null;
   const plotW = Math.max(0, width - PAD.left - padRight);
-  const plotH = HEIGHT - PAD.top - PAD.bottom;
+  const height = heightFor(width);
+  const plotH = height - PAD.top - PAD.bottom;
   const x = (i: number) => PAD.left + (points.length === 1 ? plotW / 2 : (i / (points.length - 1)) * plotW);
   const y = (v: number) => PAD.top + plotH - ((v - lo) / (hi - lo)) * plotH;
   const y2 = (v: number) => PAD.top + plotH - ((v - s2!.lo) / (s2!.hi - s2!.lo)) * plotH;
@@ -75,7 +77,7 @@ export function LineChart({
   return (
     <div ref={ref} className="relative">
       {(dual || hasRecords) && (
-        <div className={`mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] ${dark ? "text-white/60" : "text-muted-foreground"}`}>
+        <div className={`mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] ${dark ? "text-white/60" : "text-muted-foreground"}`}>
           {dual && (
             <>
               <span className="inline-flex items-center gap-2">
@@ -99,7 +101,7 @@ export function LineChart({
       {width > 0 && points.length > 0 && (
         <svg
           width={width}
-          height={HEIGHT}
+          height={height}
           role="img"
           aria-label={label}
           tabIndex={0}
@@ -113,20 +115,20 @@ export function LineChart({
             <g key={t}>
               {/* Dark cards drop the grid lines: the axis labels are enough. */}
               {!dark && <line x1={PAD.left} x2={width - padRight} y1={y(t)} y2={y(t)} stroke={CHART.grid} />}
-              <text x={PAD.left - 10} y={y(t)} dy="0.32em" textAnchor="end" fontSize={12} fill={dual ? CHART.series : CHART.axis} className="tabular-nums">
+              <text x={PAD.left - 10} y={y(t)} dy="0.32em" textAnchor="end" fontSize={11} fill={dual ? CHART.series : CHART.axis} className="tabular-nums">
                 {formatAxis(t)}
               </text>
             </g>
           ))}
           {s2?.ticks.map((t) => (
-            <text key={t} x={width - padRight + 10} y={y2(t)} dy="0.32em" textAnchor="start" fontSize={12} fill={CHART.series2} className="tabular-nums">
+            <text key={t} x={width - padRight + 10} y={y2(t)} dy="0.32em" textAnchor="start" fontSize={11} fill={CHART.series2} className="tabular-nums">
               {formatAxis(t)}
             </text>
           ))}
           {points.map(
             (p, i) =>
               (last - i) % labelStep === 0 && (
-                <text key={i} x={x(i)} y={HEIGHT - 8} textAnchor="middle" fontSize={12} fill={CHART.axis}>
+                <text key={i} x={x(i)} y={height - 6} textAnchor="middle" fontSize={11} fill={CHART.axis}>
                   {p.label}
                 </text>
               ),

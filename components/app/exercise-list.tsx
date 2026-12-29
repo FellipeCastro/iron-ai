@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 const normalize = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 // Mobile shows name, load and change; the trend and date columns appear from sm up.
-const cols = "grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-4 sm:grid-cols-[minmax(0,1fr)_90px_90px_110px_120px] sm:gap-x-5";
+const cols = "grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_90px_90px_110px_120px] sm:gap-x-5";
 
 export function ExerciseList({ exercises, timeZone }: { exercises: ExerciseSummary[]; timeZone: string }) {
   const [query, setQuery] = useState("");
@@ -43,7 +43,7 @@ export function ExerciseList({ exercises, timeZone }: { exercises: ExerciseSumma
   if (exercises.length === 0) {
     return (
       <EmptyState
-        className="mt-6 sm:mt-8"
+        className="mt-4 sm:mt-5"
         icon={Dumbbell}
         title="Nenhum exercício treinado ainda"
         description="Depois do primeiro treino, cada exercício aparece aqui com a carga atual, os recordes e o gráfico de evolução."
@@ -58,7 +58,7 @@ export function ExerciseList({ exercises, timeZone }: { exercises: ExerciseSumma
 
   return (
     <>
-      <div className="mt-6 sm:mt-8">
+      <div className="mt-4 sm:mt-5">
         <SearchInput
           label="Pesquisar exercício"
           placeholder="Pesquisar exercício"
@@ -79,13 +79,13 @@ export function ExerciseList({ exercises, timeZone }: { exercises: ExerciseSumma
         spacing={2}
         aria-label="Filtrar por grupo muscular"
         // Phones: one row that scrolls sideways, up to the screen edges.
-        className="mt-3 max-sm:-mx-4 max-sm:w-[calc(100%+2rem)] max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 max-sm:[scrollbar-width:none] sm:mt-4 sm:flex-wrap"
+        className="mt-2 max-sm:-mx-4 max-sm:w-[calc(100%+2rem)] max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 max-sm:[scrollbar-width:none] sm:mt-3 sm:flex-wrap"
         value={group}
         // Radix emits "" when the active option is clicked again: fall back to all.
         onValueChange={(v) => setGroup((v || "all") as MuscleGroup | "all")}
       >
         {[["all", exercises.length] as const, ...groups].map(([g, n]) => (
-          <ToggleGroupItem key={g} value={g} className="h-10 gap-1.5 px-3.5 text-[14px]">
+          <ToggleGroupItem key={g} value={g} className="h-10 gap-1.5 px-3 text-[13px]">
             {g === "all" ? "Todos" : MUSCLE_LABEL[g]}
             <span className="font-normal opacity-60">{n}</span>
           </ToggleGroupItem>
@@ -94,7 +94,7 @@ export function ExerciseList({ exercises, timeZone }: { exercises: ExerciseSumma
 
       {list.length === 0 ? (
         <EmptyState
-          className="mt-4 sm:mt-6"
+          className="mt-3 sm:mt-4"
           icon={SearchX}
           title="Nenhum exercício encontrado"
           description={query.trim() ? <>Nada corresponde a “{query.trim()}”{group === "all" ? "" : ` em ${MUSCLE_LABEL[group]}`}.</> : "Nenhum exercício neste grupo."}
@@ -111,10 +111,10 @@ export function ExerciseList({ exercises, timeZone }: { exercises: ExerciseSumma
           }
         />
       ) : (
-        <div className={cn(panelClass, "mt-4 overflow-hidden sm:mt-6")}>
+        <div className={cn(panelClass, "mt-2 overflow-hidden sm:mt-4")}>
           <div
             aria-hidden
-            className={cn(cols, "border-b bg-soft px-5 py-3 text-[12px] font-semibold tracking-wider text-muted-foreground uppercase max-sm:hidden")}
+            className={cn(cols, "border-b bg-soft px-4 py-2 text-[12px] font-medium text-muted-foreground max-sm:hidden")}
           >
             <span>Exercício</span>
             <span className="text-right">Carga</span>
@@ -127,11 +127,11 @@ export function ExerciseList({ exercises, timeZone }: { exercises: ExerciseSumma
               const latest = latestDay !== "" && e.lastTrainedAt.slice(0, 10) === latestDay;
               return (
                 <li key={e.id}>
-                  <Link href={exerciseUrl(e.id)} className={cn(cols, "group px-4 py-3.5 transition-colors outline-none hover:bg-soft focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset active:bg-soft sm:px-5 sm:py-4")}>
+                  <Link href={exerciseUrl(e.id)} className={cn(cols, "group px-3 py-2.5 transition-colors outline-none hover:bg-soft focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset active:bg-soft sm:px-4")}>
                     <span className="flex min-w-0 flex-wrap items-center gap-2">
                       <span className="min-w-0">
-                        <span className="line-clamp-2 text-[15px] leading-snug font-semibold">{e.name}</span>
-                        <span className="block text-[13px] text-muted-foreground">{MUSCLE_LABEL[e.muscleGroup]}</span>
+                        <span className="line-clamp-2 text-[14px] leading-[18px] font-semibold">{e.name}</span>
+                        <span className="block text-[12px] leading-4 text-muted-foreground">{MUSCLE_LABEL[e.muscleGroup]}</span>
                       </span>
                       {e.stagnant && (
                         <Badge tone="warn">
@@ -139,15 +139,15 @@ export function ExerciseList({ exercises, timeZone }: { exercises: ExerciseSumma
                         </Badge>
                       )}
                     </span>
-                    <span className="text-right text-[16px] font-bold tabular-nums">{formatKg(e.currentWeight)}</span>
-                    <span className={cn("text-right text-[14px] tabular-nums", e.weightChange30d > 0 ? "font-semibold text-success" : "text-subtle")}>
+                    <span className="text-right text-[15px] font-bold tabular-nums">{formatKg(e.currentWeight)}</span>
+                    <span className={cn("text-right text-[13px] tabular-nums", e.weightChange30d > 0 ? "font-semibold text-success" : "text-subtle")}>
                       {e.weightChange30d > 0 ? formatSigned(e.weightChange30d, " kg") : "—"}
                       <span className="sr-only"> em 30 dias</span>
                     </span>
                     <span className="flex justify-end max-sm:hidden">
-                      <Sparkline values={e.trend} values2={e.trendReps} className="h-8 w-24" />
+                      <Sparkline values={e.trend} values2={e.trendReps} className="h-7 w-24" />
                     </span>
-                    <span className="flex items-center justify-end gap-2 text-right text-[14px] text-muted-foreground max-sm:hidden">
+                    <span className="flex items-center justify-end gap-2 text-right text-[13px] text-muted-foreground max-sm:hidden">
                       {latest && <span className="size-1.5 rounded-full bg-activity" aria-label="último treino" />}
                       <span className={cn(latest && "font-semibold text-activity-text")}>{formatDate(e.lastTrainedAt, timeZone)}</span>
                     </span>

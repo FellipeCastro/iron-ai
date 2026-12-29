@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 // (6px) for controls (buttons, inputs, badges, tabs); rounded-full only for dots, bars and avatars. Colors: neutrals,
 // black primary, surface-dark and the brand rose; green/red only for status; amber only for records, blue only for
 // days trained.
+// Density: compact on every screen. Page title 22/28px, card title 16px, row title 14px, secondary text 12-13px, metric
+// 20/24px. Cards are 12px apart on phones and 16px from `sm` up; inside them the dashed divider sits 12px from each side.
 
 export function PageHeader({
   eyebrow,
@@ -21,15 +23,15 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
       <div>
-        <p className="inline-flex items-center gap-1.5 text-[13px] font-semibold tracking-wider text-brand uppercase">
-          {Icon && <Icon className="size-3.5" aria-hidden />}
+        <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-brand uppercase">
+          {Icon && <Icon className="size-3" aria-hidden />}
           {eyebrow}
         </p>
-        <h1 className="mt-2 text-[28px] leading-[1.15] font-bold tracking-tight text-balance sm:mt-3 sm:text-[40px]">{title}</h1>
+        <h1 className="mt-0.5 text-[22px] leading-tight font-bold tracking-tight text-balance sm:text-[28px]">{title}</h1>
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
@@ -39,7 +41,7 @@ export function BackLink({ href, children }: { href: string; children: React.Rea
   return (
     <Link
       href={href}
-      className="-mt-2 mb-3 -ml-2 inline-flex h-11 items-center gap-1 rounded-md px-2 text-[14px] font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:mb-4"
+      className="-mt-2 -ml-2 inline-flex h-10 items-center gap-1 rounded-md px-2 text-[13px] font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <ChevronLeft className="size-4" aria-hidden /> {children}
     </Link>
@@ -63,7 +65,7 @@ export function Card({
   dark?: boolean;
   children: React.ReactNode;
 }) {
-  return <section className={cn(panelClass, "p-5 sm:p-6", interactive && panelHoverClass, dark && panelDarkClass, className)}>{children}</section>;
+  return <section className={cn(panelClass, "p-4 sm:p-5", interactive && panelHoverClass, dark && panelDarkClass, className)}>{children}</section>;
 }
 
 // One palette: neutrals + brand rose. good/warn (green/red) are for status only (active, failed, attention);
@@ -144,12 +146,12 @@ export function CardTitle({
   dark?: boolean;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4">
-      <div className="flex min-w-0 items-start gap-3">
-        {icon && <IconTile icon={icon} tone={tone} dark={dark} />}
-        <div className={cn("min-w-0", icon && "pt-0.5")}>
-          <h2 className="text-[18px] leading-6 font-semibold">{title}</h2>
-          {subtitle && <p className={cn("mt-1 text-[14px]", dark ? "text-white/60" : "text-muted-foreground")}>{subtitle}</p>}
+    <div className="flex items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center gap-2.5">
+        {icon && <IconTile icon={icon} tone={tone} size="sm" dark={dark} />}
+        <div className="min-w-0">
+          <h2 className="text-[16px] leading-5 font-semibold">{title}</h2>
+          {subtitle && <p className={cn("text-[13px] leading-[18px]", dark ? "text-white/60" : "text-muted-foreground")}>{subtitle}</p>}
         </div>
       </div>
       {action}
@@ -172,18 +174,18 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col items-center rounded-lg border border-dashed border-line bg-card px-6 py-10 text-center sm:py-14", className)}>
+    <div className={cn("flex flex-col items-center rounded-lg border border-dashed border-line bg-card px-5 py-7 text-center sm:py-9", className)}>
       <IconTile icon={icon} />
-      <p className="mt-4 text-[17px] font-semibold text-balance">{title}</p>
-      {description && <p className="mt-1.5 max-w-[400px] text-[15px] leading-relaxed text-pretty text-muted-foreground">{description}</p>}
-      {action && <div className="mt-6 flex flex-wrap justify-center gap-3">{action}</div>}
+      <p className="mt-3 text-[15px] font-semibold text-balance">{title}</p>
+      {description && <p className="mt-1 max-w-[400px] text-[13px] leading-normal text-pretty text-muted-foreground">{description}</p>}
+      {action && <div className="mt-4 flex flex-wrap justify-center gap-2">{action}</div>}
     </div>
   );
 }
 
-/** Small uppercase label above a metric. */
+/** Small label right above a metric. */
 export function Eyebrow({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <p className={cn("text-[12px] font-semibold tracking-wider text-muted-foreground uppercase", className)}>{children}</p>;
+  return <p className={cn("text-[12px] leading-4 font-medium text-muted-foreground", className)}>{children}</p>;
 }
 
 export function StatTile({
@@ -207,17 +209,17 @@ export function StatTile({
 }) {
   const deltaTone = delta?.good === true ? "good" : delta?.good === false ? "warn" : "neutral";
   return (
-    // Phones show two per row, so padding and type are smaller there. The footer sticks to the bottom of the row.
-    <Card dark={dark} className={cn("flex flex-col p-4 sm:p-6", className)}>
-      <div className="flex items-start justify-between gap-2 sm:gap-3">
-        <Eyebrow className={cn("pt-1 max-sm:text-[11px] max-sm:tracking-wide", dark && "text-white/60")}>{label}</Eyebrow>
-        {icon && <IconTile icon={icon} tone={tone} size="sm" dark={dark} />}
+    // Label, value and footnote read as one block. The footnote sticks to the bottom, so a row of tiles lines up.
+    <Card dark={dark} className={cn("flex flex-col p-3 sm:p-4", className)}>
+      <div className="flex items-start justify-between gap-2">
+        <Eyebrow className={cn("pt-1", dark && "text-white/60")}>{label}</Eyebrow>
+        {icon && <IconTile icon={icon} tone={tone} size="sm" dark={dark} className="size-6 [&>svg]:size-3.5" />}
       </div>
-      <p className="mt-2 mb-3 text-[22px] leading-7 font-bold tracking-tight tabular-nums sm:mt-3 sm:text-[32px] sm:leading-10">{value}</p>
+      <p className="mt-0.5 mb-1.5 text-[20px] leading-6 font-bold tracking-tight tabular-nums sm:text-[24px] sm:leading-7">{value}</p>
       {(delta || hint) && (
-        <div className={cn("mt-auto flex flex-wrap items-center gap-2 border-t border-dashed pt-3 text-[13px]", dark && "border-white/15")}>
+        <div className={cn("mt-auto flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px]")}>
           {delta && (
-            <Badge tone={deltaTone} dark={dark}>
+            <Badge tone={deltaTone} dark={dark} className="px-1.5">
               {delta.text}
             </Badge>
           )}
@@ -261,7 +263,7 @@ export function DayBadge({
   dark?: boolean;
   className?: string;
 }) {
-  const sizes = { sm: "size-8 rounded-md text-[14px]", md: "size-10 rounded-lg text-[17px]", lg: "size-14 rounded-lg text-[24px]" };
+  const sizes = { sm: "size-8 rounded-md text-[14px]", md: "size-9 rounded-lg text-[16px]", lg: "size-11 rounded-lg text-[20px]" };
   return (
     <span className={cn("flex shrink-0 items-center justify-center font-bold", dark ? "bg-white text-surface-dark" : "bg-surface-dark text-white", sizes[size], className)} aria-label={`Treino ${letter}`}>
       {letter}

@@ -26,7 +26,7 @@ function NavLinks({ pathname, className }: { pathname: string | null; className:
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={`rounded-md px-4 py-2 text-[15px] font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
+            className={`rounded-md px-3.5 py-2 text-[14px] font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
               active ? "text-brand" : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -62,11 +62,11 @@ function TabLinks({ pathname }: { pathname: string | null }) {
             <Link
               href={item.href}
               aria-current={active ? "page" : undefined}
-              className={`flex h-16 flex-col items-center justify-center gap-1 rounded-md text-[11px] font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset ${
+              className={`flex h-14 flex-col items-center justify-center gap-0.5 rounded-md text-[11px] font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset ${
                 active ? "text-brand" : "text-subtle active:text-foreground"
               }`}
             >
-              <span className={`flex h-7 w-12 items-center justify-center rounded-md transition-colors ${active ? "bg-brand/10" : ""}`}>
+              <span className={`flex h-6 w-11 items-center justify-center rounded-md transition-colors ${active ? "bg-brand/10" : ""}`}>
                 <Icon className="size-5" />
               </span>
               {item.label}

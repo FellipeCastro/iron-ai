@@ -43,12 +43,12 @@ export function ExerciseChart({ points, now }: { points: ExerciseChartPoint[]; n
 
   return (
     <Card>
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Segmented options={Object.keys(metrics) as Metric[]} value={metric} onChange={setMetric} label={(k) => metrics[k].label} />
         <Segmented options={periods.map((p) => p.label)} value={period} onChange={setPeriod} label={(k) => k} />
       </div>
-      <p className="mt-4 border-t border-dashed pt-4 text-[14px] text-muted-foreground">{m.help}</p>
-      <div className="mt-4">
+      <p className="mt-3 border-t border-dashed pt-3 text-[13px] text-muted-foreground">{m.help}</p>
+      <div className="mt-2">
         {visible.length >= 2 ? (
           <LineChart
             label={`${m.label} por treino`}
@@ -69,7 +69,7 @@ export function ExerciseChart({ points, now }: { points: ExerciseChartPoint[]; n
                 </Button>
               )
             }
-            className="min-h-[260px] justify-center bg-soft py-8 sm:py-8"
+            className="min-h-[180px] justify-center bg-soft sm:min-h-[220px]"
           />
         )}
       </div>

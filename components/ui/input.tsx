@@ -7,7 +7,7 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
       type={type}
       data-slot="input"
       className={cn(
-        "h-11 w-full min-w-0 appearance-none rounded-md border border-input bg-background px-4 py-1 text-[16px] transition-[color,box-shadow,border-color] outline-none selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-subtle disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
+        "h-10 w-full min-w-0 appearance-none rounded-md border border-input bg-background px-3 py-1 text-[16px] transition-[color,box-shadow,border-color] outline-none selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-subtle disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
         // iOS zooms the page when a focused field has less than 16px of text: only a mouse gets the smaller size.
         "sm:pointer-fine:text-[15px]",
         "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/15",

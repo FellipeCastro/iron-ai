@@ -2,6 +2,7 @@
 
 import { UserButton } from "@clerk/nextjs";
 import { CircleUser } from "lucide-react";
+import { Suspense } from "react";
 import { THEME_OPTIONS } from "@/components/theme/theme-toggle";
 import { useTheme } from "@/components/theme/use-theme";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -19,12 +20,15 @@ export function AccountCard({ className }: { className?: string }) {
         icon={CircleUser}
         action={
           <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary">
-            <UserButton appearance={{ elements: { userButtonTrigger: "size-10", userButtonAvatarBox: "size-10" } }} />
+            {/* The gray circle behind it is the fallback: if Clerk's button fails on the server, the page still renders. */}
+            <Suspense>
+              <UserButton appearance={{ elements: { userButtonTrigger: "size-10", userButtonAvatarBox: "size-10" } }} />
+            </Suspense>
           </span>
         }
       />
-      <div className="mt-6 border-t border-dashed pt-6">
-        <p id="theme-label" className="text-[15px] font-semibold">
+      <div className="mt-3 border-t border-dashed pt-3">
+        <p id="theme-label" className="text-[14px] font-semibold">
           Tema
         </p>
         <ToggleGroup
@@ -36,7 +40,7 @@ export function AccountCard({ className }: { className?: string }) {
           value={theme}
           // Radix emits "" when the active option is tapped again; one option must stay selected.
           onValueChange={(value) => value && setTheme(parseTheme(value))}
-          className="mt-3 w-full rounded-lg bg-muted p-1"
+          className="mt-2 w-full rounded-lg bg-muted p-1"
         >
           {THEME_OPTIONS.map(({ value, label, icon: Icon }) => (
             <ToggleGroupItem key={value} value={value} className="min-h-10 flex-1 gap-1.5 max-[359px]:px-1 max-[359px]:[&>svg]:hidden">

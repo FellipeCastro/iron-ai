@@ -57,7 +57,7 @@ export function BillingCard({ billing, timezone, checkout, verifyUrl }: BillingC
     return (
       <Card>
         <CardTitle title="Assinatura" subtitle="Iron AI" icon={CreditCard} action={<Badge tone="good">Acesso gratuito</Badge>} />
-        <p className="mt-4 text-[14px] text-strong">Acesso total ao Iron AI. Aproveite!</p>
+        <p className="mt-3 text-[13px] text-strong">Acesso total ao Iron AI. Aproveite!</p>
       </Card>
     );
   }
@@ -71,8 +71,8 @@ export function BillingCard({ billing, timezone, checkout, verifyUrl }: BillingC
           subtitle={billing.plan ? `Plano ${PLAN_NAME[billing.plan]}` : "Iron AI"}
           action={accessBadge(billing.status)}
         />
-        <p className="mt-4 text-[14px] text-strong">{accessLine(billing, day)}</p>
-        <div className="mt-6">
+        <p className="mt-3 text-[13px] text-strong">{accessLine(billing, day)}</p>
+        <div className="mt-3">
           <Button variant={billing.status === "past_due" ? "default" : "outline"} loading={pending} onClick={() => go(openBillingPortalAction)}>
             Gerenciar assinatura
           </Button>
@@ -92,10 +92,10 @@ export function BillingCard({ billing, timezone, checkout, verifyUrl }: BillingC
           subtitle={billing.plan ? `Plano ${PLAN_NAME[billing.plan]}` : "Iron AI"}
           action={<Badge tone="warn">Acesso suspenso</Badge>}
         />
-        <p className="mt-4 text-[14px] text-strong">
+        <p className="mt-3 text-[13px] text-strong">
           Não conseguimos cobrar seu cartão e o acesso foi suspenso. Pague a fatura pendente para voltar a usar o Iron AI.
         </p>
-        <div className="mt-6 flex flex-wrap gap-3">
+        <div className="mt-3 flex flex-wrap gap-2">
           <Button disabled={pending} onClick={() => startCheckout(billing.plan ?? "monthly")}>
             Pagar fatura pendente
           </Button>
@@ -121,17 +121,17 @@ export function BillingCard({ billing, timezone, checkout, verifyUrl }: BillingC
         }
       />
       {checkout === "error" && (
-        <p className="mt-4 rounded-md border border-danger-border bg-danger-bg px-4 py-3 text-[14px] text-danger">
+        <p className="mt-3 rounded-md border border-danger-border bg-danger-bg px-3 py-2.5 text-[13px] text-danger">
           Não foi possível abrir o pagamento agora. Escolha um plano abaixo para tentar de novo.
         </p>
       )}
       {checkout === "success" && (
-        <p className="mt-4 rounded-md border border-success/20 bg-success-bg px-4 py-3 text-[14px] text-success">
+        <p className="mt-3 rounded-md border border-success/20 bg-success-bg px-3 py-2.5 text-[13px] text-success">
           Tudo certo! Estamos ativando seu acesso, atualize a página em alguns segundos.
         </p>
       )}
       {verifyUrl && (
-        <div className="mt-4 rounded-md border border-border bg-secondary px-4 py-3 text-[14px] text-strong">
+        <div className="mt-3 rounded-md border border-border bg-secondary px-3 py-2.5 text-[13px] text-strong">
           <p>Um problema no servidor nos impediu de verificar seu pagamento. Se você já pagou, verifique de novo antes de escolher outro plano.</p>
           <Button asChild variant="outline" size="sm" className="mt-3">
             {/* Not a Link: the route syncs the subscription, so it must not be prefetched. */}
@@ -139,7 +139,7 @@ export function BillingCard({ billing, timezone, checkout, verifyUrl }: BillingC
           </Button>
         </div>
       )}
-      <div className="mt-6 flex flex-wrap gap-3">
+      <div className="mt-3 flex flex-wrap gap-2">
         <Button disabled={pending} onClick={() => startCheckout("monthly")}>
           Mensal · {brl(MONTHLY_PRICE)}/mês
         </Button>

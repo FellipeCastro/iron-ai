@@ -65,7 +65,7 @@ export function EditDuration({ sessionId, minutes }: { sessionId: string; minute
           {error && <span role="alert" className="w-full rounded-md border border-danger/40 bg-danger/30 px-2.5 py-1 text-[13px] text-white">{error}</span>}
         </form>
       ) : (
-        <Button variant="inverse" onClick={open} className="px-5">
+        <Button variant="inverse" onClick={open}>
           Editar duração
         </Button>
       )}

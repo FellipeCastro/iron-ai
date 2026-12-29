@@ -22,9 +22,9 @@ export default async function RoutinePage() {
         icon={ListChecks}
         title="Seus treinos"
         actions={
-          <Button variant="outline" asChild className="bg-card px-4 sm:px-5">
+          <Button variant="outline" asChild className="bg-card">
             <Link href={HISTORY_URL}>
-              <CalendarIcon className="size-5" /> Histórico
+              <CalendarIcon /> Histórico
             </Link>
           </Button>
         }

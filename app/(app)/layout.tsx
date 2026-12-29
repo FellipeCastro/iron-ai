@@ -12,7 +12,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-dvh flex-1 flex-col bg-soft text-foreground">
       {/* Only from `lg` up: below it the bottom nav takes over, and profile and theme are in Configurações (AccountCard). */}
       <header className="sticky top-0 z-30 hidden border-b border-border bg-background/80 pt-[env(safe-area-inset-top)] backdrop-blur-md lg:block">
-        <div className="mx-auto flex h-20 max-w-[1280px] items-center justify-between gap-6 px-6">
+        <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-6 px-6">
           <Logo />
           <AppNav />
           <div className="flex items-center gap-3">
@@ -23,7 +23,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(var(--bottom-nav-height)+3rem)] sm:px-6 sm:pt-[calc(env(safe-area-inset-top)+3rem)] lg:pt-12 lg:pb-24">{children}</main>
+      <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(var(--bottom-nav-height)+1.5rem)] sm:px-6 sm:pt-[calc(env(safe-area-inset-top)+1.5rem)] lg:pt-8 lg:pb-16">{children}</main>
       <BottomNav />
     </div>
   );

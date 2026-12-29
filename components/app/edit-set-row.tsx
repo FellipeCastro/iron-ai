@@ -63,7 +63,7 @@ export function EditSetRow({ setId, position, weight, reps, isPr = false }: { se
         if (e.key === "Escape" && dirty && !pending) undo();
       }}
     >
-      <span className="inline-flex items-center gap-1 text-[14px] font-medium text-muted-foreground sm:w-[92px]">
+      <span className="inline-flex items-center gap-1 text-[13px] font-medium text-muted-foreground sm:w-[92px]">
         {position}ª<span className="max-sm:sr-only"> série</span>
         {isPr && <Trophy className="size-3.5 shrink-0 text-record-foreground" aria-label="recorde" />}
       </span>
