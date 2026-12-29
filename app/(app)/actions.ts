@@ -9,6 +9,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { runAsUser } from "@/db";
 import { currentAppUser } from "@/lib/data/load";
+import { isDatabaseUnavailable, SERVICE_UNAVAILABLE } from "@/lib/db-errors";
 import { MAX_DURATION_MIN } from "@/lib/engine/duration";
 import { DAY_LETTERS, MAX_PLANNED_SETS, planRenames, renameNow, RoutineError, saveRoutine } from "@/lib/services/routine";
 import { BillingDeletionError, deleteBilling, deleteUserData } from "@/lib/services/account";
@@ -46,10 +47,19 @@ async function subscriber() {
 /**
  * Server Actions are not traced automatically: this gives each one a named span, joined to the browser
  * trace through the request headers. Form data and responses are deliberately not recorded (no PII).
+ * A database outage, already reported to Sentry by the instrumentation, becomes an answer the page can show.
  */
-async function traced<T>(name: string, action: () => Promise<T>): Promise<T> {
-  return Sentry.withServerActionInstrumentation(name, { headers: await headers() }, action);
+async function traced<T>(name: string, action: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
+  try {
+    return await Sentry.withServerActionInstrumentation(name, { headers: await headers() }, action);
+  } catch (err) {
+    if (isDatabaseUnavailable(err)) return fail(SERVICE_UNAVAILABLE);
+    throw err;
+  }
 }
+
+/** Answer for an error the action already caught and reported: the outage notice, or what failed. */
+const failure = (err: unknown, text: string) => fail(isDatabaseUnavailable(err) ? SERVICE_UNAVAILABLE : text);
 
 const RoutineInput = z
   .array(
@@ -127,7 +137,7 @@ export async function saveRoutineAction(
       if (!(err instanceof RoutineError)) {
         // Not a rule: a database error carries the SQL and its parameters in the message, so it never reaches the user.
         Sentry.captureException(err, { tags: { action: "save_routine" } });
-        return fail("Não foi possível salvar os treinos. Tente de novo.");
+        return failure(err, "Não foi possível salvar os treinos. Tente de novo.");
       }
       Sentry.logger.warn("Routine save rejected", { user_id: user.id, error_type: err.name });
       return fail(err.message);
@@ -343,7 +353,7 @@ export async function startCheckoutAction(input: z.input<typeof CheckoutInput>):
         return fail(TOO_MANY_ATTEMPTS);
       }
       Sentry.captureException(err, { tags: { action: "start_checkout" } });
-      return fail("Não foi possível abrir o pagamento. Tente de novo.");
+      return failure(err, "Não foi possível abrir o pagamento. Tente de novo.");
     }
   });
 }
@@ -356,7 +366,7 @@ export async function openBillingPortalAction(): Promise<ActionResult<{ url: str
       return { ok: true, data: { url: await createPortalUrl(user) } };
     } catch (err) {
       Sentry.captureException(err, { tags: { action: "open_billing_portal" } });
-      return fail("Não foi possível abrir o gerenciamento da assinatura. Tente de novo.");
+      return failure(err, "Não foi possível abrir o gerenciamento da assinatura. Tente de novo.");
     }
   });
 }

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PlanPicker } from "@/components/app/plan-picker";
 import { Logo } from "@/components/brand/logo";
+import { markOutage } from "@/lib/db-errors";
 import { DASHBOARD_URL } from "@/lib/routes";
 import { userHasAccess } from "@/lib/services/access";
 import { ensureUserOrLeave, trialOffered } from "@/lib/data/load";
@@ -39,12 +40,12 @@ async function Plans({ searchParams }: { searchParams: Promise<{ plan?: string }
   const { userId, redirectToSignIn } = await auth();
   if (!userId) return redirectToSignIn();
   const user = await ensureUserOrLeave(userId);
-  if (await userHasAccess(user.id)) redirect(DASHBOARD_URL);
+  if (await markOutage(() => userHasAccess(user.id))) redirect(DASHBOARD_URL);
 
   // The pricing cards on the landing page preselect the plan the visitor clicked.
   const { plan } = await searchParams;
 
-  const trial = await trialOffered(user);
+  const trial = await markOutage(() => trialOffered(user));
 
   return (
     <>

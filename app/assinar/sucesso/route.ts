@@ -1,6 +1,8 @@
 import { auth } from "@clerk/nextjs/server";
 import * as Sentry from "@sentry/nextjs";
 import { type NextRequest, NextResponse } from "next/server";
+import { checkoutSessionId, unverifiedCheckoutUrl } from "@/lib/checkout-return";
+import { isDatabaseUnavailable } from "@/lib/db-errors";
 import { siteUrl } from "@/lib/env";
 import { DASHBOARD_URL, SETTINGS_URL } from "@/lib/routes";
 import { userHasAccess } from "@/lib/services/access";
@@ -14,9 +16,26 @@ export async function GET(req: NextRequest) {
   const { userId, redirectToSignIn } = await auth();
   if (!userId) return redirectToSignIn();
 
+  // Settings is not gated and tells the user the subscription is being activated.
+  const pending = `${SETTINGS_URL}?checkout=success`;
+  const sessionId = checkoutSessionId(req.nextUrl.searchParams.get("session_id"));
+  let destination = pending;
+  try {
+    destination = await destinationAfterPayment(sessionId, userId, pending);
+  } catch (err) {
+    if (!isDatabaseUnavailable(err)) throw err;
+    // The database is out, so nothing about this purchase was checked: Settings shows the outage notice and, once it is
+    // back, offers to open this route again (Stripe redelivers the webhook meanwhile).
+    if (sessionId) destination = unverifiedCheckoutUrl(sessionId);
+    Sentry.captureException(err, { tags: { route: "assinar_sucesso" } });
+  }
+  return NextResponse.redirect(`${siteUrl()}${destination}`);
+}
+
+/** Syncs the subscription that was just paid and says where to go. */
+async function destinationAfterPayment(sessionId: string | null, userId: string, pending: string) {
   const user = await ensureUserOrLeave(userId);
-  const sessionId = req.nextUrl.searchParams.get("session_id");
-  if (sessionId?.startsWith("cs_")) {
+  if (sessionId) {
     try {
       const session = await stripe().checkout.sessions.retrieve(sessionId);
       const customer = typeof session.customer === "string" ? session.customer : session.customer?.id;
@@ -24,11 +43,12 @@ export async function GET(req: NextRequest) {
       // Only the session's own customer may sync it.
       if (subscription && customer && customer === user.stripeCustomerId) await syncSubscription(subscription);
     } catch (err) {
+      // Not a pending activation: the caller offers to check again.
+      if (isDatabaseUnavailable(err)) throw err;
       Sentry.captureException(err, { tags: { route: "assinar_sucesso" } });
     }
   }
 
-  // Not active yet (webhook still pending): Settings is not gated and tells the user it is being activated.
-  const destination = (await userHasAccess(user.id)) ? DASHBOARD_URL : `${SETTINGS_URL}?checkout=success`;
-  return NextResponse.redirect(`${siteUrl()}${destination}`);
+  // No access yet: the webhook is still pending.
+  return (await userHasAccess(user.id)) ? DASHBOARD_URL : pending;
 }
