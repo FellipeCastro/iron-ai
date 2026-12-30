@@ -20,7 +20,7 @@ const toggleVariants = cva(
         segmented:
           "min-h-9 px-2 py-1 text-[13px] text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-white dark:data-[state=on]:bg-white/10 data-[state=on]:text-foreground data-[state=on]:shadow-[0_2px_8px_rgba(0,0,0,0.08)] sm:px-3.5",
         // A row of plain words: the chosen one is black and bold.
-        tab: "bg-transparent px-0 text-[14px] text-subtle hover:bg-transparent hover:text-foreground data-[state=on]:bg-transparent data-[state=on]:font-bold data-[state=on]:text-foreground",
+        tab: "bg-transparent px-0 text-[14px] text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-transparent data-[state=on]:font-bold data-[state=on]:text-foreground",
       },
       size: {
         xl: "h-10 min-w-10 px-4",

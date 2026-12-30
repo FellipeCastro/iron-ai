@@ -1,13 +1,14 @@
 "use client";
 
 import { toast } from "sonner";
-import { useTransition } from "react";
+import { useTransition, type MouseEvent } from "react";
 import { openBillingPortalAction } from "@/app/(app)/actions";
 import { ANNUAL_PRICE, MONTHLY_PRICE, TRIAL_DAYS } from "@/lib/pricing";
 import type { Billing } from "@/lib/data/types";
 import { formatDate } from "@/lib/format";
 import { CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Badge, Card, CardTitle } from "./ui";
 import { useCheckout } from "./use-checkout";
 import { useLeavePage } from "./use-leave-page";
@@ -55,6 +56,12 @@ export function BillingCard({ billing, timezone, checkout, verifyUrl }: BillingC
       if (result.ok) portal.leave(result.data.url);
       else toast.error(result.error);
     });
+  }
+
+  function onVerifyClick(e: MouseEvent) {
+    if (pending) e.preventDefault();
+    // With a modifier key the link opens elsewhere and this page stays.
+    else if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) verify.markLeaving();
   }
 
   if (billing.complimentary && !billing.status) {
@@ -137,9 +144,12 @@ export function BillingCard({ billing, timezone, checkout, verifyUrl }: BillingC
       {verifyUrl && (
         <div className="mt-4 rounded-xl border border-border bg-secondary px-3.5 py-2.5 text-[13px] text-strong">
           <p>Um problema no servidor nos impediu de verificar seu pagamento. Se você já pagou, verifique de novo antes de escolher outro plano.</p>
-          {/* Not a Link: the route syncs the subscription, so it must not be prefetched. */}
-          <Button variant="outline" size="sm" className="mt-4" disabled={pending} loading={verify.leaving} onClick={() => verify.leave(verifyUrl)}>
-            Verificar pagamento
+          {/* A plain anchor, not a Link: the route syncs the subscription, so it must not be prefetched. */}
+          <Button asChild variant="outline" size="sm" className="mt-4 aria-disabled:pointer-events-none aria-disabled:opacity-40 aria-disabled:aria-busy:opacity-70">
+            <a href={verifyUrl} aria-disabled={pending || undefined} aria-busy={verify.leaving || undefined} onClick={onVerifyClick}>
+              {verify.leaving && <Spinner />}
+              Verificar pagamento
+            </a>
           </Button>
         </div>
       )}

@@ -50,7 +50,9 @@ export function LineChart({
   const CHART = dark ? CHART_DARK : CHART_LIGHT;
   const ink = dark ? "#fff" : "var(--foreground)";
   const [ref, width] = useElementWidth<HTMLDivElement>();
-  const [active, setActive] = useState<number | null>(null);
+  const [picked, setActive] = useState<number | null>(null);
+  // The points can be replaced by a shorter list (another period) while one is picked.
+  const active = picked !== null && picked < points.length ? picked : null;
 
   const dual = !!secondary;
   const padRight = dual ? PAD_DUAL_RIGHT : PAD.right;
@@ -80,7 +82,7 @@ export function LineChart({
 
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === "ArrowRight") setActive((a) => Math.min(last, (a ?? -1) + 1));
-    if (e.key === "ArrowLeft") setActive((a) => Math.max(0, (a ?? last + 1) - 1));
+    if (e.key === "ArrowLeft") setActive((a) => Math.max(0, Math.min(a ?? last + 1, last + 1) - 1));
   }
 
   return (
