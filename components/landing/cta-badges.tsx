@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Button } from "@/components/ui/button";
 import { SIGN_IN_URL, SIGN_UP_URL } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -7,9 +7,9 @@ export { SIGN_IN_URL, SIGN_UP_URL } from "@/lib/routes";
 
 type BadgeSize = "sm" | "lg";
 
-// "sm" is the header size (h-10), between the Button sizes "sm" and "default".
+// "sm" is the header size (h-11), between the Button sizes "sm" and "default".
 const sizes: Record<BadgeSize, string> = {
-  sm: "h-10 px-5 text-[15px] font-semibold",
+  sm: "h-10 px-5 text-[14px] sm:h-11 sm:px-5 sm:text-[15px]",
   lg: "",
 };
 

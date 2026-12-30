@@ -1,16 +1,16 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import { APP_NAV, DASHBOARD_URL, EXERCISES_URL, ROUTINE_URL, SETTINGS_URL } from "@/lib/routes";
-import { HomeIcon, ListIcon, SlidersIcon, TrendIcon } from "./icons";
+import { BarsIcon, GearIcon, HomeIcon, ListIcon } from "./icons";
 
 const NAV_ICON = {
   [DASHBOARD_URL]: HomeIcon,
   [ROUTINE_URL]: ListIcon,
-  [EXERCISES_URL]: TrendIcon,
-  [SETTINGS_URL]: SlidersIcon,
+  [EXERCISES_URL]: BarsIcon,
+  [SETTINGS_URL]: GearIcon,
 } as const;
 
 const isActive = (pathname: string | null, match: readonly string[]) =>
@@ -26,8 +26,8 @@ function NavLinks({ pathname, className }: { pathname: string | null; className:
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={`rounded-md px-3.5 py-2 text-[14px] font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
-              active ? "text-brand" : "text-muted-foreground hover:text-foreground"
+            className={`rounded-full px-3 py-2 text-[15px] font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
+              active ? "font-semibold" : "text-subtle hover:text-foreground"
             }`}
           >
             {item.label}
@@ -62,13 +62,11 @@ function TabLinks({ pathname }: { pathname: string | null }) {
             <Link
               href={item.href}
               aria-current={active ? "page" : undefined}
-              className={`flex h-14 flex-col items-center justify-center gap-0.5 rounded-md text-[11px] font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset ${
-                active ? "text-brand" : "text-subtle active:text-foreground"
+              className={`flex h-14 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset ${
+                active ? "font-semibold text-foreground" : "text-faint active:text-foreground"
               }`}
             >
-              <span className={`flex h-6 w-11 items-center justify-center rounded-md transition-colors ${active ? "bg-brand/10" : ""}`}>
-                <Icon className="size-5" />
-              </span>
+              <Icon className="size-[22px]" strokeWidth={active ? 2.4 : 1.8} />
               {item.label}
             </Link>
           </li>
@@ -87,7 +85,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Navegação principal"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-background/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-150 lg:hidden"
     >
       <Suspense fallback={<TabLinks pathname={null} />}>
         <ActiveTabs />

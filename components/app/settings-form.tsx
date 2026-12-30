@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -61,6 +61,7 @@ export function SettingsForm({
   const [savedPrefs, setSavedPrefs] = useState(prefs);
   const [confirmText, setConfirmText] = useState("");
   const [pending, startTransition] = useTransition();
+  const [deleting, startDeleting] = useTransition();
   const router = useRouter();
 
   const dirty = JSON.stringify(prefs) !== JSON.stringify(savedPrefs);
@@ -81,28 +82,29 @@ export function SettingsForm({
   }
 
   function deleteAccount() {
-    startTransition(async () => {
+    startDeleting(async () => {
       const result = await deleteAccountAction();
       if (!result.ok) {
         toast.error(result.error);
         return;
       }
-      router.replace("/");
+      // React only keeps `deleting` on after an await inside a transition of its own.
+      startDeleting(() => router.replace("/"));
     });
   }
 
   return (
-    <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 sm:mt-5 sm:gap-4">
+    <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 sm:mt-6 sm:gap-4">
       <AccountCard className="lg:hidden" />
 
       {/* Preferences */}
       <Card>
         <CardTitle title="Dias e horário de treino" subtitle="Lembrete no Telegram" icon={Clock} />
 
-        <div className="mt-3 grid gap-4 border-t border-dashed pt-3">
+        <div className="mt-4 grid gap-4">
           {/* min-w-0: a fieldset is as wide as its content by default and overflows narrow phones. */}
           <fieldset className="min-w-0">
-            <legend className="text-[14px] font-semibold">Dias de treino</legend>
+            <legend className="text-[13px] font-semibold">Dias de treino</legend>
             <ToggleGroup
               type="multiple"
               variant="pill"
@@ -113,17 +115,17 @@ export function SettingsForm({
               onValueChange={(days) => setPrefs((p) => ({ ...p, trainingDays: days.map(Number).sort((a, b) => a - b) }))}
             >
               {WEEKDAYS.map((d) => (
-                <ToggleGroupItem key={d.iso} value={String(d.iso)} aria-label={d.long} className="w-full min-w-0 px-0 max-sm:text-[13px] sm:w-12">
-                  {d.short}
+                <ToggleGroupItem key={d.iso} value={String(d.iso)} aria-label={d.long} title={d.long} className="w-full min-w-0 px-0 sm:w-10">
+                  {d.long[0].toUpperCase()}
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
-            <p className="mt-1.5 text-[12px] text-subtle">{prefs.trainingDays.length === 0 ? "Escolha pelo menos um dia." : `${prefs.trainingDays.length} ${plural(prefs.trainingDays.length, "dia", "dias")} por semana`}</p>
+            <p className="mt-1.5 text-[12px] text-muted-foreground">{prefs.trainingDays.length === 0 ? "Escolha pelo menos um dia." : `${prefs.trainingDays.length} ${plural(prefs.trainingDays.length, "dia", "dias")} por semana`}</p>
           </fieldset>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
             <div className="grid gap-1.5">
-              <Label htmlFor="reminder-time" className="text-[14px] font-semibold">
+              <Label htmlFor="reminder-time" className="text-[13px] font-semibold">
                 Horário do treino
               </Label>
               <Input
@@ -134,7 +136,7 @@ export function SettingsForm({
               />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="timezone" className="text-[14px] font-semibold">
+              <Label htmlFor="timezone" className="text-[13px] font-semibold">
                 Fuso horário
               </Label>
               <Select value={prefs.timezone} onValueChange={(timezone) => setPrefs({ ...prefs, timezone })}>
@@ -153,8 +155,8 @@ export function SettingsForm({
           </div>
 
           <fieldset className="min-w-0">
-            <legend className="text-[14px] font-semibold">Incremento de carga</legend>
-            <p className="text-[12px] text-subtle">Ao chegar em 12 reps.</p>
+            <legend className="text-[13px] font-semibold">Incremento de carga</legend>
+            <p className="text-[12px] text-muted-foreground">Ao chegar em 12 reps.</p>
             <ToggleGroup
               type="single"
               variant="pill"
@@ -166,7 +168,7 @@ export function SettingsForm({
               onValueChange={(kg) => kg && setPrefs({ ...prefs, weightIncrementKg: Number(kg) })}
             >
               {INCREMENTS.map((kg) => (
-                <ToggleGroupItem key={kg} value={String(kg)} className="w-full px-0 max-sm:text-[13px] sm:w-auto sm:px-4">
+                <ToggleGroupItem key={kg} value={String(kg)} className="w-full px-0 sm:w-auto sm:px-4">
                   +{String(kg).replace(".", ",")} kg
                 </ToggleGroupItem>
               ))}
@@ -174,12 +176,12 @@ export function SettingsForm({
           </fieldset>
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-2 border-t border-dashed pt-3">
+        <div className="mt-4 flex flex-wrap gap-2">
           <Button disabled={!dirty || prefs.trainingDays.length === 0} loading={pending} onClick={savePrefs}>
             Salvar alterações
           </Button>
           {dirty && (
-            <Button variant="outline" onClick={() => setPrefs(savedPrefs)}>
+            <Button variant="outline" disabled={pending} onClick={() => setPrefs(savedPrefs)}>
               Descartar
             </Button>
           )}
@@ -196,18 +198,18 @@ export function SettingsForm({
 
       <Card>
         <CardTitle title="Privacidade e termos" subtitle="Dados e regras de uso" icon={ShieldCheck} />
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button variant="outline" asChild className="max-sm:px-3">
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" asChild>
             <Link href={PRIVACY_URL}>Política de privacidade</Link>
           </Button>
-          <Button variant="outline" asChild className="max-sm:px-3">
+          <Button variant="outline" size="sm" asChild>
             <Link href={TERMS_URL}>Termos de serviço</Link>
           </Button>
         </div>
       </Card>
 
       {/* Danger zone */}
-      <Card className="border-danger-border">
+      <Card className="border-danger-border dark:border-danger-border">
         <CardTitle
           title="Excluir conta"
           subtitle="Apaga tudo, sem volta"
@@ -216,7 +218,7 @@ export function SettingsForm({
         />
         <AlertDialog onOpenChange={(open) => !open && setConfirmText("")}>
           <AlertDialogTrigger asChild>
-            <Button variant="outline" className="mt-3 border-danger-border text-danger hover:text-danger">
+            <Button variant="outline" size="sm" className="mt-4 border-danger-border text-danger hover:text-danger">
               Excluir minha conta
             </Button>
           </AlertDialogTrigger>
@@ -229,15 +231,15 @@ export function SettingsForm({
               </AlertDialogDescription>
             </AlertDialogHeader>
             <div className="grid gap-1.5">
-              <Label htmlFor="confirm-delete" className="text-[14px] font-normal text-strong">
+              <Label htmlFor="confirm-delete" className="text-[13px] font-normal text-strong">
                 Digite <span className="font-semibold text-foreground">{CONFIRM_WORD}</span> para confirmar
               </Label>
               <Input id="confirm-delete" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} autoComplete="off" autoCorrect="off" autoCapitalize="characters" spellCheck={false} enterKeyHint="done" />
             </div>
             <AlertDialogFooter>
-              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
               {/* A plain button, not AlertDialogAction: the dialog must stay open while the deletion runs. */}
-              <Button variant="destructive" disabled={pending || confirmText.trim().toUpperCase() !== CONFIRM_WORD} onClick={deleteAccount}>
+              <Button variant="destructive" disabled={confirmText.trim().toUpperCase() !== CONFIRM_WORD} loading={deleting} onClick={deleteAccount}>
                 Excluir definitivamente
               </Button>
             </AlertDialogFooter>

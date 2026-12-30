@@ -37,7 +37,7 @@ export function ExerciseSearch({
       />
       {open && results.length > 0 && <SuggestionList label="Exercícios encontrados" {...listProps} />}
       {open && results.length === 0 && (
-        <p role="status" className="absolute inset-x-0 top-full z-30 mt-2 rounded-lg border bg-popover px-4 py-4 text-[14px] text-muted-foreground shadow-popover">
+        <p role="status" className="absolute inset-x-0 top-full z-30 mt-2 rounded-2xl border bg-popover px-4 py-3.5 text-[14px] text-muted-foreground shadow-popover">
           Nenhum exercício encontrado para “{query.trim()}”.
         </p>
       )}

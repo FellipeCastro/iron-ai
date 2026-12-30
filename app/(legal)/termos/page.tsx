@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Callout, LegalPage, List, Strong, type LegalSection } from "@/components/legal/legal-page";
 import { ANNUAL_PRICE, MONTHLY_PRICE, TRIAL_DAYS } from "@/lib/pricing";
 import { PRIVACY_URL, SETTINGS_URL } from "@/lib/routes";

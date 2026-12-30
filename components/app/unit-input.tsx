@@ -5,7 +5,6 @@ import { cn } from "@/lib/utils";
 export function UnitInput({
   unit,
   kind,
-  dark = false,
   className,
   wrapperClassName,
   ...props
@@ -13,8 +12,6 @@ export function UnitInput({
   unit: string;
   /** Phone keyboard: digits only, or digits with the decimal separator. */
   kind: "integer" | "decimal";
-  /** On a dark card. */
-  dark?: boolean;
   wrapperClassName?: string;
 }) {
   return (
@@ -26,15 +23,14 @@ export function UnitInput({
         autoComplete="off"
         onFocus={(e) => e.currentTarget.select()}
         className={cn(
-          "pr-11 pl-3 font-semibold tabular-nums",
-          dark && "border-white/15 bg-white/5 text-white focus-visible:border-white/40 focus-visible:ring-white/15",
+          "h-10 pr-11 pl-4 font-semibold max-[22.4rem]:pr-10 max-[22.4rem]:pl-3 tabular-nums",
           className,
         )}
         {...props}
       />
       <span
         aria-hidden
-        className={cn("pointer-events-none absolute inset-y-0 right-3 flex items-center text-[13px]", dark ? "text-white/60" : "text-muted-foreground")}
+        className={cn("pointer-events-none absolute inset-y-0 right-4 flex max-[22.4rem]:right-2.5 items-center text-[12px]", "text-muted-foreground")}
       >
         {unit}
       </span>

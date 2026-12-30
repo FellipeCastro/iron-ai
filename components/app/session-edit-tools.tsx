@@ -94,13 +94,13 @@ function SetForm({
         value={r}
         onChange={(e) => setR(e.target.value)}
         autoFocus
-        wrapperClassName="sm:w-28"
+        wrapperClassName="sm:min-w-26 sm:flex-1"
       />
-      <UnitInput kind="decimal" unit="kg" aria-label="Carga em kg" placeholder="0" value={w} onChange={(e) => setW(e.target.value)} wrapperClassName="sm:w-28" />
-      <Button type="submit" loading={pending} className="px-4">
+      <UnitInput kind="decimal" unit="kg" aria-label="Carga em kg" placeholder="0" value={w} onChange={(e) => setW(e.target.value)} wrapperClassName="sm:min-w-26 sm:flex-1" />
+      <Button type="submit" loading={pending} className="h-10 px-4">
         Adicionar
       </Button>
-      <Button type="button" variant="ghost" onClick={onCancel} disabled={pending} className="px-4 text-muted-foreground">
+      <Button type="button" variant="ghost" onClick={onCancel} disabled={pending} className="h-10 px-4 text-muted-foreground">
         Cancelar
       </Button>
       {error && (
@@ -118,7 +118,7 @@ export function AddSet({ sessionId, exercise, last }: { sessionId: string; exerc
   const attempt = useAttempt();
   if (!open) {
     return (
-      <Button variant="outline" onClick={() => setOpen(true)} className="max-sm:w-full">
+      <Button variant="outline" onClick={() => setOpen(true)} className="h-10 max-sm:w-full">
         <PlusIcon /> Adicionar série
       </Button>
     );
@@ -144,7 +144,7 @@ export function AddExercise({ sessionId, catalog }: { sessionId: string; catalog
 
   if (picked) {
     return (
-      <div className="rounded-lg border bg-card p-3 shadow-panel">
+      <div className="rounded-card border border-transparent bg-card p-3.5 shadow-panel sm:p-5 dark:border-border">
         <p className="mb-2 text-[14px] font-semibold">{picked.name}</p>
         <SetForm
           sessionId={sessionId}
@@ -167,6 +167,7 @@ export function AddExercise({ sessionId, catalog }: { sessionId: string; catalog
 export function DeleteExercise({ sessionId, exercise }: { sessionId: string; exercise: ExerciseRef }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
+  const [leaving, startLeaving] = useTransition();
 
   async function remove() {
     setPending(true);
@@ -176,7 +177,7 @@ export function DeleteExercise({ sessionId, exercise }: { sessionId: string; exe
         toast.error(result.error);
         return false;
       }
-      if (result.data.sessionEmpty) router.push(HISTORY_URL);
+      if (result.data.sessionEmpty) startLeaving(() => router.push(HISTORY_URL));
     } catch {
       toast.error(REQUEST_FAILED);
       return false;
@@ -191,6 +192,7 @@ export function DeleteExercise({ sessionId, exercise }: { sessionId: string; exe
         <Button
           variant="ghost"
           size="icon"
+          loading={leaving}
           aria-label={`Excluir ${exercise.name}`}
           title="Excluir exercício"
           className="-mr-2 text-danger hover:bg-danger-bg hover:text-danger"
@@ -210,6 +212,7 @@ export function DeleteExercise({ sessionId, exercise }: { sessionId: string; exe
 export function DeleteSession({ sessionId }: { sessionId: string }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
+  const [leaving, startLeaving] = useTransition();
 
   async function remove() {
     setPending(true);
@@ -219,7 +222,7 @@ export function DeleteSession({ sessionId }: { sessionId: string }) {
         toast.error(result.error);
         return false;
       }
-      router.push(HISTORY_URL);
+      startLeaving(() => router.push(HISTORY_URL));
     } catch {
       toast.error(REQUEST_FAILED);
       return false;
@@ -231,7 +234,7 @@ export function DeleteSession({ sessionId }: { sessionId: string }) {
   return (
     <ConfirmDialog
       trigger={
-        <Button variant="ghost" className="text-danger hover:bg-danger-bg hover:text-danger">
+        <Button variant="ghost" loading={leaving} className="text-danger hover:bg-danger-bg hover:text-danger">
           <TrashIcon /> Excluir treino
         </Button>
       }

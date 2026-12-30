@@ -32,6 +32,10 @@
   --destructive-foreground: #ffffff;
   --border: #e5e7eb;
   --input: #e5e7eb;
+  /* Fill of text fields and selects on a white card: a borderless pale pill. Dialogs are gray, so they swap it for the
+     stronger one (components/ui/dialog.tsx, alert-dialog.tsx). */
+  --field: #f3f3f8;
+  --field-strong: #d1d5db;
   --ring: #111111;
 
   /* Iron AI palette: neutrals + black primary + surface-dark + the brand rose (highlights, chart data).
@@ -70,10 +74,26 @@
   --clerk-hover: var(--accent);
   --clerk-surface: var(--card);
 
+  /* Page background (`bg-page`) of the public pages: white to cream, mint and light blue (design/landing-page-example.png). */
+  --page-gradient: linear-gradient(180deg, #ffffff 0%, #fffff1 45%, #f7fbf8 80%, #f0f8fe 100%);
+
+  /* Background of the logged-in app (`bg-app`): a pale gray that fades out, so the white cards stand out. */
+  --app-top: #ebebef;
+  --app-gradient: linear-gradient(180deg, var(--app-top) 0, #f4f4f7 22rem, #f8f8fa 100%);
+
+  /* Corner of cards, panels and dialogs: tighter on phones. */
+  --card-radius: 20px;
+
   /* Height of the mobile bottom nav (app-nav.tsx, hidden from lg up), including the iPhone home indicator. */
   --bottom-nav-height: calc(3.5rem + env(safe-area-inset-bottom));
   /* Toast bottom offset: clears that nav. */
   --toaster-offset-bottom: calc(var(--bottom-nav-height) + 32px);
+}
+
+@media (min-width: 40rem) {
+  :root {
+    --card-radius: 24px;
+  }
 }
 
 @media (min-width: 64rem) {
@@ -104,6 +124,8 @@
   --accent-foreground: #f4f3f6;
   --border: #2f2a38;
   --input: #3b3546;
+  --field: #26222e;
+  --field-strong: #3b3546;
   --ring: #f4f3f6;
 
   --surface-dark: #2b2536;
@@ -124,24 +146,33 @@
   --record-bg: #2f2310;
   --activity-text: #60a5fa;
 
+  --page-gradient: linear-gradient(180deg, #100e13 0%, #131017 45%, #11131a 80%, #0f151d 100%);
+
+  --app-top: #17141c;
+  --app-gradient: linear-gradient(180deg, var(--app-top) 0, #100e13 22rem, #100e13 100%);
+
   --chart-2: #d5d3da;
   --chart-muted: #63253a;
 }
 
 @theme inline {
-  --font-sans: var(--font-funnel);
+  --font-sans: var(--font-brand);
 
-  /* Radius scale (Tailwind defaults, no shadcn --radius remap): rounded-md (6px) for controls (buttons, inputs,
-     selects, toggles, badges, tabs), rounded-lg (8px) for surfaces (cards, panels, dialogs, popovers, icon tiles).
-     rounded-full only for dots, progress bars, avatars, radios and switches. rounded-card is the same 8px. */
-  --radius-card: 8px;
+  /* Radius scale (Tailwind defaults, no shadcn --radius remap), the same on public pages and in the app, from
+     design/landing-page-example.png: rounded-card (20px on phones, 24px from `sm`) for cards, panels and dialogs; rounded-2xl for rows and
+     blocks inside a card and for popovers; rounded-xl for icon tiles, notices and chart tooltips; rounded-full
+     for controls (buttons, inputs, selects, toggles) and for badges, chips, dots, bars, avatars and radios. */
+  --radius-card: var(--card-radius);
+
+  --background-image-page: var(--page-gradient);
+  --background-image-app: var(--app-gradient);
 
   --shadow-card: 0 8px 30px rgba(0, 0, 0, 0.04);
 
-  /* App panels (dashboard, treinos, histórico, configurações): rounded-lg cards with a visible border and a medium
-     shadow, lifted on hover when clickable. The landing keeps shadow-card. */
-  --shadow-panel: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
-  --shadow-panel-hover: 0 12px 24px -8px rgba(0, 0, 0, 0.14), 0 4px 8px -4px rgba(0, 0, 0, 0.06);
+  /* App panels (dashboard, treinos, histórico, configurações): the landing's borderless cards with a soft, wide
+     shadow, lifted on hover when clickable. */
+  --shadow-panel: 0 4px 16px rgba(0, 0, 0, 0.04);
+  --shadow-panel-hover: 0 10px 28px rgba(0, 0, 0, 0.08);
   --shadow-popover: 0 10px 30px rgba(0, 0, 0, 0.1);
 
   --color-background: var(--background);
@@ -162,6 +193,8 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-field: var(--field);
+  --color-app-top: var(--app-top);
   --color-ring: var(--ring);
 
   --color-brand: var(--brand);
@@ -191,6 +224,25 @@ html {
   scroll-behavior: smooth;
   /* Touch feedback comes from the active states, not from the gray flash of mobile browsers. */
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Bar at the top of the screen while a page is on its way (components/ui/link.tsx). It waits a moment, so fast pages never flash it. */
+@theme {
+  --animate-nav-progress-in: nav-progress-in 150ms ease-out 120ms backwards;
+  --animate-nav-progress: nav-progress 1.1s ease-in-out infinite;
+  @keyframes nav-progress-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes nav-progress {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(250%);
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -242,7 +294,7 @@ html {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-funnel), system-ui, sans-serif;
+  font-family: var(--font-brand), system-ui, sans-serif;
   /* `viewport-fit=cover` (app/layout.tsx) draws under the notch in landscape: keep the content out of it. */
   padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }

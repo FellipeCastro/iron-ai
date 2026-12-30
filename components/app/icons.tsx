@@ -11,11 +11,11 @@ function Stroke({ d, ...props }: IconProps & { d: string }) {
 }
 
 export const GripIcon = (props: IconProps) => <Stroke d="M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01" strokeWidth={3.2} {...props} />;
-export const HomeIcon = (props: IconProps) => <Stroke d="M4 11 12 4l8 7M6 9.5V20h12V9.5M10 20v-6h4v6" {...props} />;
+export const HomeIcon = (props: IconProps) => <Stroke d="M3.5 10.2c0-.7.3-1.3.9-1.7l6.4-4.8a2 2 0 0 1 2.4 0l6.4 4.8c.6.4.9 1 .9 1.7v8.3a2 2 0 0 1-2 2h-2a1.5 1.5 0 0 1-1.5-1.5v-2.4a3 3 0 0 0-6 0V19A1.5 1.5 0 0 1 7.5 20.5h-2a2 2 0 0 1-2-2Z" {...props} />;
 export const ListIcon = (props: IconProps) => <Stroke d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" {...props} />;
 export const CalendarIcon = (props: IconProps) => <Stroke d="M5 6h14v14H5zM5 10h14M9 3v4M15 3v4" {...props} />;
-export const TrendIcon = (props: IconProps) => <Stroke d="m4 17 5-5 4 4 7-8M15 8h5v5" {...props} />;
-export const SlidersIcon = (props: IconProps) => <Stroke d="M5 6h8M17 6h2M5 12h2M11 12h8M5 18h10M19 18h0M13 4v4M9 10v4M17 16v4" {...props} />;
+export const BarsIcon = (props: IconProps) => <Stroke d="M8.8 20.5V4h6.4v16.5M8.8 10H2.5v10.5h19V12h-6.3" {...props} />;
+export const GearIcon = (props: IconProps) => <Stroke d="M9.7 3Q9.8 1.5 12 1.5Q14.2 1.5 14.3 3Q14.4 4.5 15.9 5.3Q17.3 6.1 18.6 5.5Q20 4.8 21.1 6.8Q22.2 8.7 21 9.5Q19.7 10.4 19.7 12Q19.7 13.6 21 14.5Q22.2 15.3 21.1 17.2Q20 19.2 18.6 18.5Q17.3 17.9 15.9 18.7Q14.4 19.5 14.3 21Q14.2 22.5 12 22.5Q9.8 22.5 9.7 21Q9.6 19.5 8.1 18.7Q6.7 17.9 5.4 18.5Q4 19.2 2.9 17.2Q1.8 15.3 3 14.5Q4.3 13.6 4.3 12Q4.3 10.4 3 9.5Q1.8 8.7 2.9 6.8Q4 4.8 5.4 5.5Q6.7 6.1 8.1 5.3Q9.6 4.5 9.7 3ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" {...props} />;
 export const PlusIcon = (props: IconProps) => <Stroke d="M12 5v14M5 12h14" {...props} />;
 export const MinusIcon = (props: IconProps) => <Stroke d="M5 12h14" {...props} />;
 export const ChevronUpIcon = (props: IconProps) => <Stroke d="m6 15 6-6 6 6" {...props} />;

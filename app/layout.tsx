@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Funnel_Display } from "next/font/google";
+import { Bricolage_Grotesque } from "next/font/google";
 import Script from "next/script";
 import { Suspense } from "react";
 import { ClerkProvider } from "@clerk/nextjs";
@@ -13,9 +13,9 @@ import { Toaster } from "@/components/ui/sonner";
 import { HEAD_THEME_SCRIPT, THEME_COLOR } from "@/lib/theme";
 import "./globals.css";
 
-// Same typeface as the Avvance reference design.
-const funnel = Funnel_Display({
-  variable: "--font-funnel",
+// Same typeface as design/landing-page-example.png.
+const brandFont = Bricolage_Grotesque({
+  variable: "--font-brand",
   subsets: ["latin"],
 });
 
@@ -61,6 +61,9 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } },
 };
 
+// ptBR has no text for this placeholder and Clerk falls back to English.
+const localization = { ...ptBR, formFieldInputPlaceholder__signUpPassword: "Crie uma senha" };
+
 export const viewport: Viewport = {
   // Without "cover", iOS reports every env(safe-area-inset-*) as 0.
   viewportFit: "cover",
@@ -78,7 +81,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   const gaId = process.env.GOOGLE_ANALYTICS_ID;
   return (
     // HEAD_THEME_SCRIPT adds the `dark` class (app pages only) before React hydrates, hence suppressHydrationWarning.
-    <html lang="pt-BR" className={`${funnel.variable} ${funnel.className} h-full antialiased`} suppressHydrationWarning>
+    <html lang="pt-BR" className={`${brandFont.variable} ${brandFont.className} h-full antialiased`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: HEAD_THEME_SCRIPT }} />
       </head>
@@ -97,7 +100,7 @@ gtag('config', '${gaId}');`}
           </>
         )}
         <ClerkProvider
-          localization={ptBR}
+          localization={localization}
           appearance={clerkAppearance}
           signInUrl={SIGN_IN_URL}
           signUpUrl={SIGN_UP_URL}

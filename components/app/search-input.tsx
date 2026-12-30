@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { SearchIcon } from "./icons";
 
-/** Search field with the magnifier and a clear button, the same on iOS, Android and desktop. */
+/** Search field, white because it sits on the page and not in a card, with the magnifier and a clear button, the same on iOS, Android and desktop. */
 export function SearchInput({
   value,
   onValueChange,
@@ -21,7 +21,7 @@ export function SearchInput({
   const ref = useRef<HTMLInputElement>(null);
   return (
     <div className="relative">
-      <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-subtle" />
+      <SearchIcon className="pointer-events-none absolute top-1/2 left-4.5 size-4.5 -translate-y-1/2 text-muted-foreground" />
       <Input
         ref={ref}
         type="text"
@@ -34,7 +34,7 @@ export function SearchInput({
         spellCheck={false}
         value={value}
         onChange={(e) => onValueChange(e.target.value)}
-        className={cn("pl-9", value !== "" && "pr-11", className)}
+        className={cn("bg-card pl-11 shadow-panel dark:border-border", value !== "" && "pr-13", className)}
         {...props}
       />
       {value !== "" && (
@@ -47,7 +47,7 @@ export function SearchInput({
             onValueChange("");
             ref.current?.focus();
           }}
-          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-md text-subtle outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="absolute inset-y-0 right-0 flex w-13 items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <X className="size-4" aria-hidden />
         </button>

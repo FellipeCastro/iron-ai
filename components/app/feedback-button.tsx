@@ -19,7 +19,7 @@ export function FeedbackButton() {
   }, []);
 
   return (
-    <Button ref={ref} variant="outline" disabled={!ready}>
+    <Button ref={ref} variant="outline" size="sm" disabled={!ready}>
       {/* The narrowest phones show only the verb: the button shares its line with the card title. */}
       <span>
         Enviar<span className="max-[359px]:sr-only"> feedback</span>

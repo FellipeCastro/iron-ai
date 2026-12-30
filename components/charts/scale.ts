@@ -17,6 +17,7 @@ export const CHART = {
 /** Same chart on a dark card (`bg-surface-dark`): the second series and labels turn white. */
 export const CHART_DARK: typeof CHART = {
   ...CHART,
+  seriesMuted: "color-mix(in srgb, var(--brand) 45%, var(--surface-dark))",
   series2: "rgba(255,255,255,0.85)",
   grid: "rgba(255,255,255,0.08)",
   axis: "rgba(255,255,255,0.5)",
@@ -35,6 +36,9 @@ export function niceTicks(min: number, max: number, count = 4) {
   return ticks;
 }
 
+/** Chart height: shorter on a phone-wide one, so it keeps its proportion and leaves room for the rest of the page. */
+export const heightFor = (width: number) => (width < 480 ? 180 : 220);
+
 export function useElementWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const [width, setWidth] = useState(0);
@@ -52,4 +56,4 @@ const compact = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFra
 const full = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
 
 export const formatAxis = (n: number) => (Math.abs(n) >= 1000 ? compact.format(n) : full.format(n));
-export const formatValue = (n: number, unit?: string) => `${full.format(n)}${unit ? ` ${unit}` : ""}`;
+export const formatValue = (n: number, unit?: string) => `${full.format(n)}${unit === "%" ? "%" : unit ? ` ${unit}` : ""}`;

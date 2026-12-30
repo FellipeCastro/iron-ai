@@ -15,25 +15,26 @@ export const clerkAppearance: Appearance = {
     colorForeground: "var(--foreground)",
     colorMutedForeground: "var(--muted-foreground)",
     colorBackground: "var(--clerk-surface)",
-    colorInput: "var(--background)",
+    colorInput: "var(--field)",
     colorInputForeground: "var(--foreground)",
     colorBorder: "var(--clerk-line)",
     colorNeutral: "var(--chart-2)",
     colorDanger: "var(--brand)",
-    fontFamily: "var(--font-funnel), system-ui, sans-serif",
-    borderRadius: "6px",
+    fontFamily: "var(--font-brand), system-ui, sans-serif",
+    borderRadius: "12px",
   },
   options: {
     socialButtonsVariant: "blockButton",
   },
   // Shared by every component (sign-in/up, user button popover, account modal).
   elements: {
-    socialButtonsBlockButton: "h-11 rounded-md border-clerk-line text-[15px] font-medium hover:bg-clerk-hover",
+    socialButtonsBlockButton: "h-12 rounded-full border border-solid border-clerk-line text-[15px] font-semibold text-foreground shadow-none hover:bg-clerk-hover",
+    socialButtonsBlockButtonText: "text-[15px]",
     dividerLine: "bg-divider",
-    formFieldLabel: "text-[14px] font-medium text-foreground",
-    formFieldInput: "h-11 rounded-md border-clerk-line px-4 text-[16px] sm:text-[15px] focus:border-foreground",
+    formFieldLabel: "text-[13px] font-medium text-foreground",
+    formFieldInput: "h-12 max-h-none rounded-full border border-solid border-transparent bg-field px-5 text-[16px] shadow-none placeholder:text-[14px] placeholder:text-muted-foreground focus:border-foreground",
     formButtonPrimary:
-      "h-11 rounded-md bg-primary text-[15px] text-primary-foreground font-semibold normal-case shadow-none transition-opacity hover:bg-primary hover:opacity-85",
+      "h-12 rounded-full bg-primary text-[15px] text-primary-foreground font-bold normal-case shadow-none transition-opacity before:hidden after:hidden hover:bg-primary hover:opacity-85",
     footerActionLink: "font-semibold text-foreground underline-offset-4 hover:text-foreground hover:underline",
     userButtonAvatarBox: "size-9",
   },
@@ -45,11 +46,11 @@ export const clerkAppearance: Appearance = {
 
 function authCard() {
   return {
-    rootBox: "w-full max-w-[560px]",
-    cardBox: "w-full max-w-[560px] rounded-lg border border-divider shadow-[0_8px_30px_rgba(0,0,0,0.06)]",
-    card: "px-10 py-11 shadow-none",
-    headerTitle: "text-[26px] font-semibold tracking-[-0.01em] text-foreground",
-    headerSubtitle: "text-[15px] text-muted-foreground",
+    rootBox: "w-full max-w-[520px]",
+    cardBox: "w-full max-w-[520px] rounded-card border border-divider shadow-card",
+    card: "px-5 py-7 shadow-none sm:px-10 sm:py-11",
+    headerTitle: "text-[24px] leading-8 font-bold text-foreground sm:text-[28px] sm:leading-9",
+    headerSubtitle: "text-[14px] text-muted-foreground",
     footer: "bg-[#fafaf7] dark:bg-muted",
   };
 }

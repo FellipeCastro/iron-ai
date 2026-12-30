@@ -32,7 +32,7 @@ export class LockLostError extends Error {
 }
 
 /** Duas execuções criando o schema ao mesmo tempo: o `if not exists` do Postgres ainda pode dar erro de duplicidade. */
-const isCreateRace = (err: unknown) => ["23505", "42P06", "42P07"].includes(String((err as { code?: unknown })?.code));
+const isCreateRace = (err: unknown) => ["23505", "42P06", "42P07", "42710"].includes(String((err as { code?: unknown })?.code));
 
 async function ensureTable(sql: Sql, schema: string) {
   for (let attempt = 0; ; attempt++) {
