@@ -24,3 +24,5 @@ export { applyCorrection, correctSet, deleteSet, type SetSelector } from "./corr
 export { exerciseSets, rewriteExerciseSets, type ExerciseSet } from "./rewrite";
 
 export { addSetToSession, deleteExerciseFromSession, deleteSessionById, deleteSetById, editSetById, rebuildTargets, SetAlreadyAddedError } from "./site-edits";
+
+export { saveSessionEdit } from "./session-save";

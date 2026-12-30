@@ -4,11 +4,11 @@ import Link from "@/components/ui/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import { APP_NAV, DASHBOARD_URL, EXERCISES_URL, ROUTINE_URL, SETTINGS_URL } from "@/lib/routes";
-import { BarsIcon, GearIcon, HomeIcon, ListIcon } from "./icons";
+import { BarsIcon, DumbbellIcon, GearIcon, HomeIcon } from "./icons";
 
 const NAV_ICON = {
   [DASHBOARD_URL]: HomeIcon,
-  [ROUTINE_URL]: ListIcon,
+  [ROUTINE_URL]: DumbbellIcon,
   [EXERCISES_URL]: BarsIcon,
   [SETTINGS_URL]: GearIcon,
 } as const;

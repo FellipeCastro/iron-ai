@@ -23,10 +23,12 @@ import {
 import { DAY_LETTERS, MAX_PLANNED_SETS } from "@/lib/routine-rules";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AddSetButton } from "./add-set-button";
 import { ExerciseSearch } from "./exercise-search";
 import { ListPlus } from "lucide-react";
-import { GripIcon, MinusIcon, PlusIcon, TrashIcon } from "./icons";
+import { GripIcon, PlusIcon, TrashIcon } from "./icons";
 import { NameField } from "./name-field";
+import { SaveBar } from "./save-bar";
 import { SortableRow } from "./sortable-row";
 import { EmptyState } from "./ui";
 import { cn } from "@/lib/utils";
@@ -51,7 +53,7 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
     setDays((all) => all.map((d) => (d.letter === day.letter ? fn(d) : d)));
   }
 
-  // A small distance threshold keeps clicks on the name input and the +/- buttons from starting a drag.
+  // A small distance threshold keeps clicks on the name input and the buttons from starting a drag.
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, {
@@ -88,10 +90,10 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
     }));
   }
 
-  function setSets(index: number, sets: number) {
+  function addSet(index: number) {
     updateDay((d) => ({
       ...d,
-      exercises: d.exercises.map((e, i) => (i === index ? resizeSets(e, sets) : e)),
+      exercises: d.exercises.map((e, i) => (i === index ? resizeSets(e, e.plannedSets + 1) : e)),
     }));
   }
 
@@ -237,35 +239,6 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
                             </div>
                           </div>
 
-                          {/* Round 28px buttons inside 40px targets. */}
-                          <div role="group" className="ml-2 flex items-center" aria-label={`Séries de ${e.name}`}>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => setSets(i, e.plannedSets - 1)}
-                              disabled={e.plannedSets <= 1}
-                              aria-label="Menos uma série"
-                              title="Menos uma série"
-                              className="group/step w-9 hover:bg-transparent disabled:opacity-30"
-                            >
-                              <span className="flex size-7 items-center justify-center rounded-full border border-foreground transition-colors group-hover/step:bg-accent">
-                                <MinusIcon className="size-3.5" />
-                              </span>
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => setSets(i, e.plannedSets + 1)}
-                              disabled={e.plannedSets >= MAX_PLANNED_SETS}
-                              aria-label="Mais uma série"
-                              title="Mais uma série"
-                              className="group/step w-9 hover:bg-transparent disabled:opacity-30"
-                            >
-                              <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity group-hover/step:opacity-85">
-                                <PlusIcon className="size-3.5" />
-                              </span>
-                            </Button>
-                          </div>
                           <Button
                             variant="ghost"
                             size="icon"
@@ -308,6 +281,7 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
                             );
                           })}
                         </ul>
+                        <AddSetButton exerciseName={e.name} disabled={e.plannedSets >= MAX_PLANNED_SETS} onClick={() => addSet(i)} />
                       </>
                     )}
                   </SortableRow>
@@ -327,21 +301,14 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
       </Tabs>
       </fieldset>
 
-      {/* Save bar */}
       {dirty && (
-        <div className="sticky bottom-[calc(var(--bottom-nav-height)+0.75rem)] z-20 mt-4 flex flex-col gap-2 rounded-card border border-white/10 bg-surface-dark p-3 text-white sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:pl-6 lg:bottom-6 shadow-[0_10px_30px_rgba(0,0,0,0.25)]">
-          <span role="status" className="text-[13px] font-medium max-sm:text-center">
-            Você tem alterações não salvas
-          </span>
-          <div className="grid grid-cols-2 gap-2 sm:flex">
-            <Button variant="ghost" onClick={() => setDays(startingDays(saved))} disabled={saving} className="text-white hover:bg-white/10 hover:text-white">
-              Descartar
-            </Button>
-            <Button variant="inverse" onClick={save} loading={saving}>
-              Salvar treinos
-            </Button>
-          </div>
-        </div>
+        <SaveBar
+          message="Você tem alterações não salvas"
+          saveLabel="Salvar treinos"
+          saving={saving}
+          onDiscard={() => setDays(startingDays(saved))}
+          onSave={save}
+        />
       )}
     </>
   );

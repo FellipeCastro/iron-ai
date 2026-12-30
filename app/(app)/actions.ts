@@ -11,6 +11,7 @@ import { runAsUser } from "@/db";
 import { currentAppUser } from "@/lib/data/load";
 import { isDatabaseUnavailable, SERVICE_UNAVAILABLE } from "@/lib/db-errors";
 import { MAX_DURATION_MIN } from "@/lib/engine/duration";
+import { MAX_SET_REPS, MAX_SET_WEIGHT_KG } from "@/lib/engine/session-edit";
 import { DAY_LETTERS, MAX_PLANNED_SETS, planRenames, renameNow, RoutineError, saveRoutine } from "@/lib/services/routine";
 import { BillingDeletionError, deleteBilling, deleteUserData } from "@/lib/services/account";
 import { createCheckoutUrl, createPortalUrl, usableCheckoutUrl } from "@/lib/services/billing";
@@ -21,7 +22,7 @@ import { userHasAccess } from "@/lib/services/access";
 import { createLinkToken, unlinkTelegram, updateSettings } from "@/lib/services/users";
 import { enqueue } from "@/lib/trace";
 import type { rebuildTargetsTask } from "@/trigger/rebuild-targets";
-import { addSetToSession, deleteExerciseFromSession, deleteSessionById, deleteSetById, editSetById, rebuildTargets, SetAlreadyAddedError, setSessionDuration } from "@/lib/services/workout";
+import { addSetToSession, deleteExerciseFromSession, deleteSessionById, deleteSetById, editSetById, rebuildTargets, saveSessionEdit, SetAlreadyAddedError, setSessionDuration } from "@/lib/services/workout";
 
 // Server Actions for the (app) pages. Each one resolves the signed-in user itself (they are reachable
 // by direct POST) and validates its input with Zod. Changes that alter what the bot does (routine, reminders,
@@ -240,6 +241,45 @@ export async function addSetAction(input: z.input<typeof SetAddInput>): Promise<
       return { ok: false, error: "A tentativa anterior já tinha salvado uma série. Confira o treino antes de adicionar outra.", code: "set_already_added" };
     }
     Sentry.logger.info("Set added", { user_id: user.id, source: "web" });
+    refresh();
+    return { ok: true, data: undefined };
+  });
+}
+
+// The weight as the column stores it, so a repeated save is recognized.
+const SetLoad = {
+  weight: z.number().min(0).max(MAX_SET_WEIGHT_KG).transform((kg) => Math.round(kg * 100) / 100),
+  reps: z.number().int().min(1).max(MAX_SET_REPS),
+};
+const unique = (ids: string[]) => new Set(ids).size === ids.length;
+
+const SessionEditInput = z
+  .object({
+    sessionId: z.uuid(),
+    // Every set the page showed: the save is refused if the workout has others by now.
+    // Ids in lower case, as Postgres returns them: they are matched in memory.
+    baseSetIds: z.array(z.uuid().toLowerCase()).max(500),
+    kept: z.array(z.object({ id: z.uuid().toLowerCase(), ...SetLoad })).max(500),
+    // `requestId`: one per new set, resent on every retry.
+    added: z.array(z.object({ requestId: z.uuid().toLowerCase(), exerciseId: z.uuid().toLowerCase(), ...SetLoad })).max(100),
+  })
+  .refine((e) => unique(e.baseSetIds) && unique(e.kept.map((k) => k.id)) && unique(e.added.map((a) => a.requestId)))
+  .refine((e) => e.kept.every((k) => e.baseSetIds.includes(k.id)))
+  // Emptying a workout is deleting it, which has its own action and confirmation.
+  .refine((e) => e.kept.length + e.added.length > 0);
+
+/** Saves all the changes made to a finished workout on its page at once. */
+export async function saveSessionAction(input: z.input<typeof SessionEditInput>): Promise<ActionResult> {
+  return traced("saveSessionAction", async () => {
+    const user = await subscriber();
+    if (!user) return fail(SUBSCRIPTION_REQUIRED);
+    const parsed = SessionEditInput.safeParse(input);
+    if (!parsed.success) return fail("Treino inválido. Confira as séries: carga até 1000 kg e de 1 a 100 repetições.");
+    const { sessionId, ...edit } = parsed.data;
+    const result = await runAsUser(user.id, () => saveSessionEdit(user, sessionId, edit));
+    if (result === "not_found") return fail("Treino ou exercício não encontrado.");
+    if (result === "conflict") return fail("Este treino mudou desde que você abriu a página. Recarregue para ver a versão atual.");
+    Sentry.logger.info("Session edited", { user_id: user.id, set_count: edit.kept.length + edit.added.length, added_count: edit.added.length, source: "web" });
     refresh();
     return { ok: true, data: undefined };
   });

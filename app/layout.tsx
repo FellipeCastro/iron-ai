@@ -22,7 +22,7 @@ const brandFont = Bricolage_Grotesque({
 // Primary query: "registrar treino no Telegram". Keep it at the front of the title and description.
 const title = "Registre seu treino no Telegram e evolua a carga | Iron AI";
 const description =
-  "Registre seu treino no Telegram mandando mensagem: o Iron AI salva as séries, calcula a meta da próxima (6 a 12 reps) e mostra sua evolução em gráficos.";
+  "Registre seu treino no Telegram mandando mensagem: o Iron AI salva as séries, calcula a meta do próximo treino e mostra sua evolução em gráficos.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),

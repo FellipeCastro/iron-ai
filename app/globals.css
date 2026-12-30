@@ -277,7 +277,7 @@ html {
     cursor: not-allowed;
   }
 
-  /* No double-tap zoom on controls tapped in sequence (the +/- of the sets). */
+  /* No double-tap zoom on controls tapped in sequence ("Adicionar série"). */
   a[href],
   button,
   label,

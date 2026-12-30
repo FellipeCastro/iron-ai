@@ -3,21 +3,16 @@ import Link from "@/components/ui/link";
 import { auth } from "@clerk/nextjs/server";
 import { CalendarPlus, Flame, Layers, Timer, Trophy } from "lucide-react";
 import { PencilIcon } from "@/components/app/icons";
+import { LoggedExercises } from "@/components/app/logged-exercises";
 import { Badge, Card, CardTitle, DayBadge, EmptyState, PageHeader, StatTile, panelClass } from "@/components/app/ui";
 import { Button } from "@/components/ui/button";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { getHistory, type CloseReason, type WorkoutSession } from "@/lib/data";
-import { WEEKDAYS, formatDate, formatDuration, formatKcal, formatKg, formatNumber, formatTime, plural } from "@/lib/format";
-import { ROUTINE_URL, exerciseUrl, sessionUrl } from "@/lib/routes";
+import { getHistory, type WorkoutSession } from "@/lib/data";
+import { WEEKDAYS, formatDate, formatDuration, formatKcal, formatNumber, formatTime, plural } from "@/lib/format";
+import { ROUTINE_URL, sessionUrl } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Histórico" };
-
-const closeLabel: Record<CloseReason, string> = {
-  user: "Encerrado por você",
-  complete: "Todos os exercícios concluídos",
-  inactive: "Encerrado após 90 min sem registros",
-};
 
 export default async function HistoryPage() {
   await auth.protect();
@@ -138,32 +133,10 @@ function SessionCard({ session: s, timeZone }: { session: WorkoutSession; timeZo
       </AccordionTrigger>
 
       <AccordionContent className="px-3.5 pt-1 pb-3.5 text-base sm:px-4 sm:pb-4">
-        <ul className="grid gap-3">
-          {s.exercises.map((e) => (
-            <li key={e.id} className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-4">
-              <Link href={exerciseUrl(e.id)} className="flex items-center gap-2 text-[13px] font-medium hover:underline sm:w-[220px] sm:shrink-0">
-                {e.name}
-                {e.sets[0]?.isExtra && <Badge>extra</Badge>}
-              </Link>
-              <div className="flex flex-wrap gap-1.5">
-                {e.sets.map((set) => (
-                  <span
-                    key={set.position}
-                    title={set.corrected ? "Série corrigida pelo chat" : undefined}
-                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[12px] leading-[18px] tabular-nums ${set.isPr ? "border-record/30 bg-record-bg font-semibold text-record-foreground" : "border-transparent bg-muted text-strong"}`}
-                  >
-                    {formatKg(set.weight)} × {set.reps}
-                    {set.isPr && <Trophy className="size-3" aria-label="recorde" />}
-                    {set.corrected && <span className="ml-1 text-subtle">✎</span>}
-                  </span>
-                ))}
-              </div>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-3 flex items-center justify-between gap-3">
+        <LoggedExercises exercises={s.exercises} />
+        <div className="mt-4 flex items-center justify-between gap-3">
           <p className="text-[12px] leading-4 text-muted-foreground">
-            {closeLabel[s.closeReason]} · calorias estimadas {formatKcal(s.calories)}
+            Calorias estimadas: {formatKcal(s.calories)}
           </p>
           <Button variant="outline" size="sm" asChild>
             <Link href={sessionUrl(s.id)} aria-label="Editar treino" title="Editar treino">

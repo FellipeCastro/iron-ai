@@ -5,32 +5,32 @@ import { useRef, useState } from "react";
 
 const features = [
   {
-    title: "Registre séries só mandando mensagem",
+    title: "Mande a série e veja o que falta",
     description:
-      "Escreva “supino reto 10 reps com 10kg” e o Iron AI entende exercício, carga e repetições. Errou? Mande a correção e tudo é recalculado.",
+      "O Iron AI confirma o que registrou e responde com as séries que faltam. Quando o exercício acaba, já mostra o próximo com as metas.",
     image: "/assets/image-01.png",
-    alt: "Conversa no Telegram em que o Iron AI registra uma série de supino reto",
+    alt: "Conversa no Telegram em que o Iron AI registra três séries de agachamento e mostra o próximo exercício",
   },
   {
-    title: "Seu treino do dia, no horário certo",
+    title: "Terminou, o resumo chega no chat",
     description:
-      "Lembretes no seu fuso e nos seus dias de treino, com o plano do dia já montado: exercícios, séries, faixa de reps e a carga de hoje.",
+      "Duração, séries, calorias estimadas e os recordes do dia. Se você esquecer de avisar que terminou, o treino fecha após 90 minutos sem séries.",
     image: "/assets/image-02.png",
-    alt: "Plano de treino do dia enviado pelo Iron AI com exercícios, séries, reps e carga",
+    alt: "Resumo do treino no Telegram com duração, séries, calorias e recordes",
   },
   {
-    title: "Resumo ao fim do treino e relatórios sob demanda",
+    title: "Todos os treinos guardados no site",
     description:
-      "Ao terminar, você recebe o resumo da sessão. Quando quiser, peça um relatório por exercício ou grupo muscular.",
+      "Abra qualquer treino do histórico e veja cada série, com os recordes marcados. Dá para revisar e editar por lá também.",
     image: "/assets/image-03.png",
-    alt: "Resumo da sessão de treino enviado pelo Iron AI ao terminar o treino",
+    alt: "Histórico no site do Iron AI com as séries e os recordes de um treino de pernas",
   },
   {
-    title: "Gráficos de evolução e recordes",
+    title: "A carga de cada exercício em gráfico",
     description:
-      "Acompanhe carga, 1RM estimado e calorias gastas em cada exercício. Seus PRs ficam registrados no chat e no painel web.",
+      "Veja a maior carga de cada treino, as repetições feitas com ela e a próxima meta do exercício.",
     image: "/assets/image-04.png",
-    alt: "Gráfico de evolução de carga e 1RM estimado no supino reto enviado pelo Iron AI",
+    alt: "Gráfico de carga e repetições por treino e metas de cada série no site do Iron AI",
   },
 ];
 
