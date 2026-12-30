@@ -85,7 +85,7 @@ export function SuggestionList({
       id={id}
       role="listbox"
       aria-label={label}
-      className="absolute inset-x-0 top-full z-30 mt-2 max-h-[min(18rem,40dvh)] overflow-y-auto overscroll-contain rounded-lg border bg-popover p-1 shadow-popover"
+      className="absolute inset-x-0 top-full z-30 mt-2 max-h-[min(18rem,40dvh)] overflow-y-auto overscroll-contain rounded-2xl border bg-popover p-1.5 shadow-popover"
     >
       {items.map((r, i) => (
         <li
@@ -97,12 +97,12 @@ export function SuggestionList({
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => onPick(r)}
           className={cn(
-            "flex min-h-11 items-center justify-between gap-4 rounded-md px-3 py-2 text-left hover:bg-accent active:bg-accent",
+            "flex min-h-11 items-center justify-between gap-4 rounded-xl px-3 py-2 text-left hover:bg-accent active:bg-accent",
             i === active && "bg-accent",
           )}
         >
-          <span className="text-[15px] font-medium">{r.name}</span>
-          <span className="shrink-0 text-[13px] text-muted-foreground">{MUSCLE_LABEL[r.muscleGroup]}</span>
+          <span className="text-[14px] font-medium">{r.name}</span>
+          <span className="shrink-0 text-[12px] text-muted-foreground">{MUSCLE_LABEL[r.muscleGroup]}</span>
         </li>
       ))}
     </ul>

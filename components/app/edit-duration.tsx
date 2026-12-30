@@ -46,7 +46,6 @@ export function EditDuration({ sessionId, minutes }: { sessionId: string; minute
           }}
         >
           <UnitInput
-            dark
             kind="integer"
             unit="min"
             aria-label="Duração em minutos"
@@ -54,18 +53,18 @@ export function EditDuration({ sessionId, minutes }: { sessionId: string; minute
             value={value}
             onChange={(e) => setValue(e.target.value)}
             autoFocus
-            wrapperClassName="w-28"
+            wrapperClassName="w-26"
           />
-          <Button type="submit" variant="inverse" loading={pending} className="px-4">
+          <Button type="submit" loading={pending} className="h-10 px-4">
             Salvar
           </Button>
-          <Button type="button" variant="ghost" onClick={() => setEditing(false)} disabled={pending} className="px-3 text-white/70 hover:bg-white/10 hover:text-white">
+          <Button type="button" variant="ghost" onClick={() => setEditing(false)} disabled={pending} className="h-10 px-3 text-muted-foreground">
             Cancelar
           </Button>
-          {error && <span role="alert" className="w-full rounded-md border border-danger/40 bg-danger/30 px-2.5 py-1 text-[13px] text-white">{error}</span>}
+          {error && <span role="alert" className="w-full rounded-xl px-1 text-[13px] text-danger">{error}</span>}
         </form>
       ) : (
-        <Button variant="inverse" onClick={open}>
+        <Button variant="outline" size="sm" onClick={open}>
           Editar duração
         </Button>
       )}

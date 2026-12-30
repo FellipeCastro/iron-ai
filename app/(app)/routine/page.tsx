@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { auth } from "@clerk/nextjs/server";
-import { ListChecks } from "lucide-react";
 import { RoutineEditor } from "@/components/app/routine-editor";
 import { CalendarIcon } from "@/components/app/icons";
 import { PageHeader } from "@/components/app/ui";
@@ -18,11 +17,9 @@ export default async function RoutinePage() {
   return (
     <>
       <PageHeader
-        eyebrow="Treinos"
-        icon={ListChecks}
-        title="Seus treinos"
+        title="Treinos"
         actions={
-          <Button variant="outline" asChild className="bg-card">
+          <Button variant="outline" size="sm" asChild className="border-transparent bg-card shadow-panel dark:border-border">
             <Link href={HISTORY_URL}>
               <CalendarIcon /> Histórico
             </Link>

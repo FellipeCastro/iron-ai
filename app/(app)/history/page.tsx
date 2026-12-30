@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { auth } from "@clerk/nextjs/server";
-import { CalendarDays, CalendarPlus, Flame, History, Layers, Timer, Trophy } from "lucide-react";
+import { CalendarPlus, Flame, Layers, Timer, Trophy } from "lucide-react";
 import { PencilIcon } from "@/components/app/icons";
-import { BackLink, Badge, Card, CardTitle, DayBadge, EmptyState, Eyebrow, PageHeader, panelClass } from "@/components/app/ui";
+import { Badge, Card, CardTitle, DayBadge, EmptyState, PageHeader, StatTile, panelClass } from "@/components/app/ui";
 import { Button } from "@/components/ui/button";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { getHistory, type CloseReason, type WorkoutSession } from "@/lib/data";
@@ -31,12 +31,11 @@ export default async function HistoryPage() {
 
   return (
     <>
-      <BackLink href={ROUTINE_URL}>Treinos</BackLink>
-      <PageHeader eyebrow="Histórico" icon={History} title="Seus treinos" />
+      <PageHeader back={{ href: ROUTINE_URL, label: "Treinos" }} title="Histórico" />
 
       {sessions.length === 0 && (
         <EmptyState
-          className="mt-4 sm:mt-5"
+          className="mt-4 sm:mt-6"
           icon={CalendarPlus}
           title="Nenhum treino registrado ainda"
           description="Mande sua primeira série pelo Telegram, como “supino 40 kg 10 reps”. O treino aparece aqui quando terminar."
@@ -49,71 +48,60 @@ export default async function HistoryPage() {
       )}
 
       {sessions.length > 0 && (
-      <Card dark className="mt-4 sm:mt-5">
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <CardTitle dark title="Frequência" subtitle="Últimas 12 semanas" icon={CalendarDays} />
-          <dl className="grid w-full grid-cols-3 gap-3 sm:flex sm:w-auto sm:gap-7">
-            {[
-              ["Treinos", String(stats.total)],
-              ["Por semana", formatNumber(stats.perWeek)],
-              ["Tempo médio", `${stats.avgMinutes} min`],
-            ].map(([label, value]) => (
-              <div key={label}>
-                <dt>
-                  <Eyebrow className="text-white/60">{label}</Eyebrow>
-                </dt>
-                <dd className="text-[18px] leading-6 font-bold tracking-tight tabular-nums sm:text-[20px]">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 sm:mt-6 sm:gap-4">
+          <div className="grid gap-3 sm:gap-4">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              <StatTile label={plural(stats.total, "Treino", "Treinos")} value={String(stats.total)} />
+              <StatTile label="Por semana" value={formatNumber(stats.perWeek)} />
+              <StatTile label="Tempo médio" value={`${stats.avgMinutes} min`} />
+            </div>
 
-        <div className="mt-3 overflow-x-auto border-t border-dashed border-white/15 pt-3">
-          {/* Weeks stretch to fill the card, down to phone width. */}
-          <div className="grid min-w-[250px] grid-flow-col grid-cols-[auto_repeat(12,minmax(0,1fr))] grid-rows-7 gap-1">
-            {WEEKDAYS.map((d) => (
-              <span key={d.iso} className="flex h-5 items-center pr-2 text-[11px] sm:h-7 text-white/50">
-                {d.short}
-              </span>
-            ))}
-            {weeks.flat().map((cell) => (
-              <span
-                key={cell.key}
-                title={`${formatDate(`${cell.key}T12:00:00Z`, "UTC", { weekday: "short", day: "2-digit", month: "short" })}${cell.letter ? ` · Treino ${cell.letter}` : ""}`}
-                className={`flex h-5 items-center justify-center rounded-sm text-[10px] font-bold sm:h-7 sm:text-[11px] ${
-                  cell.future ? "border border-dashed border-white/15" : cell.letter ? "bg-activity text-white" : "bg-white/10"
-                }`}
-              >
-                {cell.letter}
-              </span>
+            <Card>
+              <CardTitle title="Frequência" subtitle="Últimas 12 semanas, com a letra do treino" />
+              <div className="mt-3 overflow-x-auto">
+                {/* Weeks stretch to fill the card, down to phone width. */}
+                <div className="grid min-w-[240px] grid-flow-col grid-cols-[auto_repeat(12,minmax(0,1fr))] grid-rows-7 gap-1">
+                  {WEEKDAYS.map((d) => (
+                    <span key={d.iso} className="flex h-5 items-center pr-1.5 text-[11px] text-muted-foreground">
+                      {d.short}
+                    </span>
+                  ))}
+                  {weeks.flat().map((cell) => (
+                    <span
+                      key={cell.key}
+                      title={`${formatDate(`${cell.key}T12:00:00Z`, "UTC", { weekday: "short", day: "2-digit", month: "short" })}${cell.letter ? ` · Treino ${cell.letter}` : ""}`}
+                      className={cn(
+                        "flex h-5 items-center justify-center rounded-md text-[10px] font-bold",
+                        cell.future ? "border border-dashed border-line" : cell.letter ? "bg-activity text-white" : "bg-muted",
+                      )}
+                    >
+                      {cell.letter}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </Card>
+          </div>
+
+          <div className="mt-2 grid min-w-0 gap-5">
+            {[...months].map(([month, list]) => (
+              <section key={month}>
+                <h2 className="mb-2.5 text-[16px] leading-5 font-bold first-letter:uppercase sm:text-[17px]">
+                  {month}{" "}
+                  <span className="text-[13px] font-normal text-muted-foreground">
+                    · {list.length} {plural(list.length, "treino", "treinos")}
+                  </span>
+                </h2>
+                <Accordion type="multiple" className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
+                  {list.map((s) => (
+                    <SessionCard key={s.id} session={s} timeZone={timeZone} />
+                  ))}
+                </Accordion>
+              </section>
             ))}
           </div>
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-white/60">
-          <span className="flex items-center gap-1.5">
-            <span className="size-2.5 rounded-sm bg-activity" /> Treinou (letra do treino)
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="size-2.5 rounded-sm bg-white/10" /> Sem treino
-          </span>
-        </div>
-      </Card>
       )}
-
-      {[...months].map(([month, list]) => (
-        <section key={month} className="mt-5 sm:mt-6">
-          <h2 className="mb-2 text-[16px] font-bold tracking-tight first-letter:uppercase">
-            {month} <span className="font-normal text-subtle">
-              · {list.length} {plural(list.length, "treino", "treinos")}
-            </span>
-          </h2>
-          <Accordion type="multiple" className="grid gap-2">
-            {list.map((s) => (
-              <SessionCard key={s.id} session={s} timeZone={timeZone} />
-            ))}
-          </Accordion>
-        </section>
-      ))}
     </>
   );
 }
@@ -121,14 +109,14 @@ export default async function HistoryPage() {
 function SessionCard({ session: s, timeZone }: { session: WorkoutSession; timeZone: string }) {
   return (
     <AccordionItem value={s.id} className={cn(panelClass, "last:border-b")}>
-      <AccordionTrigger className="items-center gap-3 px-3 py-2.5 text-base font-normal sm:px-4">
-        <DayBadge letter={s.letter} className="self-start sm:self-center" />
+      <AccordionTrigger className="items-center gap-3 rounded-card p-2.5 pr-3.5 text-base font-normal max-[22.4rem]:gap-2">
+        <DayBadge letter={s.letter} size="lg" className="max-[22.4rem]:size-11" />
         <span className="min-w-0 flex-1">
           <span className="block text-[14px] leading-5 font-semibold">{s.title}</span>
-          <span className="block text-[13px] leading-[18px] text-muted-foreground first-letter:uppercase">
+          <span className="block text-[12px] leading-[18px] text-muted-foreground first-letter:uppercase">
             {formatDate(s.startedAt, timeZone, { weekday: "short", day: "2-digit", month: "short" })} · {formatTime(s.startedAt, timeZone)}
           </span>
-          <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[12px] leading-[18px] text-strong tabular-nums [&_svg]:size-3 [&_svg]:text-subtle">
+          <span className="flex flex-wrap items-center gap-x-3 text-[12px] leading-[18px] text-muted-foreground tabular-nums max-[22.4rem]:[&_svg]:hidden [&_svg]:size-3">
             <span className="inline-flex items-center gap-1">
               <Timer aria-hidden /> {formatDuration(s.startedAt, s.endedAt)}
             </span>
@@ -149,11 +137,11 @@ function SessionCard({ session: s, timeZone }: { session: WorkoutSession; timeZo
         )}
       </AccordionTrigger>
 
-      <AccordionContent className="border-t border-dashed px-3 py-3 text-base sm:px-4">
-        <ul className="grid gap-2.5">
+      <AccordionContent className="px-3.5 pt-1 pb-3.5 text-base sm:px-4 sm:pb-4">
+        <ul className="grid gap-3">
           {s.exercises.map((e) => (
-            <li key={e.id} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
-              <Link href={exerciseUrl(e.id)} className="flex items-center gap-2 text-[14px] font-medium hover:underline sm:w-[280px] sm:shrink-0">
+            <li key={e.id} className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-4">
+              <Link href={exerciseUrl(e.id)} className="flex items-center gap-2 text-[13px] font-medium hover:underline sm:w-[220px] sm:shrink-0">
                 {e.name}
                 {e.sets[0]?.isExtra && <Badge>extra</Badge>}
               </Link>
@@ -162,10 +150,10 @@ function SessionCard({ session: s, timeZone }: { session: WorkoutSession; timeZo
                   <span
                     key={set.position}
                     title={set.corrected ? "Série corrigida pelo chat" : undefined}
-                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[13px] tabular-nums ${set.isPr ? "border-record/30 bg-record-bg font-semibold text-record-foreground" : "border-transparent bg-muted text-strong"}`}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[12px] leading-[18px] tabular-nums ${set.isPr ? "border-record/30 bg-record-bg font-semibold text-record-foreground" : "border-transparent bg-muted text-strong"}`}
                   >
                     {formatKg(set.weight)} × {set.reps}
-                    {set.isPr && <Trophy className="size-3.5" aria-label="recorde" />}
+                    {set.isPr && <Trophy className="size-3" aria-label="recorde" />}
                     {set.corrected && <span className="ml-1 text-subtle">✎</span>}
                   </span>
                 ))}
@@ -173,11 +161,11 @@ function SessionCard({ session: s, timeZone }: { session: WorkoutSession; timeZo
             </li>
           ))}
         </ul>
-        <div className="mt-3 flex items-center justify-between gap-3 border-t border-dashed pt-3">
-          <p className="text-[12px] text-subtle">
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <p className="text-[12px] leading-4 text-muted-foreground">
             {closeLabel[s.closeReason]} · calorias estimadas {formatKcal(s.calories)}
           </p>
-          <Button variant="outline" asChild>
+          <Button variant="outline" size="sm" asChild>
             <Link href={sessionUrl(s.id)} aria-label="Editar treino" title="Editar treino">
               <PencilIcon /> Editar
             </Link>

@@ -17,14 +17,16 @@ export function EditSetRow({ setId, position, weight, reps, isPr = false }: { se
   const [w, setW] = useState(String(weight).replace(".", ","));
   const [r, setR] = useState(String(reps));
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [saving, startSaving] = useTransition();
+  const [removing, startRemoving] = useTransition();
+  const pending = saving || removing;
 
   const dirty = Number(w.replace(",", ".")) !== weight || Number(r) !== reps;
 
   function save() {
     const nextWeight = Number(w.replace(",", "."));
     const nextReps = Number(r);
-    startTransition(async () => {
+    startSaving(async () => {
       const result = await updateSetAction({ setId, weight: nextWeight, reps: nextReps });
       if (!result.ok) return setError(result.error);
       setError(null);
@@ -39,10 +41,10 @@ export function EditSetRow({ setId, position, weight, reps, isPr = false }: { se
   }
 
   function remove() {
-    startTransition(async () => {
+    startRemoving(async () => {
       const result = await deleteSetAction({ setId });
       if (!result.ok) return setError(result.error);
-      if (result.data.sessionEmpty) router.push(HISTORY_URL);
+      if (result.data.sessionEmpty) startRemoving(() => router.push(HISTORY_URL));
       else toast.success("Série removida");
     });
   }
@@ -63,7 +65,7 @@ export function EditSetRow({ setId, position, weight, reps, isPr = false }: { se
         if (e.key === "Escape" && dirty && !pending) undo();
       }}
     >
-      <span className="inline-flex items-center gap-1 text-[13px] font-medium text-muted-foreground sm:w-[92px]">
+      <span className="inline-flex items-center gap-1 text-[13px] font-medium text-muted-foreground sm:w-[76px]">
         {position}ª<span className="max-sm:sr-only"> série</span>
         {isPr && <Trophy className="size-3.5 shrink-0 text-record-foreground" aria-label="recorde" />}
       </span>
@@ -73,7 +75,7 @@ export function EditSetRow({ setId, position, weight, reps, isPr = false }: { se
         aria-label={`Repetições da ${position}ª série`}
         value={r}
         onChange={(e) => setR(e.target.value)}
-        wrapperClassName="sm:w-28"
+        wrapperClassName="sm:min-w-26 sm:flex-1"
         {...invalid}
       />
       <UnitInput
@@ -82,7 +84,7 @@ export function EditSetRow({ setId, position, weight, reps, isPr = false }: { se
         aria-label={`Carga da ${position}ª série em kg`}
         value={w}
         onChange={(e) => setW(e.target.value)}
-        wrapperClassName="sm:w-28"
+        wrapperClassName="sm:min-w-26 sm:flex-1"
         {...invalid}
       />
       <Button
@@ -91,6 +93,7 @@ export function EditSetRow({ setId, position, weight, reps, isPr = false }: { se
         size="icon"
         onClick={remove}
         disabled={pending}
+        loading={removing}
         aria-label={`Remover ${position}ª série`}
         title="Remover série"
         className="text-subtle hover:bg-danger-bg hover:text-danger sm:order-last"
@@ -98,7 +101,7 @@ export function EditSetRow({ setId, position, weight, reps, isPr = false }: { se
         <TrashIcon className="size-4" aria-hidden />
       </Button>
       {dirty && (
-        <Button type="submit" loading={pending} className="col-span-full sm:px-5">
+        <Button type="submit" disabled={pending} loading={saving} className="col-span-full h-10 sm:px-4">
           Salvar
         </Button>
       )}

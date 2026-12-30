@@ -1,5 +1,5 @@
-import { PageSkeleton } from "@/components/app/page-skeleton";
+import { ExerciseSkeleton } from "@/components/app/page-skeleton";
 
 export default function Loading() {
-  return <PageSkeleton cards={3} />;
+  return <ExerciseSkeleton />;
 }

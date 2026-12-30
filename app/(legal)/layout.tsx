@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Logo } from "@/components/brand/logo";
 import { ArrowRightIcon } from "@/components/landing/icons";
 import { PRIVACY_URL, TERMS_URL } from "@/lib/routes";

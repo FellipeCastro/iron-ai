@@ -88,20 +88,24 @@ export function DumbbellIcon(props: IconProps) {
   );
 }
 
+// Leaves of the laurel branch: base point on the stem and direction in degrees (0 = straight up).
+const LAUREL_LEAVES: [x: number, y: number, angle: number][] = [
+  [35, 20, 32],
+  [27, 32, -18], [29, 34, 62],
+  [21, 50, -30], [23, 53, 52],
+  [18, 68, -40], [20, 72, 42],
+  [18, 86, -52], [20, 91, 32],
+  [23, 103, -64], [25, 108, 20],
+  [30, 117, -78], [33, 119, 4],
+];
+
 export function LaurelIcon(props: IconProps) {
   return (
     <svg viewBox="0 0 48 128" fill="currentColor" aria-hidden {...props}>
-      <path d="M30 126C14 104 10 76 20 44 26 26 34 12 44 2" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" />
-      <path d="M42 4c-8 2-12 8-12 15 7-2 11-8 12-15Z" />
-      <path d="M34 22c-8 0-13 5-15 12 8 0 13-5 15-12Z" />
-      <path d="M36 22c1 8 6 12 12 13-1-8-6-12-12-13Z" />
-      <path d="M26 44c-8-2-14 2-17 9 8 2 14-2 17-9Z" />
-      <path d="M28 44c-1 8 3 13 10 16 1-8-3-13-10-16Z" />
-      <path d="M20 66c-7-4-14-1-18 5 7 4 14 1 18-5Z" />
-      <path d="M22 66c-2 8 1 14 8 17 2-8-1-14-8-17Z" />
-      <path d="M18 88c-7-4-14-2-18 4 7 4 14 2 18-4Z" />
-      <path d="M20 88c-1 8 2 14 9 17 1-8-2-14-9-17Z" />
-      <path d="M22 108c-6-5-14-4-18 2 6 5 14 4 18-2Z" />
+      <path d="M39 126C16 100 11 58 35 21" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" />
+      {LAUREL_LEAVES.map(([x, y, angle]) => (
+        <path key={`${x}-${y}-${angle}`} d="M0 0C-5-6-5-12 1-19 6-12 5-5 0 0Z" transform={`translate(${x} ${y}) rotate(${angle})`} />
+      ))}
     </svg>
   );
 }

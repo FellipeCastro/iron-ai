@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Logo } from "@/components/brand/logo";
 import { NotFoundTheme } from "@/components/theme/not-found-theme";
 import { Button } from "@/components/ui/button";
@@ -15,17 +15,17 @@ export default function NotFound() {
       className="flex min-h-dvh flex-1 flex-col bg-[linear-gradient(180deg,#ffffff_0px,#fffff6_600px,#f7fbf7_1400px)] dark:bg-background dark:bg-none text-foreground"
     >
       <NotFoundTheme />
-      <header className="mx-auto flex h-20 w-full max-w-[1180px] items-center justify-between px-4 sm:px-6">
+      <header className="mx-auto flex h-16 sm:h-20 w-full max-w-[1180px] items-center justify-between px-4 sm:px-6">
         <Logo />
       </header>
       <main className="mx-auto flex w-full max-w-[560px] flex-1 items-center px-4 pb-24">
-        <div className="w-full rounded-lg bg-card p-8 shadow-panel sm:p-10">
+        <div className="w-full rounded-card bg-card p-5 shadow-card sm:p-10">
           <p className="text-xs font-semibold tracking-[0.14em] text-brand uppercase">Erro 404</p>
-          <h1 className="mt-3 text-3xl font-semibold tracking-tight">Página não encontrada</h1>
-          <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+          <h1 className="mt-2 text-[22px] leading-7 font-bold tracking-tight sm:text-3xl">Página não encontrada</h1>
+          <p className="mt-2 text-[14px] leading-relaxed sm:text-[15px] text-muted-foreground">
             O endereço pode ter mudado ou não existe mais. Veja como o Iron AI registra seus treinos pelo chat.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
+          <div className="mt-5 flex flex-wrap gap-2">
             <Button asChild>
               <Link href="/">Voltar ao início</Link>
             </Button>

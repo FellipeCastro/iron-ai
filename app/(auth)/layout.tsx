@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Chip } from "@/components/brand/chip";
 import { Logo } from "@/components/brand/logo";
 import { ArrowRightIcon, StarIcon } from "@/components/landing/icons";
@@ -13,11 +13,11 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   return (
     <div className="grid min-h-dvh flex-1 text-foreground lg:grid-cols-[1fr_minmax(0,620px)]">
       {/* Form */}
-      <div className="flex flex-col bg-[linear-gradient(180deg,#ffffff_0%,#fffff6_60%,#f7fbf7_100%)] dark:bg-background dark:bg-none">
-        <header className="flex h-20 items-center justify-between px-6 lg:px-12">
+      <div className="flex flex-col bg-page">
+        <header className="flex h-16 items-center justify-between px-5 sm:h-20 sm:px-6 lg:px-12 xl:px-20">
           <Logo />
           <div className="flex items-center gap-2 sm:gap-3">
-            <Link href="/" className="inline-flex items-center gap-2 text-[15px] font-medium hover:opacity-70">
+            <Link href="/" className="inline-flex items-center gap-2 text-[14px] font-medium hover:opacity-70 sm:text-[15px]">
               Voltar ao site <ArrowRightIcon className="size-4" />
             </Link>
           </div>
@@ -27,10 +27,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
 
       {/* Showcase */}
       <aside className="relative hidden overflow-hidden bg-surface-dark px-14 pt-20 text-white lg:flex lg:flex-col">
-        <div className="inline-flex w-fit items-center gap-2 rounded-md border border-white/15 bg-white/5 px-3 py-1.5 text-[14px] font-medium">
+        <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[14px] font-medium">
           <StarIcon className="size-4" /> Direto no Telegram
         </div>
-        <h2 className="mt-6 text-[40px] leading-[50px] font-semibold tracking-[-0.01em]">
+        <h2 className="mt-6 text-[48px] leading-[60px] font-bold">
           Seu próximo PR
           <br />
           começa aqui 💪

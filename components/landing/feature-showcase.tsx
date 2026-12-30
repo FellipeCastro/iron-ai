@@ -54,8 +54,8 @@ export function FeatureShowcase() {
   }
 
   return (
-    <div className="mx-auto grid max-w-[1200px] items-start gap-12 px-6 lg:grid-cols-[1fr_572px] lg:gap-[100px]">
-      <div className="flex flex-col items-center lg:pl-[60px]">
+    <div className="mx-auto grid max-w-[1228px] items-start gap-4 px-5 sm:px-6 lg:grid-cols-[1fr_572px] lg:gap-12 xl:gap-[100px]">
+      <div className="flex min-w-0 flex-col items-center xl:pl-[60px]">
         <div
           ref={scrollerRef}
           onScroll={handleScroll}
@@ -63,44 +63,48 @@ export function FeatureShowcase() {
         >
           {features.map((feature) => (
             <div key={feature.image} className="flex w-full shrink-0 snap-center justify-center">
-              <div className="relative aspect-[703/1440] w-full max-w-[360px]">
+              <div className="relative aspect-[9/16] w-full max-w-[340px]">
               <Image
                 src={feature.image}
                 alt={feature.alt}
                 fill
-                sizes="360px"
+                sizes="340px"
                 className="object-contain"
               />
               </div>
             </div>
           ))}
         </div>
-        <div className="relative hidden h-[738px] w-[360px] lg:block">
+        <div className="relative -my-[3px] hidden h-[718px] w-full max-w-[404px] lg:block">
           {features.map((feature, i) => (
             <Image
               key={feature.image}
               src={feature.image}
               alt={feature.alt}
               fill
-              sizes="360px"
+              sizes="404px"
               className={`object-contain transition-opacity duration-500 ${i === active ? "opacity-100" : "opacity-0"}`}
             />
           ))}
         </div>
-        <div className="mt-5 flex gap-2.5">
+        <div className="flex lg:mt-[10px]">
           {features.map((feature, i) => (
             <button
               key={feature.title}
               type="button"
               aria-label={feature.title}
               onClick={() => goTo(i)}
-              className={`size-3 rounded-full transition-colors ${i === active ? "bg-[#1e2033] dark:bg-foreground" : "bg-[#d4d6dd] dark:bg-line"}`}
-            />
+              aria-current={i === active}
+              className="flex size-10 items-center justify-center lg:h-8 lg:w-5"
+            >
+              <span className={`size-3 rounded-full transition-colors ${i === active ? "bg-[#1e2033] dark:bg-foreground" : "bg-[#d4d6dd] dark:bg-line"}`} />
+            </button>
           ))}
         </div>
       </div>
 
-      <div className="flex flex-col gap-6 pt-0 lg:pt-0">
+      {/* Phones: the texts share one cell and only the active one shows, following the swipe above. */}
+      <div className="grid lg:flex lg:flex-col lg:gap-6">
         {features.map((feature, i) => {
           const isActive = i === active;
           return (
@@ -108,14 +112,14 @@ export function FeatureShowcase() {
               key={feature.title}
               type="button"
               onClick={() => goTo(i)}
-              className={`rounded-lg border text-left transition-all ${
+              className={`flex flex-col rounded-2xl border text-left transition-all max-lg:[grid-area:1/1] lg:min-h-[157px] lg:justify-center ${
                 isActive
-                  ? "mx-[14px] border-border bg-card px-6 py-[30px] lg:mx-0 lg:border-surface-dark dark:lg:border-line lg:bg-secondary lg:px-[26px]"
-                  : "mx-[14px] border-border bg-card px-6 py-[30px] hover:border-[#c8cad0] dark:hover:border-line"
+                  ? "border-border bg-card p-4 sm:p-6 lg:-mb-1 lg:min-h-[165px] lg:border-surface-dark dark:lg:border-line lg:bg-secondary lg:px-[26px]"
+                  : "border-border bg-card p-4 max-lg:invisible sm:p-6 lg:mx-[14px] hover:border-[#c8cad0] dark:hover:border-line"
               }`}
             >
-              <h3 className="text-[20px] font-semibold text-foreground">{feature.title}</h3>
-              <p className="mt-3 text-[16px] leading-[25px] text-muted-foreground">{feature.description}</p>
+              <h3 className="text-[16px] leading-5 font-semibold sm:text-[20px] sm:leading-6 text-foreground">{feature.title}</h3>
+              <p className="mt-2 text-[13px] leading-5 sm:text-[16px] sm:leading-[25px] text-muted-foreground">{feature.description}</p>
             </button>
           );
         })}

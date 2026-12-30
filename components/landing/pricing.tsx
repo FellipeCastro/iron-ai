@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ANNUAL_PRICE, MONTHLY_PRICE, TRIAL_DAYS } from "@/lib/pricing";
 import { Button } from "@/components/ui/button";
 import { signUpForPlan } from "@/lib/routes";
@@ -35,22 +35,22 @@ function Plan({ plan, name, price, period, note, highlight = false }: PlanProps)
   const tone = highlight ? "bg-surface-dark text-white shadow-[0_20px_50px_rgba(0,0,0,0.28)]" : "bg-card text-foreground dark:border shadow-[0_8px_30px_rgba(0,0,0,0.06)]";
   const muted = highlight ? "text-white/80" : "text-muted-foreground";
   return (
-    <article className={`relative flex flex-col rounded-card px-8 pt-9 pb-8 ${tone}`}>
+    <article className={`relative flex flex-col rounded-card p-5 pt-6 sm:px-8 sm:pt-9 sm:pb-8 ${tone}`}>
       {highlight && (
-        <span className="absolute -top-3.5 left-8 rounded-md bg-brand px-3.5 py-1 text-[12px] font-semibold tracking-wide text-white uppercase">
+        <span className="absolute -top-3.5 left-6 rounded-full bg-brand sm:left-8 px-3.5 py-1 text-[11px] font-semibold tracking-wide sm:text-[12px] text-white uppercase">
           Melhor valor
         </span>
       )}
-      <h3 className="text-[20px] font-bold">{name}</h3>
-      <p className="mt-5 flex items-baseline gap-1.5">
-        <span className="text-[48px] leading-none font-semibold tracking-[-0.02em]">{price}</span>
-        <span className={`text-[16px] ${muted}`}>{period}</span>
+      <h3 className="text-[17px] sm:text-[20px] font-bold">{name}</h3>
+      <p className="mt-3 flex items-baseline sm:mt-5 gap-1.5">
+        <span className="text-[34px] leading-none sm:text-[48px] font-semibold tracking-[-0.02em]">{price}</span>
+        <span className={`text-[14px] sm:text-[16px] ${muted}`}>{period}</span>
       </p>
-      <p className={`mt-2 min-h-6 text-[14px] ${muted}`}>{note}</p>
-      <ul className="mt-7 mb-8 flex flex-col gap-3.5">
+      <p className={`mt-2 min-h-6 text-[13px] sm:text-[14px] ${muted}`}>{note}</p>
+      <ul className="mt-4 mb-5 flex flex-col gap-2.5 sm:mt-7 sm:mb-8 sm:gap-3.5">
         {features.map((feature) => (
-          <li key={feature} className={`flex items-start gap-3 text-[15px] leading-5 ${highlight ? "text-white" : "text-strong"}`}>
-            <CheckIcon className={`mt-0.5 size-5 shrink-0 ${highlight ? "text-[#4ade80]" : "text-[#16a34a] dark:text-success"}`} />
+          <li key={feature} className={`flex items-start gap-2.5 text-[13px] leading-5 sm:gap-3 sm:text-[15px] ${highlight ? "text-white" : "text-strong"}`}>
+            <CheckIcon className={`mt-0.5 size-4 shrink-0 sm:size-5 ${highlight ? "text-[#4ade80]" : "text-[#16a34a] dark:text-success"}`} />
             {feature}
           </li>
         ))}
@@ -66,14 +66,14 @@ export function Pricing() {
   const perMonth = ANNUAL_PRICE / 12;
   const savings = MONTHLY_PRICE * 12 - ANNUAL_PRICE;
   return (
-    <section id="precos" className="mx-auto max-w-[1440px] scroll-mt-20 px-6 pt-[160px] pb-[140px]">
-      <h2 className="text-center text-[32px] leading-tight font-semibold tracking-[-0.01em] sm:text-[44px] lg:text-[48px]">
+    <section id="precos" className="scroll-mt-20 bg-[linear-gradient(180deg,#f0f8fe,#f5fafa)] px-5 py-14 sm:px-6 sm:py-20 dark:bg-background dark:bg-none lg:pt-[134px] lg:pb-[100px]">
+      <h2 className="text-center text-[26px] leading-tight font-medium sm:text-[44px] lg:text-[48px]">
         Dois planos, os mesmos recursos
       </h2>
-      <p className="mt-2 text-center text-[18px] text-[#333] dark:text-muted-foreground">
+      <p className="mt-2 text-center text-[15px] sm:text-[18px] text-[#333] dark:text-muted-foreground">
         Todos os recursos liberados. Escolha o plano que cabe no seu treino.
       </p>
-      <div className="mx-auto mt-[72px] grid max-w-[880px] gap-8 md:grid-cols-2">
+      <div className="mx-auto mt-8 grid sm:mt-12 max-w-[880px] lg:mt-[72px] gap-8 md:grid-cols-2">
         <Plan plan="monthly" name="Mensal" price={brl(MONTHLY_PRICE)} period="/ mês" note="Sem fidelidade. Cancele quando quiser." />
         <Plan
           plan="annual"
@@ -84,7 +84,7 @@ export function Pricing() {
           highlight
         />
       </div>
-      <p className="mt-8 text-center text-[14px] text-muted-foreground">
+      <p className="mt-6 text-center text-[12px] sm:mt-8 sm:text-[14px] text-muted-foreground">
         O teste grátis dura {TRIAL_DAYS} dias, em qualquer plano, e vale para a primeira assinatura da conta. Cancele quando
         quiser, sem fidelidade.
       </p>

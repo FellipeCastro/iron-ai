@@ -8,8 +8,8 @@ import type { Settings } from "@/lib/data/types";
 import { TelegramColorIcon } from "@/components/landing/icons";
 import { CopyIcon } from "./icons";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Badge, Card } from "./ui";
-
 
 type Props = {
   telegram: Settings["telegram"];
@@ -44,10 +44,10 @@ function saveLink(url: string | null, owner?: string | null) {
   }
 }
 
-export function TelegramCard({ telegram: initialTelegram, linkedSince = null, usage, autoGenerateFor = null }: Props) {
-  const [telegram, setTelegram] = useState(initialTelegram);
+export function TelegramCard({ telegram, linkedSince = null, usage, autoGenerateFor = null }: Props) {
   const [deepLink, setDeepLink] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [checking, startChecking] = useTransition();
   const router = useRouter();
 
   function generateLink({ silent = false, reuse = false } = {}) {
@@ -72,8 +72,8 @@ export function TelegramCard({ telegram: initialTelegram, linkedSince = null, us
     }
     // A failure here leaves the "Conectar Telegram" button, which reports the error when tapped.
     if (autoGenerateFor) generateLink({ silent: true, reuse: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per mount
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on mount and when the connection changes
+  }, [telegram.connected]);
 
   function disconnect() {
     startTransition(async () => {
@@ -82,7 +82,6 @@ export function TelegramCard({ telegram: initialTelegram, linkedSince = null, us
         toast.error(result.error);
         return;
       }
-      setTelegram({ connected: false, username: null, linkedAt: null });
       setDeepLink(null);
       saveLink(null);
       toast.success("Telegram desconectado");
@@ -91,15 +90,15 @@ export function TelegramCard({ telegram: initialTelegram, linkedSince = null, us
 
   return (
     <Card>
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <TelegramColorIcon className="size-8 shrink-0" />
+      <div className="flex items-center justify-between gap-3 max-[22.4rem]:gap-2">
+        <div className="flex min-w-0 items-center gap-3 max-[22.4rem]:gap-2">
+          <TelegramColorIcon className="size-9 shrink-0" />
           <div className="min-w-0">
-            <h2 className="text-[16px] leading-5 font-semibold">Telegram</h2>
-            <p className="truncate text-[13px] leading-[18px] text-muted-foreground">
+            <h2 className="text-[16px] leading-5 font-bold sm:text-[17px]">Telegram</h2>
+            <p className={cn("mt-0.5 text-[12px] leading-4 text-muted-foreground sm:text-[13px]", telegram.connected && "truncate")}>
               {telegram.connected ? telegram.username : "Registre séries pelo chat"}
             </p>
-            {telegram.connected && linkedSince && <p className="text-[12px] leading-4 text-subtle">Desde {linkedSince}</p>}
+            {telegram.connected && linkedSince && <p className="text-[12px] leading-4 text-muted-foreground">Desde {linkedSince}</p>}
           </div>
         </div>
         {telegram.connected ? (
@@ -114,14 +113,14 @@ export function TelegramCard({ telegram: initialTelegram, linkedSince = null, us
       </div>
 
       {telegram.connected ? (
-        <div className="mt-3 border-t border-dashed pt-3">
-          <Button variant="outline" loading={pending} onClick={disconnect}>
+        <div className="mt-4">
+          <Button variant="outline" size="sm" loading={pending} onClick={disconnect}>
             Desconectar
           </Button>
         </div>
       ) : deepLink ? (
-        <div className="mt-3 rounded-md border border-dashed bg-soft p-3 sm:p-4">
-          <p className="text-[13px] text-muted-foreground">
+        <div className="mt-3">
+          <p className="text-[13px] leading-5 text-muted-foreground">
             Abra o Telegram e toque em “Começar”. Vale por 15 min.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -133,17 +132,17 @@ export function TelegramCard({ telegram: initialTelegram, linkedSince = null, us
             <Button variant="outline" onClick={() => navigator.clipboard.writeText(deepLink).then(() => toast.success("Link copiado"))}>
               <CopyIcon className="size-4" /> Copiar link
             </Button>
-            <Button variant="outline" onClick={() => router.refresh()}>
+            <Button variant="outline" loading={checking} onClick={() => startChecking(() => router.refresh())}>
               Já conectei
             </Button>
             {/* The saved link may already be used or expired: a fresh one replaces it. */}
-            <Button variant="ghost" disabled={pending} onClick={() => generateLink()}>
+            <Button variant="ghost" loading={pending} onClick={() => generateLink()}>
               Gerar novo link
             </Button>
           </div>
         </div>
       ) : (
-        <Button variant="default" onClick={() => generateLink()} loading={pending} className="mt-3">
+        <Button variant="default" onClick={() => generateLink()} loading={pending} className="mt-4">
           Conectar Telegram
         </Button>
       )}

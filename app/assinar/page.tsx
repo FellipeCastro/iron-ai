@@ -3,6 +3,7 @@ import { UserButton } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { AvatarSkeleton, PlansSkeleton } from "@/components/app/page-skeleton";
 import { PlanPicker } from "@/components/app/plan-picker";
 import { Logo } from "@/components/brand/logo";
 import { markOutage } from "@/lib/db-errors";
@@ -17,18 +18,18 @@ export const metadata: Metadata = { title: "Escolha seu plano", robots: { index:
 // have access skip it; everyone else picks a plan and continues to Stripe Checkout.
 export default function SubscribePage({ searchParams }: { searchParams: Promise<{ plan?: string }> }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-soft text-foreground">
-      <header className="mx-auto flex h-20 w-full max-w-[1280px] items-center justify-between px-6">
+    <div className="flex min-h-dvh flex-col bg-page text-foreground">
+      <header className="mx-auto flex h-16 w-full max-w-[1280px] items-center justify-between px-5 sm:h-20 sm:px-6">
         <Logo />
         <div className="flex items-center gap-3">
-          <Suspense fallback={<span className="size-9 rounded-full bg-secondary" />}>
-            <UserButton />
+          <Suspense fallback={<AvatarSkeleton />}>
+            <UserButton fallback={<AvatarSkeleton />} />
           </Suspense>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-[880px] flex-1 px-6 pt-8 pb-20 sm:pt-14">
-        <h1 className="text-center text-[32px] leading-tight font-bold tracking-tight sm:text-[44px]">Escolha seu plano</h1>
-        <Suspense fallback={<div className="mb-10" />}>
+      <main className="mx-auto w-full max-w-[880px] flex-1 px-5 pt-5 pb-12 sm:px-6 sm:pb-20 sm:pt-14">
+        <h1 className="text-center text-[26px] leading-8 font-bold tracking-tight sm:text-[36px] sm:leading-[44px]">Escolha seu plano</h1>
+        <Suspense fallback={<PlansSkeleton />}>
           <Plans searchParams={searchParams} />
         </Suspense>
       </main>
@@ -49,7 +50,7 @@ async function Plans({ searchParams }: { searchParams: Promise<{ plan?: string }
 
   return (
     <>
-      <p className="mt-3 mb-10 text-center text-[16px] text-muted-foreground">
+      <p className="mt-1.5 mb-7 text-center text-[14px] sm:mb-10 sm:text-[16px] text-muted-foreground">
         {trial ? `Teste grátis por ${TRIAL_DAYS} dias em qualquer plano.` : "Todos os recursos liberados nos dois planos."}
       </p>
       <PlanPicker initial={plan === "monthly" ? "monthly" : "annual"} trial={trial} />

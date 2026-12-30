@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { auth } from "@clerk/nextjs/server";
-import { TrendingUp } from "lucide-react";
 import { ExerciseList } from "@/components/app/exercise-list";
 import { PageHeader } from "@/components/app/ui";
 import { getExerciseSummaries } from "@/lib/data";
@@ -13,12 +12,7 @@ export default async function ExercisesPage() {
 
   return (
     <>
-      <PageHeader
-        eyebrow="Evolução"
-        icon={TrendingUp}
-        title="Seus exercícios"
-      />
-
+      <PageHeader title="Evolução" />
       <ExerciseList exercises={exercises} timeZone={timeZone} />
     </>
   );

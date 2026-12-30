@@ -1,20 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { CHART as CHART_LIGHT, CHART_DARK, formatAxis, formatValue, niceTicks, useElementWidth } from "./scale";
+import { CHART as CHART_LIGHT, CHART_DARK, formatAxis, formatValue, heightFor, niceTicks, useElementWidth } from "./scale";
 
 /** `record`: a personal record was set at this point; drawn as an amber marker. */
 export type LinePoint = { label: string; value: number; value2?: number; detail?: string; record?: boolean };
 
-/** Shorter on a phone-wide chart, so it keeps its proportion and leaves room for the rest of the page. */
-const heightFor = (width: number) => (width < 480 ? 180 : 220);
 const PAD = { top: 16, right: 16, bottom: 24, left: 36 };
 const PAD_DUAL_RIGHT = 36;
 
-const scaleOf = (values: number[]) => {
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const ticks = niceTicks(Math.max(0, min - (max - min) * 0.15), max);
+const scaleOf = (values: number[], fromZero = false) => {
+  const min = Math.min(...values, ...(fromZero ? [0] : []));
+  const max = Math.max(...values, ...(fromZero ? [0] : []));
+  // Values that never change: the line goes through the middle, not along the bottom.
+  const room = min === max && !fromZero ? Math.max(2, Math.abs(max) * 0.1) : 0;
+  const ticks = room ? niceTicks(min < 0 ? min - room : Math.max(0, min - room), max + room) : niceTicks(min < 0 ? min : Math.max(0, min - (max - min) * 0.15), max);
   return { ticks, lo: ticks[0], hi: ticks.at(-1)! };
 };
 
@@ -27,6 +27,9 @@ export function LineChart({
   secondary,
   dots,
   dark,
+  fromZero,
+  endLabel = true,
+  legend = true,
 }: {
   points: LinePoint[];
   unit?: string;
@@ -37,6 +40,12 @@ export function LineChart({
   dots?: boolean;
   /** Colors for a dark card. */
   dark?: boolean;
+  /** Keeps zero on the axis, for values measured from it (a percent change). */
+  fromZero?: boolean;
+  /** Writes the last value next to its point. Turn off when the line can come down across it. */
+  endLabel?: boolean;
+  /** Names the lines and the record marker above the chart. Turn off when the card already does. */
+  legend?: boolean;
 }) {
   const CHART = dark ? CHART_DARK : CHART_LIGHT;
   const ink = dark ? "#fff" : "var(--foreground)";
@@ -45,7 +54,7 @@ export function LineChart({
 
   const dual = !!secondary;
   const padRight = dual ? PAD_DUAL_RIGHT : PAD.right;
-  const { ticks, lo, hi } = scaleOf(points.map((p) => p.value));
+  const { ticks, lo, hi } = scaleOf(points.map((p) => p.value), fromZero);
   const s2 = dual ? scaleOf(points.map((p) => p.value2 ?? 0)) : null;
   const plotW = Math.max(0, width - PAD.left - padRight);
   const height = heightFor(width);
@@ -76,7 +85,7 @@ export function LineChart({
 
   return (
     <div ref={ref} className="relative">
-      {(dual || hasRecords) && (
+      {legend && (dual || hasRecords) && (
         <div className={`mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] ${dark ? "text-white/60" : "text-muted-foreground"}`}>
           {dual && (
             <>
@@ -151,7 +160,7 @@ export function LineChart({
             <>
               <circle cx={x(last)} cy={y(points[last].value)} r={5} fill={dotFill(last)} stroke={CHART.surface} strokeWidth={2} />
               {s2 && <circle cx={x(last)} cy={y2(points[last].value2 ?? 0)} r={5} fill={CHART.series2} stroke={CHART.surface} strokeWidth={2} />}
-              {!dual && (
+              {!dual && endLabel && (
                 <text x={x(last)} y={y(points[last].value) - 12} textAnchor="end" fontSize={13} fontWeight={600} fill={ink}>
                   {formatValue(points[last].value, unit)}
                 </text>
@@ -162,7 +171,7 @@ export function LineChart({
       )}
       {current && active !== null && (
         <div
-          className={`pointer-events-none absolute z-10 rounded-md ${dark ? "bg-white text-surface-dark" : "bg-surface-dark text-white"} px-3 py-2 text-[12px] whitespace-nowrap shadow-[0_6px_20px_rgba(0,0,0,0.18)] ${dual ? "top-8" : "top-0"}`}
+          className={`pointer-events-none absolute z-10 rounded-xl ${dark ? "bg-white text-surface-dark" : "bg-surface-dark text-white"} px-3 py-2 text-[12px] whitespace-nowrap shadow-[0_6px_20px_rgba(0,0,0,0.18)] ${dual ? "top-8" : "top-0"}`}
           style={{
             left: x(active),
             transform: `translateX(${x(active) > width / 2 ? "calc(-100% - 12px)" : "12px"})`,

@@ -57,7 +57,7 @@ export function NameField({
           ev.preventDefault();
           ev.currentTarget.blur();
         }}
-        className="-mx-2 block w-[calc(100%+1rem)] scroll-mt-24 scroll-mb-32 resize-none overflow-hidden rounded-md border border-transparent bg-transparent px-2 py-1.5 text-[16px] leading-[22px] font-semibold outline-none hover:border-border focus:border-ring focus:ring-[3px] focus:ring-ring/15"
+        className="-mx-2 block w-[calc(100%+1rem)] scroll-mt-24 scroll-mb-32 resize-none overflow-hidden rounded-xl border border-transparent bg-transparent px-2 py-0.5 text-[16px] leading-5 font-semibold sm:pointer-fine:text-[14px] outline-none hover:border-border focus:border-ring focus:ring-[3px] focus:ring-ring/15"
       />
       {open && <SuggestionList label="Exercícios parecidos" {...listProps} />}
     </div>

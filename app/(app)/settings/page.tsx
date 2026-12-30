@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { auth } from "@clerk/nextjs/server";
-import { Settings } from "lucide-react";
 import { SettingsForm } from "@/components/app/settings-form";
 import { PageHeader } from "@/components/app/ui";
 import { checkoutReturnUrl, checkoutSessionId } from "@/lib/checkout-return";
@@ -22,10 +21,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Sea
 
   return (
     <>
-      <PageHeader eyebrow="Configurações" icon={Settings} title="Sua conta" />
-      <div className="max-w-[860px]">
-        <SettingsForm initial={settings} linkedSince={linkedSince} checkout={checkout} verifyUrl={sessionId ? checkoutReturnUrl(sessionId) : undefined} />
-      </div>
+      <PageHeader title="Configurações" />
+      <SettingsForm initial={settings} linkedSince={linkedSince} checkout={checkout} verifyUrl={sessionId ? checkoutReturnUrl(sessionId) : undefined} />
     </>
   );
 }

@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
 import { runAsUser } from "@/db";
 import { markOutage } from "@/lib/db-errors";
+import { PROGRESS_PERIODS, periodProgress, weekStreak, type ProgressPeriod, type ProgressSession, type Range } from "@/lib/engine/progress";
 import { isStagnant } from "@/lib/engine/stagnation";
+import { neglectedGroup, setsPerGroup, weekDays } from "@/lib/engine/story";
 import { dateKey, estimate1rm, estimateCalories, formatDate } from "@/lib/format";
 import { CHECKOUT_URL } from "@/lib/routes";
 import { loadCatalog } from "@/lib/services/routine";
@@ -72,25 +74,42 @@ function trainedExercises(sessions: WorkoutSession[]): ExerciseRef[] {
   return [...seen.values()];
 }
 
+/** "ter, 23 dez" for a day, "02–08 dez" for a block of days, "dez" for a month; `label` is the short form under the chart. */
+function bucketLabels({ from, to }: Range, period: ProgressPeriod) {
+  const show = (key: string, options?: Intl.DateTimeFormatOptions) => formatDate(`${key}T12:00:00Z`, "UTC", options);
+  if (period === "week") return { label: show(from, { weekday: "short" }), detail: show(from) };
+  if (period === "year") return { label: show(from, { month: "short" }), detail: show(from, { month: "long", year: "numeric" }) };
+  return { label: show(from), detail: `${show(from)} a ${show(addDays(to, -1))}` };
+}
+
+/** Numbers and charts of every period at once, so switching between them needs no request. */
+function progressOf(sessions: WorkoutSession[], today: string, timeZone: string) {
+  const list = sessions
+    .map((s): ProgressSession<ExerciseRef["muscleGroup"]> => ({
+      id: s.id,
+      date: sessionKey(s, timeZone),
+      title: s.title,
+      calories: s.calories,
+      exercises: s.exercises.map((e) => ({ id: e.id, name: e.name, muscleGroup: e.muscleGroup, maxWeight: Math.max(...e.sets.map((x) => x.weight)), sets: e.sets.length })),
+    }))
+    .reverse();
+  const view = (period: ProgressPeriod) => {
+    const { buckets, ...rest } = periodProgress(list, period, today);
+    return { ...rest, buckets: buckets.map((b) => ({ calories: b.calories, sessions: b.sessions, ...bucketLabels(b, period) })) };
+  };
+  return {
+    streak: weekStreak(list.map((s) => s.date), today),
+    periods: Object.fromEntries(PROGRESS_PERIODS.map((p) => [p, view(p)])) as Record<ProgressPeriod, ReturnType<typeof view>>,
+  };
+}
+
+export type Progress = ReturnType<typeof progressOf>;
+
 export async function getDashboard() {
   const { now, timeZone, today, sessions, routine, nextLetter, settings } = await load();
   const thisWeek = weekStart(today);
-  const month = today.slice(0, 7);
-  const prevMonth = addDays(`${month}-01`, -1).slice(0, 7);
   const keyed = sessions.map((s) => ({ s, key: sessionKey(s, timeZone) }));
-  const inRange = (from: string, to: string) => keyed.filter(({ key }) => key >= from && key < to).map(({ s }) => s);
-  const sumCalories = (list: WorkoutSession[]) => list.reduce((sum, s) => sum + s.calories, 0);
-
-  const weeklyCalories = Array.from({ length: 8 }, (_, i) => {
-    const start = addDays(thisWeek, -7 * (7 - i));
-    const list = inRange(start, addDays(start, 7));
-    return {
-      label: formatDate(`${start}T12:00:00Z`, "UTC"),
-      value: sumCalories(list),
-      detail: `${list.length} ${list.length === 1 ? "treino" : "treinos"}`,
-      current: i === 7,
-    };
-  });
+  const week = keyed.filter(({ key }) => key >= thisWeek);
 
   const recentPrs: PersonalRecord[] = [];
   for (const s of sessions) {
@@ -114,19 +133,22 @@ export async function getDashboard() {
     isTrainingDay: settings.trainingDays.includes(isoWeekday(today)),
     reminderTime: settings.reminderTime,
     telegram: settings.telegram,
-    week: { done: inRange(thisWeek, addDays(thisWeek, 7)).length, planned: settings.trainingDays.length },
-    stats: {
-      sessionsThisMonth: keyed.filter(({ key }) => key.startsWith(month)).length,
-      sessionsPrevMonth: keyed.filter(({ key }) => key.startsWith(prevMonth)).length,
-      calories7d: sumCalories(inRange(addDays(today, -6), addDays(today, 1))),
-      caloriesPrev7d: sumCalories(inRange(addDays(today, -13), addDays(today, -6))),
-      loadUps30d: summaries.filter((e) => e.weightChange30d > 0).length,
-      trackedExercises: summaries.length,
+    week: {
+      done: week.length,
+      planned: settings.trainingDays.length,
+      calories: week.reduce((sum, { s }) => sum + s.calories, 0),
+      muscles: setsPerGroup(week.map(({ s }) => s)),
+      days: weekDays(week.map(({ key }) => key), settings.trainingDays, today),
     },
-    weeklyCalories,
+    neglected: neglectedGroup(
+      keyed.map(({ s, key }) => ({ date: key, exercises: s.exercises })),
+      routine.flatMap((d) => d.exercises.map((e) => e.muscleGroup)),
+      today,
+    ),
+    progress: progressOf(sessions, today, timeZone),
     recentPrs: recentPrs.slice(0, 4),
     stagnant: summaries.filter((e) => e.stagnant),
-    lastSession: sessions[0] ?? null,
+    recentSessions: sessions.slice(0, 3),
   };
 }
 
@@ -166,7 +188,10 @@ export async function getSession(id: string) {
 
 export async function getExerciseSummaries() {
   const { timeZone, today, sessions } = await load();
-  return { timeZone, exercises: trainedExercises(sessions).map((ref) => summarize(sessions, ref, today, timeZone)) };
+  return {
+    timeZone,
+    exercises: trainedExercises(sessions).map((ref) => summarize(sessions, ref, today, timeZone)),
+  };
 }
 
 export async function getExerciseDetail(id: string) {
@@ -186,7 +211,6 @@ export async function getExerciseDetail(id: string) {
     summary: summarize(sessions, ref, today, timeZone),
     points,
     record,
-    bestE1rm: Math.max(...points.map((p) => p.bestE1rm)),
     targets: planned?.targets ?? [],
     dayLetter: planned?.letter ?? null,
     recent: sessions
