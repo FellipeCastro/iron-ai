@@ -36,7 +36,7 @@ const navLinks = [
 const chatCards = [
   {
     title: "Escreva como você fala",
-    text: "Mande uma mensagem e a série entra no histórico. Nas seguintes, o contextofica salvo.",
+    text: "Mande uma mensagem e a série entra no histórico. Nas seguintes, o contexto fica salvo.",
     height: "h-[360px] md:h-[542px]",
     photo: "/assets/gym/01.jpg",
   },

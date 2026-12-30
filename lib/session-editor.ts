@@ -1,5 +1,5 @@
 import type { ExerciseRef, SessionExercise } from "@/lib/data/types";
-import { MAX_SET_REPS, MAX_SET_WEIGHT_KG } from "@/lib/engine/session-edit";
+import { MAX_SET_REPS, MAX_SET_WEIGHT_KG, roundSetWeight } from "@/lib/engine/session-edit";
 
 // Pure state transformations of the finished-workout editor (components/app/session-editor.tsx). No React here.
 
@@ -57,5 +57,19 @@ export function draftSets(draft: DraftExercise[]) {
   };
 }
 
-/** Compares the values, not the text: "45,0" is still 45. */
-export const isDraftDirty = (draft: DraftExercise[], start: DraftExercise[]) => JSON.stringify(draftSets(draft)) !== JSON.stringify(draftSets(start));
+/** Compares the values as the server stores them, not the text: "45,0" and "45,001" are still 45. */
+export const isDraftDirty = (draft: DraftExercise[], start: DraftExercise[]) => {
+  const stored = (all: DraftExercise[]) => JSON.stringify(draftSets(all), (key, value) => (key === "weight" ? roundSetWeight(value) : value));
+  return stored(draft) !== stored(start);
+};
+
+const setKeys = (exercises: DraftExercise[]) => exercises.flatMap((e) => e.sets.map((s) => s.key)).join();
+
+/**
+ * What to do with the draft when the page brings the workout again (`latest`). With other sets than the ones the draft
+ * started from, it restarts if there is nothing to lose (no changes, or they were just saved); otherwise it is a conflict.
+ */
+export function draftSync({ draft, start, latest, saved }: { draft: DraftExercise[]; start: DraftExercise[]; latest: DraftExercise[]; saved: boolean }): "keep" | "restart" | "conflict" {
+  if (setKeys(latest) === setKeys(start)) return "keep";
+  return saved || !isDraftDirty(draft, start) ? "restart" : "conflict";
+}

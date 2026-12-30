@@ -14,6 +14,7 @@ import { exerciseUrl } from "@/lib/routes";
 import {
   draftPositions,
   draftSets,
+  draftSync,
   isDraftDirty,
   isValidDraft,
   isValidReps,
@@ -36,21 +37,27 @@ type Props = { sessionId: string; exercises: SessionExercise[]; catalog: Exercis
 
 /**
  * The sets of a finished workout, edited like the routine: nothing is saved until "Salvar treino". A save gives new ids
- * to the sets it corrects, so the key starts the editor again from the saved workout.
+ * to the sets it corrects, and the draft then starts again from the saved workout. If the sets change elsewhere while
+ * there are unsaved changes, the draft stays and the save bar shows the conflict.
  */
-export function SessionEditor(props: Props) {
-  return <Editor key={props.exercises.flatMap((e) => e.sets.map((s) => s.id)).join()} {...props} />;
-}
-
-function Editor({ sessionId, exercises, catalog }: Props) {
-  // Kept from the first render: what this draft was edited from.
-  const [start] = useState(() => startingDraft(exercises));
+export function SessionEditor({ sessionId, exercises, catalog }: Props) {
+  const latest = useMemo(() => startingDraft(exercises), [exercises]);
+  // What this draft was edited from.
+  const [start, setStart] = useState(latest);
   const [draft, setDraft] = useState(start);
   const [query, setQuery] = useState("");
   const [showErrors, setShowErrors] = useState(false);
   // First set of the exercise just added: its field takes the focus and is scrolled to.
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
+  // The draft was saved, and the page has not brought the saved workout yet.
+  const [saved, setSaved] = useState(false);
+
+  const sync = draftSync({ draft, start, latest, saved });
+  // During the render, so the old draft is never shown over the new workout.
+  if (sync === "restart") restart();
+  // While saving, the new sets are most likely this save's own.
+  const conflict = sync === "conflict" && !saving;
 
   const results = useMemo(() => searchExcluding(catalog, new Set(draft.map((e) => e.id)), query), [catalog, draft, query]);
   const dirty = isDraftDirty(draft, start);
@@ -68,9 +75,13 @@ function Editor({ sessionId, exercises, catalog }: Props) {
     setQuery("");
   }
 
-  function discard() {
-    setDraft(start);
+  /** Drops the draft and starts again from the workout as the page last brought it. */
+  function restart() {
+    setStart(latest);
+    setDraft(latest);
     setShowErrors(false);
+    setFocusKey(null);
+    setSaved(false);
   }
 
   function save() {
@@ -82,8 +93,10 @@ function Editor({ sessionId, exercises, catalog }: Props) {
     startSaving(async () => {
       try {
         const result = await saveSessionAction({ sessionId, baseSetIds: start.flatMap((e) => e.sets.map((s) => s.key)), ...draftSets(draft) });
-        if (result.ok) toast.success("Treino salvo");
-        else toast.error(result.error);
+        if (result.ok) {
+          setSaved(true);
+          toast.success("Treino salvo");
+        } else toast.error(result.error);
       } catch {
         // It may have been saved: the draft keeps its request ids, so trying again cannot add a set twice.
         toast.error("Não foi possível concluir. Verifique a conexão e tente de novo.");
@@ -103,7 +116,7 @@ function Editor({ sessionId, exercises, catalog }: Props) {
           e.preventDefault();
           // Closes the phone keyboard, so the result is visible.
           if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-          if (dirty && !empty && !saving) save();
+          if (dirty && !empty && !conflict && !saving) save();
         }}
       >
         {/* Locked while a save is pending: an edit made meanwhile would be lost. */}
@@ -162,11 +175,17 @@ function Editor({ sessionId, exercises, catalog }: Props) {
 
         {dirty && (
           <SaveBar
-            message={empty ? "Adicione um exercício ou exclua o treino abaixo" : "Você tem alterações não salvas"}
+            message={
+              conflict
+                ? "Este treino mudou em outro lugar. Descarte para ver a versão atual"
+                : empty
+                  ? "Adicione um exercício ou exclua o treino abaixo"
+                  : "Você tem alterações não salvas"
+            }
             saveLabel="Salvar treino"
             saving={saving}
-            canSave={!empty}
-            onDiscard={discard}
+            canSave={!empty && !conflict}
+            onDiscard={restart}
           />
         )}
       </form>

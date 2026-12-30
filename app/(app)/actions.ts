@@ -11,7 +11,7 @@ import { runAsUser } from "@/db";
 import { currentAppUser } from "@/lib/data/load";
 import { isDatabaseUnavailable, SERVICE_UNAVAILABLE } from "@/lib/db-errors";
 import { MAX_DURATION_MIN } from "@/lib/engine/duration";
-import { MAX_SET_REPS, MAX_SET_WEIGHT_KG } from "@/lib/engine/session-edit";
+import { MAX_SET_REPS, MAX_SET_WEIGHT_KG, roundSetWeight } from "@/lib/engine/session-edit";
 import { DAY_LETTERS, MAX_PLANNED_SETS, planRenames, renameNow, RoutineError, saveRoutine } from "@/lib/services/routine";
 import { BillingDeletionError, deleteBilling, deleteUserData } from "@/lib/services/account";
 import { createCheckoutUrl, createPortalUrl, usableCheckoutUrl } from "@/lib/services/billing";
@@ -248,7 +248,7 @@ export async function addSetAction(input: z.input<typeof SetAddInput>): Promise<
 
 // The weight as the column stores it, so a repeated save is recognized.
 const SetLoad = {
-  weight: z.number().min(0).max(MAX_SET_WEIGHT_KG).transform((kg) => Math.round(kg * 100) / 100),
+  weight: z.number().min(0).max(MAX_SET_WEIGHT_KG).transform(roundSetWeight),
   reps: z.number().int().min(1).max(MAX_SET_REPS),
 };
 const unique = (ids: string[]) => new Set(ids).size === ids.length;

@@ -25,7 +25,7 @@ const loadCurrentSets = (userId: string, sessionId: string): Promise<CurrentRow[
 
 /**
  * Saves every change made to a workout on its page, all together or none. "conflict" when the workout no longer has
- * the sets the page showed (another tab, the bot): nothing is written. Repeating a save that went through writes
+ * the sets the page showed (another tab, the bot): no set is written. Repeating a save that went through writes
  * nothing and answers "saved", redoing the target rebuild in case the first run died before it.
  */
 export async function saveSessionEdit(user: User, sessionId: string, edit: SessionEdit): Promise<"saved" | "not_found" | "conflict"> {
@@ -36,7 +36,11 @@ export async function saveSessionEdit(user: User, sessionId: string, edit: Sessi
   if (!isEditApplied(current, edit)) {
     const written = isEditCurrent(current, edit) && (await writeEdit(user.id, session, current, edit));
     // Not written: either something else changed the workout, or this same save, sent twice, got there first.
-    if (!written && !isEditApplied(await loadCurrentSets(user.id, sessionId), edit)) return "conflict";
+    if (!written && !isEditApplied(await loadCurrentSets(user.id, sessionId), edit)) {
+      // This save may have gone through, died before the targets and been corrected since: rebuild them from the log as it is now.
+      await rebuildSessionTargets(user, sessionId);
+      return "conflict";
+    }
   }
   await rebuildSessionTargets(user, sessionId);
   return "saved";

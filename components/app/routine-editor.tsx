@@ -26,7 +26,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AddSetButton } from "./add-set-button";
 import { ExerciseSearch } from "./exercise-search";
 import { ListPlus } from "lucide-react";
-import { GripIcon, PlusIcon, TrashIcon } from "./icons";
+import { GripIcon, MinusIcon, PlusIcon, TrashIcon } from "./icons";
 import { NameField } from "./name-field";
 import { SaveBar } from "./save-bar";
 import { SortableRow } from "./sortable-row";
@@ -90,10 +90,11 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
     }));
   }
 
-  function addSet(index: number) {
+  /** One set more or less at the end, only in this day: the targets stay, here and in the other days with the exercise. */
+  function changeSetCount(index: number, change: 1 | -1) {
     updateDay((d) => ({
       ...d,
-      exercises: d.exercises.map((e, i) => (i === index ? resizeSets(e, e.plannedSets + 1) : e)),
+      exercises: d.exercises.map((e, i) => (i === index ? resizeSets(e, e.plannedSets + change) : e)),
     }));
   }
 
@@ -281,7 +282,22 @@ export function RoutineEditor({ initial, catalog }: { initial: Routine; catalog:
                             );
                           })}
                         </ul>
-                        <AddSetButton exerciseName={e.name} disabled={e.plannedSets >= MAX_PLANNED_SETS} onClick={() => addSet(i)} />
+                        <div className="flex items-center gap-2">
+                          <div className="max-sm:flex-1">
+                            <AddSetButton exerciseName={e.name} disabled={e.plannedSets >= MAX_PLANNED_SETS} onClick={() => changeSetCount(i, 1)} />
+                          </div>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            onClick={() => changeSetCount(i, -1)}
+                            disabled={e.plannedSets <= 1}
+                            aria-label={`Uma série a menos de ${e.name}, só neste treino`}
+                            title="Uma série a menos, só neste treino"
+                            className="mt-3"
+                          >
+                            <MinusIcon className="size-4" />
+                          </Button>
+                        </div>
                       </>
                     )}
                   </SortableRow>

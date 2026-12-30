@@ -36,8 +36,12 @@ export async function applyCorrection(user: User, old: LogRow, change: { weight:
 
   // One statement: the replacement is inserted from the row this very statement voided. If another correction or a
   // delete got there first, the row is no longer valid, nothing is voided and nothing is inserted (the unique
-  // supersedes_id index is the backstop). `old` was read earlier and may be stale, so it only supplies the id.
-  const written = await db.execute(sql`
+  // supersedes_id index is the backstop). `old` was read earlier and may be stale, so it only supplies the ids.
+  // The session row is locked before the set, as every other write to a workout does: the insert needs it (foreign
+  // key), and taking it after the set would deadlock with a save that holds the session and waits for the set.
+  const [, written] = await db.batch([
+    db.select({ id: sessions.id }).from(sessions).where(and(eq(sessions.id, old.sessionId), eq(sessions.userId, user.id))).for("update"),
+    db.execute(sql`
     with voided as (
       update set_entries set voided_at = now()
       where id = ${old.id} and voided_at is null and session_id in (select id from sessions where user_id = ${user.id})
@@ -46,7 +50,8 @@ export async function applyCorrection(user: User, old: LogRow, change: { weight:
     insert into set_entries (session_id, exercise_id, set_position, is_extra, weight, reps, supersedes_id, created_at)
     select session_id, exercise_id, set_position, is_extra, ${to.weight}::numeric, ${to.reps}::smallint, id, created_at from voided
     returning id
-  `);
+  `),
+  ]);
   if (written.rows.length === 0) return null;
 
   const log = await loadLog(user.id, { exerciseIds: [old.exerciseId] });

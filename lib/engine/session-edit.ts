@@ -7,6 +7,9 @@ import { assignSet, type PlanDay, type SessionSet } from "./session";
 export const MAX_SET_WEIGHT_KG = 1000;
 export const MAX_SET_REPS = 100;
 
+/** A load as the column stores it (2 decimals), so equal loads compare equal. */
+export const roundSetWeight = (kg: number) => Math.round(kg * 100) / 100;
+
 export type KeptSet = { id: string; weight: number; reps: number };
 /** `requestId`: UUID the page generated for this new set, resent when the save is retried. */
 export type AddedSet = { requestId: string; exerciseId: string; weight: number; reps: number };
