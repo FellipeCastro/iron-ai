@@ -65,10 +65,12 @@ export default async function DashboardPage() {
               </span>
             )}
             {telegram.connected && (
-              <Button variant="outline" asChild className="border-transparent bg-card shadow-panel max-sm:size-9 max-sm:p-0 dark:border-border">
+              <Button variant="outline" asChild className="border-transparent bg-card shadow-panel max-sm:h-9 max-sm:gap-1.5 max-sm:pr-3.5 max-sm:pl-2.5 max-sm:text-[13px] dark:border-border">
                 <Link href={botUrl ?? SETTINGS_URL} {...(botUrl ? { target: "_blank", rel: "noreferrer" } : {})}>
                   <TelegramColorIcon className="size-5" />
-                  <span className="max-sm:sr-only">Abrir Telegram</span>
+                  <span>
+                    Abrir<span className="max-sm:sr-only"> Telegram</span>
+                  </span>
                 </Link>
               </Button>
             )}

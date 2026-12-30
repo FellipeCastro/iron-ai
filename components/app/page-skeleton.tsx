@@ -77,7 +77,7 @@ export function DashboardSkeleton() {
             <span className="max-lg:sr-only">Visão geral</span>
           </>
         }
-        actions={<Pill className="size-9 sm:h-11 sm:w-40" />}
+        actions={<Pill className="h-9 w-20 sm:h-11 sm:w-40" />}
       />
       <div className="mt-4 grid grid-cols-7 sm:mt-6">
         {WEEKDAYS.map((d) => (
@@ -153,9 +153,9 @@ export function ExerciseSkeleton() {
       <Card className="mt-3 grid gap-5 sm:mt-4">
         <Bar className="h-4 w-32" />
         {times(4).map((i) => (
-          <div key={i} className="flex justify-between">
+          <div key={i} className="flex flex-col gap-3 sm:flex-row sm:gap-8">
             <Bar className="w-12" />
-            <Bar className="w-32" />
+            <Bar className="h-5 w-56" />
           </div>
         ))}
       </Card>
@@ -194,12 +194,15 @@ export function SessionSkeleton() {
       <Pill className="mt-16 h-12" />
       <div className="mt-3 grid gap-3 sm:mt-4 sm:gap-4">
         {times(2).map((i) => (
-          <Card key={i} className="grid gap-2 p-3.5 sm:p-5">
-            <Bar className="my-3 h-4 w-40" />
+          <Card key={i} className="grid gap-2 p-3 sm:p-4">
+            <div className="flex h-10 items-center justify-between">
+              <TitleBars />
+              <Bar className="size-4" />
+            </div>
             {times(3).map((row) => (
               <Skeleton key={row} className="h-10 rounded-full" />
             ))}
-            <Bar className="mx-auto mt-4 mb-3 w-32" />
+            <Pill className="mt-1 h-10 sm:w-40" />
           </Card>
         ))}
       </div>
@@ -223,9 +226,10 @@ export function RoutineSkeleton() {
           <Card key={i}>
             <div className="flex items-center justify-between">
               <TitleBars />
-              <Bar className="h-7 w-16" />
+              <Bar className="size-4" />
             </div>
             <Skeleton className="mt-3 h-30 rounded-xl" />
+            <Pill className="mt-3 h-10 sm:w-40" />
           </Card>
         ))}
       </div>

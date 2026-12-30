@@ -20,7 +20,7 @@ export type EditedExercise = RoutineExercise & {
 /** A row for an exercise added in this edit: none of its slots come from the saved plan. */
 export const newExercise = (ref: ExerciseRef, plannedSets = 3): EditedExercise => ({ ...ref, plannedSets, targets: [], savedSets: 0 });
 
-/** The +/- buttons: a slot added here is new, and a slot taken off the end stops counting as saved. */
+/** Changes the number of sets from the end: a slot added here is new, and a slot taken off the end stops counting as saved. */
 export function resizeSets(e: EditedExercise, sets: number): EditedExercise {
   const plannedSets = clampSets(sets);
   return {

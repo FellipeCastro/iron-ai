@@ -6,12 +6,12 @@ import { signUpForPlan } from "@/lib/routes";
 const brl = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 const features = [
-  "Registro de séries por texto livre no Telegram",
-  "Metas e progressão automática de 6 a 12 reps",
-  "Lembretes nos seus dias e horários de treino",
-  "Resumo ao final de cada treino",
-  "Gráficos de evolução, 1RM estimado e calorias",
-  "Painel web com treinos e histórico completo",
+  "Registro de séries por texto ou áudio no Telegram",
+  "Meta de reps e carga para cada série",
+  "Lembrete com o treino do dia 30 minutos antes",
+  "Resumo ao final de cada treino e todo domingo",
+  "Gráficos de carga, recordes e 1RM estimado",
+  "Site com seus treinos e o histórico completo",
 ];
 
 function CheckIcon({ className = "" }: { className?: string }) {
@@ -71,7 +71,7 @@ export function Pricing() {
         Dois planos, os mesmos recursos
       </h2>
       <p className="mt-2 text-center text-[15px] sm:text-[18px] text-[#333] dark:text-muted-foreground">
-        Todos os recursos liberados. Escolha o plano que cabe no seu treino.
+        Teste por {TRIAL_DAYS} dias e só pague se continuar.
       </p>
       <div className="mx-auto mt-8 grid sm:mt-12 max-w-[880px] lg:mt-[72px] gap-8 md:grid-cols-2">
         <Plan plan="monthly" name="Mensal" price={brl(MONTHLY_PRICE)} period="/ mês" note="Sem fidelidade. Cancele quando quiser." />
@@ -85,8 +85,8 @@ export function Pricing() {
         />
       </div>
       <p className="mt-6 text-center text-[12px] sm:mt-8 sm:text-[14px] text-muted-foreground">
-        O teste grátis dura {TRIAL_DAYS} dias, em qualquer plano, e vale para a primeira assinatura da conta. Cancele quando
-        quiser, sem fidelidade.
+        O teste grátis dura {TRIAL_DAYS} dias, em qualquer plano, e vale para a primeira assinatura da conta. O cartão é
+        cadastrado no início e a cobrança só acontece no fim do teste.
       </p>
     </section>
   );

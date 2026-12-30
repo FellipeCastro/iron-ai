@@ -1,26 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Fragment } from "react";
 import { auth } from "@clerk/nextjs/server";
-import { Trophy } from "lucide-react";
 import { ExerciseChart } from "@/components/app/exercise-chart";
 import { LoadStep } from "@/components/app/load-step";
-import { Card, CardTitle, PageHeader } from "@/components/app/ui";
+import { RecentWorkouts } from "@/components/app/recent-workouts";
+import { PageHeader } from "@/components/app/ui";
 import { getExerciseDetail } from "@/lib/data";
-import { MUSCLE_LABEL, formatDate, formatKg, formatLoad } from "@/lib/format";
+import { MUSCLE_LABEL, formatDate, formatLoad } from "@/lib/format";
 import { EXERCISES_URL } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "Evolução" };
-
-/** Sets in a row with the same load go together: "45 kg × 6, 7, 8 reps". */
-function byWeight<T extends { weight: number }>(sets: T[]) {
-  const groups: T[][] = [];
-  for (const s of sets) {
-    if (groups.at(-1)?.[0].weight === s.weight) groups.at(-1)!.push(s);
-    else groups.push([s]);
-  }
-  return groups;
-}
 
 export default async function ExercisePage({ params }: PageProps<"/exercises/[id]">) {
   await auth.protect();
@@ -56,33 +45,7 @@ export default async function ExercisePage({ params }: PageProps<"/exercises/[id
         }))}
       />
 
-      <Card className="mt-3 sm:mt-4">
-        <CardTitle title="Últimos treinos" />
-        <ul className="mt-1.5 divide-y divide-divider">
-          {data.recent.map((r) => (
-            <li key={r.id} className="flex items-start gap-4 py-2.5 last:pb-0">
-              <span className="w-14 shrink-0 text-[13px] leading-5 text-muted-foreground">{formatDate(r.date, timeZone)}</span>
-              <ul className="flex min-w-0 flex-1 flex-wrap justify-end gap-x-4 gap-y-1">
-                {byWeight(r.sets).map((group) => (
-                  <li key={group[0].position} className="text-[13px] leading-5 tabular-nums">
-                    {group[0].weight > 0 && <span className="font-semibold">{formatKg(group[0].weight)} × </span>}
-                    {group.map((s, i) => (
-                      <Fragment key={s.position}>
-                        {i > 0 && ", "}
-                        <span className={s.isPr ? "font-semibold whitespace-nowrap text-record-foreground" : undefined}>
-                          {s.isPr && <Trophy className="mr-0.5 inline size-3.5 align-[-2px]" aria-label="recorde" />}
-                          {s.reps}
-                        </span>
-                      </Fragment>
-                    ))}{" "}
-                    reps
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      </Card>
+      <RecentWorkouts workouts={data.recent} timeZone={timeZone} />
     </>
   );
 }
