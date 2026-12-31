@@ -197,7 +197,9 @@ function EditDialog({
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
-          {children}
+          <fieldset disabled={saving} className="min-w-0">
+            {children}
+          </fieldset>
           <DialogFooter>
             <DialogClose asChild>
               <Button type="button" variant="outline" disabled={saving}>
