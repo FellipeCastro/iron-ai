@@ -1,62 +1,32 @@
 "use client";
 
-import { toast } from "sonner";
-import { useTransition, type MouseEvent } from "react";
-import { openBillingPortalAction } from "@/app/(app)/actions";
+import { type MouseEvent } from "react";
 import { ANNUAL_PRICE, MONTHLY_PRICE, TRIAL_DAYS } from "@/lib/pricing";
 import type { Billing } from "@/lib/data/types";
-import { formatDate } from "@/lib/format";
 import { CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Badge, Card, CardTitle } from "./ui";
+import { useBillingPortal } from "./use-billing-portal";
 import { useCheckout } from "./use-checkout";
 import { useLeavePage } from "./use-leave-page";
 
 const brl = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const PLAN_NAME = { monthly: "Mensal", annual: "Anual" } as const;
-
-/** The line under the title while the subscription grants access. */
-function accessLine(billing: Billing, day: (iso: string) => string) {
-  if (billing.status === "past_due") return "Não conseguimos cobrar seu cartão. Atualize a forma de pagamento para não perder o acesso.";
-  if (billing.status === "trialing") {
-    const end = day(billing.trialEnd ?? billing.currentPeriodEnd!);
-    return billing.cancelAtPeriodEnd ? `Teste cancelado: acesso até ${end}, nada será cobrado.` : `Teste grátis até ${end}. Cancele quando quiser.`;
-  }
-  if (billing.cancelAtPeriodEnd) return `Cancelada: você continua com acesso até ${day(billing.currentPeriodEnd!)}.`;
-  return `Próxima cobrança em ${day(billing.currentPeriodEnd!)}.`;
-}
-
-function accessBadge(status: string | null) {
-  if (status === "past_due") return <Badge tone="warn">Pagamento pendente</Badge>;
-  if (status === "trialing") return <Badge tone="good">Teste grátis</Badge>;
-  return <Badge tone="good">● Ativa</Badge>;
-}
+export const PLAN_NAME = { monthly: "Mensal", annual: "Anual" } as const;
 
 type BillingCardProps = {
   billing: Billing;
-  timezone: string;
   checkout?: string;
   /** Checks again a purchase the server could not check when the customer came back from Stripe. */
   verifyUrl?: string;
 };
 
-export function BillingCard({ billing, timezone, checkout, verifyUrl }: BillingCardProps) {
-  const [askingPortal, startTransition] = useTransition();
-  const portal = useLeavePage();
+/** Shown in Configurações only when the subscription needs something from the user; otherwise it is a row (`BillingRow`). */
+export function BillingCard({ billing, checkout, verifyUrl }: BillingCardProps) {
+  const { opening: openingPortal, openPortal } = useBillingPortal();
   const verify = useLeavePage();
-  const openingPortal = askingPortal || portal.leaving;
   const { pending: openingCheckout, plan: openingPlan, startCheckout } = useCheckout();
   const pending = openingPortal || openingCheckout || verify.leaving;
-  const day = (iso: string) => formatDate(iso, timezone, { day: "2-digit", month: "long", year: "numeric" });
-
-  function openPortal() {
-    startTransition(async () => {
-      const result = await openBillingPortalAction();
-      if (result.ok) portal.leave(result.data.url);
-      else toast.error(result.error);
-    });
-  }
 
   function onVerifyClick(e: MouseEvent) {
     if (pending) e.preventDefault();
@@ -64,15 +34,7 @@ export function BillingCard({ billing, timezone, checkout, verifyUrl }: BillingC
     else if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) verify.markLeaving();
   }
 
-  if (billing.complimentary && !billing.status) {
-    return (
-      <Card>
-        <CardTitle title="Assinatura" subtitle="Iron AI" icon={CreditCard} action={<Badge tone="good">Acesso gratuito</Badge>} />
-        <p className="mt-3 text-[13px] leading-5 text-muted-foreground">Acesso total ao Iron AI. Aproveite!</p>
-      </Card>
-    );
-  }
-
+  // The charge failed and the grace period is still running.
   if (billing.hasAccess) {
     return (
       <Card>
@@ -80,11 +42,13 @@ export function BillingCard({ billing, timezone, checkout, verifyUrl }: BillingC
           title="Assinatura"
           icon={CreditCard}
           subtitle={billing.plan ? `Plano ${PLAN_NAME[billing.plan]}` : "Iron AI"}
-          action={accessBadge(billing.status)}
+          action={<Badge tone="warn">Pagamento pendente</Badge>}
         />
-        <p className="mt-3 text-[13px] leading-5 text-muted-foreground">{accessLine(billing, day)}</p>
+        <p className="mt-3 text-[13px] leading-5 text-muted-foreground">
+          Não conseguimos cobrar seu cartão. Atualize a forma de pagamento para não perder o acesso.
+        </p>
         <div className="mt-4">
-          <Button variant={billing.status === "past_due" ? "default" : "outline"} loading={openingPortal} onClick={openPortal}>
+          <Button loading={openingPortal} onClick={openPortal}>
             Gerenciar assinatura
           </Button>
         </div>

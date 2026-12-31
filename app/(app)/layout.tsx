@@ -11,7 +11,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-1 flex-col bg-app text-foreground">
-      {/* Only from `lg` up: below it the bottom nav takes over, and profile and theme are in Configurações (AccountCard). */}
+      {/* Only from `lg` up: below it the bottom nav takes over, and profile and theme are in Configurações (ProfileCard, ThemeRow, SignOutRow). */}
       <header className="sticky top-0 z-30 hidden bg-app-top/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl backdrop-saturate-150 lg:block">
         <div className="mx-auto grid h-18 max-w-[1184px] grid-cols-[1fr_auto_1fr] items-center gap-6 px-8">
           <Logo />

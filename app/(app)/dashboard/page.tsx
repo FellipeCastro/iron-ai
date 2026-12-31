@@ -4,6 +4,7 @@ import { auth } from "@clerk/nextjs/server";
 import { BicepsFlexed, ChartLine, Dumbbell, Flame, Layers, Timer, TriangleAlert, Trophy } from "lucide-react";
 import { CaloriesCard } from "@/components/app/calories-card";
 import { Ring } from "@/components/app/ring";
+import { StreakBadge } from "@/components/app/streak-badge";
 import { TelegramCard } from "@/components/app/telegram-card";
 import { Card, CardTitle, DayBadge, EmptyState, IconTile, PageHeader, panelClass, panelDarkClass, panelHoverClass } from "@/components/app/ui";
 import { Logo } from "@/components/brand/logo";
@@ -40,7 +41,7 @@ export default async function DashboardPage() {
   const botUsername = process.env.TELEGRAM_BOT_USERNAME?.replace(/^@/, "");
   const botUrl = botUsername ? `https://t.me/${botUsername}` : null;
 
-  const telegramCard = !telegram.connected && <TelegramCard telegram={telegram} autoGenerateFor={userId} />;
+  const telegramCard = !telegram.connected && <TelegramCard autoGenerateFor={userId} />;
 
   return (
     <>
@@ -54,16 +55,7 @@ export default async function DashboardPage() {
         }
         actions={
           <>
-            {streak > 0 && (
-              <span
-                className="inline-flex h-9 items-center gap-1 rounded-full bg-card px-3 text-[14px] font-bold tabular-nums shadow-panel dark:border sm:h-11 sm:px-4"
-                title="Semanas seguidas treinando"
-              >
-                <Flame className="size-4 text-brand" aria-hidden />
-                {streak}
-                <span className="font-medium max-sm:sr-only"> {plural(streak, "semana seguida", "semanas seguidas")}</span>
-              </span>
-            )}
+            {streak > 0 && <StreakBadge streak={streak} />}
             {telegram.connected && (
               <Button variant="outline" asChild className="border-transparent bg-card shadow-panel max-sm:h-9 max-sm:gap-1.5 max-sm:pr-3.5 max-sm:pl-2.5 max-sm:text-[13px] dark:border-border">
                 <Link href={botUrl ?? SETTINGS_URL} {...(botUrl ? { target: "_blank", rel: "noreferrer" } : {})}>
