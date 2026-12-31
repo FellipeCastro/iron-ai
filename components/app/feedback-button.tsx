@@ -1,11 +1,12 @@
 "use client";
 
 import * as Sentry from "@sentry/nextjs";
+import { MessageSquare } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { SettingsRow, settingsRowClass } from "./settings-list";
 
 /** Opens the Sentry feedback form (configured in instrumentation-client.ts). Disabled when Sentry is off. */
-export function FeedbackButton() {
+export function FeedbackRow() {
   const ref = useRef<HTMLButtonElement>(null);
   const [ready, setReady] = useState(false);
 
@@ -19,11 +20,8 @@ export function FeedbackButton() {
   }, []);
 
   return (
-    <Button ref={ref} variant="outline" size="sm" disabled={!ready}>
-      {/* The narrowest phones show only the verb: the button shares its line with the card title. */}
-      <span>
-        Enviar<span className="max-[359px]:sr-only"> feedback</span>
-      </span>
-    </Button>
+    <button ref={ref} type="button" className={settingsRowClass} disabled={!ready}>
+      <SettingsRow icon={MessageSquare} label="Enviar feedback" />
+    </button>
   );
 }

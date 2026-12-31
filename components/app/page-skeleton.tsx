@@ -237,20 +237,42 @@ export function RoutineSkeleton() {
   );
 }
 
+/** The profile card of Configurações, also while Clerk loads the user. */
+export function ProfileSkeleton() {
+  return (
+    <div className={cn(panelClass, "flex items-center gap-4 p-4 sm:px-6 sm:py-5")} aria-hidden>
+      <AvatarSkeleton className="size-14" />
+      <div className="grid min-w-0 gap-2.5 py-1">
+        <Bar className="h-4 w-36" />
+        <Bar className="w-48 max-w-full" />
+        <Bar className="w-20" />
+      </div>
+    </div>
+  );
+}
+
+/** Rows per group: Conta, Treino, Geral, Suporte, and the last one, without a title. */
+const SETTINGS_GROUPS = [{ rows: 2 }, { rows: 4 }, { rows: 1 }, { rows: 3 }, { rows: 2, untitled: true }];
+
 export function SettingsSkeleton() {
   return (
     <Loading>
       <PageHeader title="Configurações" />
-      <div className="mt-4 grid gap-3 sm:mt-6 sm:gap-4">
-        {times(4).map((i) => (
-          <Card key={i}>
-            <div className="flex items-center gap-3">
-              <Skeleton className="size-9 rounded-xl" />
-              <TitleBars />
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-5 sm:mt-6 sm:gap-6">
+        <ProfileSkeleton />
+        {SETTINGS_GROUPS.map(({ rows, untitled }, i) => (
+          <div key={i}>
+            {!untitled && <Bar className="mx-1 mt-1 mb-3 w-16" />}
+            <div className={cn(panelClass, "divide-y divide-divider overflow-hidden")}>
+              {times(rows).map((row) => (
+                <div key={row} className="flex min-h-13 items-center gap-3 px-4 sm:min-h-15 sm:px-6">
+                  <Skeleton className="size-5 rounded-md" />
+                  <Bar className="w-28" />
+                  <Bar className="ml-auto w-14" />
+                </div>
+              ))}
             </div>
-            <Skeleton className="mt-4 h-12 rounded-full" />
-            {i === 1 && <Skeleton className="mt-4 h-12 rounded-full" />}
-          </Card>
+          </div>
         ))}
       </div>
     </Loading>
